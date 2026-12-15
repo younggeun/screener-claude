@@ -28,3 +28,7 @@ python -m screener.scan --out site --force
   - `regime`: KOSPI·KOSDAQ 시장 국면
 - `reports/DATE.charts.json`: 종목코드별 최근 120봉 `d,o,h,l,c,v`, 이평선 `ma10/20/50/200`, 표시선 `lines{entry,stop,target_2r,pivot}`, 표시점 `marks[]` (최근 30일치만 보관)
 - `arena.json`, `arena-picks.json`: 세 판 비교
+
+## 페이지 (`docs/`)
+- `docs/index.html` 한 파일(휴대폰 우선). 차트는 `docs/vendor/lightweight-charts-4.2.3.js`(Apache-2.0, 펼칠 때만 불러옴)
+- `docs/`만 바꿔 main에 올리면 `deploy-page` 워크플로가 스캔 없이 gh-pages에 화면만 올린다

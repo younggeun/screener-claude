@@ -1,0 +1,29 @@
+# 페이지(docs/)만 바뀌었을 때 스캔 없이 gh-pages에 화면 파일만 올림
+name: deploy-page
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: gh-pages에 화면 파일 복사
+        run: |
+          git fetch origin gh-pages:gh-pages
+          git worktree add site gh-pages
+          cp -r docs/. site/
+          touch site/.nojekyll
+          cd site
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "page $(git -C .. rev-parse --short HEAD)"
+          git push origin gh-pages

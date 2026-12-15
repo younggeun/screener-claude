@@ -36,7 +36,7 @@ jobs:
         run: python -m screener.scan --out site --cache cache/ohlcv.pkl.gz ${{ inputs.force && '--force' || '' }}
       - name: 페이지 복사·게시
         run: |
-          cp docs/index.html site/index.html
+          cp -r docs/. site/
           touch site/.nojekyll
           cd site
           git config user.name "claude-screener-bot"
