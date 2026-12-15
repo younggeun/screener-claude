@@ -557,7 +557,7 @@ let theme=(()=>{try{return localStorage.getItem('theme')||'system'}catch(e){retu
 function applyTheme(redraw){const el=document.documentElement;
   if(theme==='system')delete el.dataset.theme;else el.dataset.theme=theme;
   const [lb,ic]=TH[theme]||TH.system,b=$('#theme');b.innerHTML=`${ic}<span>${lb}</span>`;
-  b.setAttribute('aria-label',`화면 테마: ${theme==='system'?'시스템 설정 따름':lb}. 누르면 ${TH[NEXT[theme]][0]}로 바꿔요`);
+  b.setAttribute('aria-label',`화면 테마: ${theme==='system'?'시스템 설정 따름':lb}. 누르면 ${TH[NEXT[theme]][0]}${NEXT[theme]==='system'?'으로':'로'} 바꿔요`);
   const bg=getComputedStyle(el).getPropertyValue('--paper').trim();
   ['#tc-l','#tc-d'].forEach(id=>{const m=$(id);if(theme==='system'){m.media=id==='#tc-l'?'(prefers-color-scheme: light)':'(prefers-color-scheme: dark)';m.content=id==='#tc-l'?'#F2F4F6':'#0E141B'}else{m.media='all';m.content=bg}});
   if(redraw)rerender()}
