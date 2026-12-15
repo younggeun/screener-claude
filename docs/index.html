@@ -460,6 +460,7 @@ function bt(){if(!B||!B[bv])return empty('과거 검증 결과가 아직 없어�
    <div class="board" style="margin-top:16px">${MORDER.map(k=>{const m=T[k]||{};return `<div class="mrow"><div class="hd"><span class="tag t-${k}">${k}</span><span>${passBadge(m,L)}</span></div>
      <div class="hd" style="margin-top:6px"><b>${m.n?f(m.win_rate,1)+'%':'-'}</b><span class="mute">${m.n?`손절 ${f(m.stop_rate,0)}% · 목표 ${f(m.target_rate,0)}% · 기간 ${f(m.time_rate,0)}% · 평균 ${f(m.avg_hold,1)}일`:'이 기간에 신호가 없었어요'}</span></div>
      ${rbar(m,L)}${m.n?nums(m):''}</div>`}).join('')}</div>
+   ${all.by_setup?`<div class="sec"><h3>셋업별 (전체)</h3><table class="yr"><thead><tr><th>셋업</th><th>거래</th><th>승률</th><th>기대값</th></tr></thead><tbody>${Object.entries(all.by_setup).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<tr><td>${esc(k)}</td><td>${f(x.n)}</td><td class="${x.win_rate>=L?'':'dn'}">${f(x.win_rate,1)}%</td><td>${rr(x.expectancy_r)}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${yrs.length?`<div class="sec"><h3>해마다 (전체)</h3><table class="yr"><thead><tr><th>연도</th><th>거래</th><th>승률</th><th>기대값</th></tr></thead><tbody>${yrs.map(y=>{const x=all.by_year[y];return `<tr><td>${y}</td><td>${f(x.n)}</td><td>${f(x.win_rate,1)}%</td><td>${rr(x.expectancy_r)}</td></tr>`}).join('')}</tbody></table></div>`:''}
    <div class="sec"><h3>읽을 때 주의할 점</h3><ul class="lim">
     <li>승률이 낮아도 이익이 손실보다 크면 돈이 남아요. 기대값이 0보다 크면 거래당 평균으로 남는 쪽이에요.</li>

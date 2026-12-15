@@ -193,7 +193,11 @@ def stats(t: pd.DataFrame) -> dict:
             "avg_hold": round(float(t["hold"].mean()), 1),
             "by_year": {str(y): {"n": int(len(g)), "win_rate": round(float((g["ret"] > 0).mean() * 100), 1),
                                  "expectancy_r": round(float(g["r"].mean()), 3)}
-                        for y, g in t.groupby(t["date"].str[:4])}}
+                        for y, g in t.groupby(t["date"].str[:4])},
+            "by_setup": {k: {"n": int(len(g)), "win_rate": round(float((g["ret"] > 0).mean() * 100), 1),
+                             "expectancy_r": round(float(g["r"].mean()), 3)}
+                         for k, g in t.groupby(t["setup"].str.replace(r" \(EP 후\)", "", regex=True))}
+            if "setup" in t else {}}
 
 
 def summarize(trades: list[dict], period: tuple[str, str], n_stocks: int, secs: dict) -> dict:
