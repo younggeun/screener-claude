@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import data, fundamentals, patterns
+from . import data, evidence, fundamentals, patterns
 from .indicators import adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -174,13 +174,15 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         cands = list(ex.map(enrich, cands))
     for s in cands:
         s["score"] = score(s)
+        s["evidence"] = evidence.build(live[s["code"]], s, regimes[s["market"]])
     cands.sort(key=lambda s: s["score"]["total"], reverse=True)
+    charts = {s["code"]: evidence.chart(live[s["code"]], s) for s in cands[:C.TOP_N]}
 
     arena = [s for s in cands if s["action"] in ("돌파", "눌림") and regimes[s["market"]]["size"] > 0][:C.ARENA_TOP]
     date = session.strftime("%Y-%m-%d")
     report = {
         "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
-        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 금융",
+        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 모바일 증권",
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
         "regime": regimes, "leaders": len(leaders),
@@ -189,20 +191,29 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "arena": [{"code": s["code"], "name": s["name"], "entry_rule": "다음날 시가", "stop": s["risk"]["stop"],
                    "methods": s["methods"], "score": s["score"]["total"]} for s in arena],
         "notes": ["수급(I)·실적(C·A)은 후보 종목만 조회, 실패 시 미확인(중립 점수)",
-                  "거래대금은 종가×거래량 추정치"],
+                  "거래대금은 종가×거래량 추정치",
+                  "차트 데이터는 reports/DATE.charts.json (상위 종목만, 30일 보관)"],
     }
-    write(out, report)
+    write(out, report, charts)
     return report
 
 
 def _slim(s: dict) -> dict:
-    return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs")} | \
-        {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"]}
+    return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
+        {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
+         "summary": s["evidence"]["summary"]}
 
 
-def write(out: Path, report: dict) -> None:
-    (out / "reports").mkdir(parents=True, exist_ok=True)
-    (out / "reports" / f"{report['date']}.json").write_text(json.dumps(report, ensure_ascii=False, default=str))
+def write(out: Path, report: dict, charts: dict | None = None) -> None:
+    rep = out / "reports"
+    rep.mkdir(parents=True, exist_ok=True)
+    (rep / f"{report['date']}.json").write_text(json.dumps(report, ensure_ascii=False, default=str))
+    if charts is not None:
+        (rep / f"{report['date']}.charts.json").write_text(json.dumps(charts, separators=(",", ":")))
+        keep = sorted(rep.glob("*.charts.json"))[-30:]       # 차트는 최근 30일치만 (저장 용량)
+        for f in rep.glob("*.charts.json"):
+            if f not in keep:
+                f.unlink()
     dates_p = out / "dates.json"
     dates = json.loads(dates_p.read_text()) if dates_p.exists() else []
     dates = sorted(set(dates) | {report["date"]}, reverse=True)

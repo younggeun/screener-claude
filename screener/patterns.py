@@ -27,7 +27,7 @@ def trend_template(df: pd.DataFrame, rs: float | None) -> list[bool]:
     ma50, ma150, ma200 = sma(c, 50), sma(c, 150), sma(c, 200)
     last = c.iloc[-1]
     hi52, lo52 = df["high"].iloc[-252:].max(), df["low"].iloc[-252:].min()
-    return [
+    return [bool(x) for x in [
         last > ma150.iloc[-1] and last > ma200.iloc[-1],
         ma150.iloc[-1] > ma200.iloc[-1],
         ma200.iloc[-1] > ma200.iloc[-22],                 # 200일선 1개월 이상 상승
@@ -36,7 +36,7 @@ def trend_template(df: pd.DataFrame, rs: float | None) -> list[bool]:
         last >= lo52 * 1.30,
         last >= hi52 * 0.75,
         rs is not None and rs >= 70,
-    ]
+    ]]
 
 
 def stage(df: pd.DataFrame) -> int:
@@ -59,7 +59,8 @@ def minervini_vcp(df: pd.DataFrame, vol50: float) -> dict | None:
     if not kind:
         return None
     return {"method": "미너비니", "setup": f"VCP {kind}", "kind": kind, "pivot": v["pivot"],
-            "stop": v["last_low"], "detail": {"수축": v["contractions"], "베이스일수": v["base_days"]}}
+            "stop": v["last_low"], "detail": {"수축": v["contractions"], "베이스일수": v["base_days"],
+                       "베이스시작": df.index[-1 - v["base_days"]].strftime("%Y-%m-%d")}}
 
 
 # ---------------- 오닐 ----------------
@@ -137,7 +138,8 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
     today = df.iloc[-1]
     if ep == 0:   # 오늘 EP: 다음 날 진입, 손절 = EP 당일 저점
         out.append({"method": "쿨라메기", "setup": "EP 당일", "kind": "돌파", "pivot": float(today["close"]),
-                    "stop": float(today["low"]), "cap_stop": True, "detail": {"상승률": round((today["close"] / df["close"].iloc[-2] - 1) * 100, 1)}})
+                    "stop": float(today["low"]), "cap_stop": True, "detail": {"상승률": round((today["close"] / df["close"].iloc[-2] - 1) * 100, 1),
+                               "거래량배수": round(float(today["volume"] / vol50s.iloc[-2]), 1)}})
     if not (leader or ep is not None):
         return out
     c = df["close"]; ma10, ma20 = sma(c, 10), sma(c, 20)
@@ -147,9 +149,15 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
             gap = (today["close"] / ma - 1) * 100
             touched = df["low"].iloc[-3:].min() <= ma * 1.01
             if 0 <= gap <= C.PULLBACK_MAX_ABOVE_MA and touched and clv(today) >= 0.5:
+                detail = {"이평선": n, "이평선 값": round(float(ma)), "이평선 이격": round(gap, 1)}
+                if ep:
+                    i = len(df) - 1 - ep
+                    detail |= {"EP 날짜": df.index[i].strftime("%Y-%m-%d"),
+                               "EP 상승률": round(float(df["close"].iloc[i] / df["close"].iloc[i - 1] - 1) * 100, 1),
+                               "EP 거래량배수": round(float(df["volume"].iloc[i] / vol50s.iloc[i - 1]), 1)}
                 out.append({"method": "쿨라메기", "setup": f"{n} 눌림" + (" (EP 후)" if ep else ""), "kind": "눌림",
                             "pivot": float(today["close"]), "stop": float(min(df["low"].iloc[-3:].min(), ma * 0.98)),
-                            "detail": {"이평선 이격": round(gap, 1)}})
+                            "detail": detail})
                 break
     # 하이타이트 플래그: 강한 상승 후 얕은 깃발
     h = df.iloc[:-1]

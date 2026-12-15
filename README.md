@@ -19,3 +19,12 @@ python -m pytest -q tests          # 가상 데이터 검증 (네트워크 불�
 python -m screener.scan --out site --force
 ```
 규칙 수치는 `screener/config.py` 에만 있다. 바꾸면 `STRATEGY_VERSION` 을 올린다.
+
+## 결과 파일 구조 (페이지를 다시 만들 때 참고)
+
+- `reports/DATE.json`
+  - `picks[]`: 상위 종목. `evidence.summary`(한 줄 요약), `evidence.sections[]`(제목 + 항목 `{label, value, ok}`; `ok`는 통과 true, 미통과 false, 판정 없음·미확인 null), `risk`(entry, stop, stop_pct, target_2r, target_3r, position_pct, account_risk_pct), `setups[]`, `score.parts`
+  - `watch[]`: 관심 종목 요약 (`summary`, `risk`, 점수)
+  - `regime`: KOSPI·KOSDAQ 시장 국면
+- `reports/DATE.charts.json`: 종목코드별 최근 120봉 `d,o,h,l,c,v`, 이평선 `ma10/20/50/200`, 표시선 `lines{entry,stop,target_2r,pivot}`, 표시점 `marks[]` (최근 30일치만 보관)
+- `arena.json`, `arena-picks.json`: 세 판 비교

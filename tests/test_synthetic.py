@@ -101,3 +101,13 @@ def test_full_run(tmp_path, monkeypatch):
     size = (tmp_path / "site" / "reports" / f"{r['date']}.json").stat().st_size
     assert size < 200_000, size
     json.loads((tmp_path / "site" / "dates.json").read_text())
+    # 근거: 숫자가 들어간 항목, 차트 파일
+    ev = p["evidence"]
+    titles = [s["title"] for s in ev["sections"]]
+    assert titles[0] == "셋업" and any(t.startswith("추세 템플릿") for t in titles)
+    setup_txt = ev["sections"][0]["items"][0]["value"]
+    assert "피벗" in setup_txt and "수축" in setup_txt
+    charts = json.loads((tmp_path / "site" / "reports" / f"{r['date']}.charts.json").read_text())
+    ch = charts["000010"]
+    assert len(ch["c"]) == 120 and ch["lines"]["stop"] == p["risk"]["stop"]
+    print(json.dumps(ev, ensure_ascii=False, indent=1))
