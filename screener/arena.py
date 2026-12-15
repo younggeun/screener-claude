@@ -95,14 +95,16 @@ def update(site: Path, cache: Path, claude_report: dict) -> dict:
     day = log.setdefault(d, {})
     day["claude"] = [{"code": x["code"], "name": x["name"], "stop": x["stop"], "score": x["score"],
                       "methods": x["methods"]} for x in claude_report["arena"]]
-    for name, fn in (("muse", muse_picks), ("gpt", gpt_picks)):
-        if name not in day:
-            try:
-                p = fn(d)
-                if p is not None:
-                    day[name] = p
-            except Exception as e:  # noqa: BLE001
-                print(f"[arena] {name} {d} {e}")
+    # 다른 판은 우리보다 늦게 올라올 수 있으니 최근 5개 날짜는 빠진 판을 다시 받아 본다.
+    for past in sorted(log)[-5:]:
+        for name, fn in (("muse", muse_picks), ("gpt", gpt_picks)):
+            if name not in log[past]:
+                try:
+                    p = fn(past)
+                    if p is not None:
+                        log[past][name] = p
+                except Exception as e:  # noqa: BLE001
+                    print(f"[arena] {name} {past} {e}")
     log_p.write_text(json.dumps(log, ensure_ascii=False))
 
     prices = data.load_cache(cache)

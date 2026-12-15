@@ -21,7 +21,9 @@ FRGN = "https://finance.naver.com/item/frgn.naver"
 def _html(url: str, code: str) -> str:
     r = requests.get(url, params={"code": code}, headers=UA, timeout=15)
     r.raise_for_status()
-    r.encoding = "euc-kr"
+    # 네이버는 페이지마다 utf-8 / euc-kr 이 섞여 있다. 헤더에 charset이 있으면 그대로 따른다.
+    if "charset" not in r.headers.get("content-type", "").lower():
+        r.encoding = "euc-kr"
     return r.text
 
 
@@ -42,7 +44,7 @@ def earnings(code: str) -> dict:
     """{'eps_q_yoy','sales_q_yoy','eps_a_yoy','quarter'} — 실적 발표치만, 추정치(E) 제외."""
     out = {"eps_q_yoy": None, "sales_q_yoy": None, "eps_a_yoy": None, "quarter": None}
     try:
-        tables = pd.read_html(io.StringIO(_html(MAIN, code)), match="매출액")
+        tables = pd.read_html(io.StringIO(_html(MAIN, code)), match="매출액", flavor="lxml")
     except Exception:  # noqa: BLE001
         return out
     for t in tables:
@@ -78,7 +80,7 @@ def institutions(code: str) -> dict:
     """최근 20거래일 기관·외국인 순매매량 합 (주). 네이버 표 1쪽 = 약 20거래일."""
     out = {"inst_20d": None, "foreign_20d": None}
     try:
-        tables = pd.read_html(io.StringIO(_html(FRGN, code)), match="기관")
+        tables = pd.read_html(io.StringIO(_html(FRGN, code)), match="기관", flavor="lxml")
     except Exception:  # noqa: BLE001
         return out
     for t in tables:
