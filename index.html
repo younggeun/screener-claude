@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Claude판 국장 스캔</title>
-<meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E141B" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)" id="tc-l">
+<meta name="theme-color" content="#0E141B" media="(prefers-color-scheme: dark)" id="tc-d">
+<script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* 색: 국장 관례대로 상승·목표는 빨강, 하락·손절은 파랑. 기법별 고유색 5개, 국면색 3개. */
-:root{
+:root{color-scheme:light;
   --paper:#F2F4F6; --surface:#FFFFFF; --ink:#1A2433; --mute:#5E6B7A; --faint:#8A96A4; --rule:#DCE1E7; --wash:#E8ECF0;
   --up:#C8302B; --up-wash:#FBE9E7; --dn:#1D5BC6; --dn-wash:#E6EEFB;
   --m-min:#0E7A6E; --m-min-wash:#E2F3F0; --m-onl:#94650A; --m-onl-wash:#F7EEDC; --m-kul:#6A46C0; --m-kul-wash:#EEE8FA;
@@ -21,7 +22,7 @@
   --radius:12px; --pad:16px;
   --font:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
   --paper:#0E141B; --surface:#161F29; --ink:#E6EBF1; --mute:#9AA6B4; --faint:#6F7C8B; --rule:#273342; --wash:#1D2733;
   --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D;
   --m-min:#45C2B1; --m-min-wash:#123029; --m-onl:#DDA94A; --m-onl-wash:#33280F; --m-kul:#A88EF2; --m-kul-wash:#261E3D;
@@ -29,6 +30,14 @@
   --r-atk:#5CC587; --r-atk-wash:#143020; --r-cau:#E5A64A; --r-cau-wash:#33250F; --r-def:#F2766E; --r-def-wash:#3A1B1A;
   --ma10:#F0A93A; --ma20:#3CC0D3; --ma50:#8CC063; --ma200:#7E8A99;
 }}
+:root[data-theme=dark]{color-scheme:dark;
+  --paper:#0E141B; --surface:#161F29; --ink:#E6EBF1; --mute:#9AA6B4; --faint:#6F7C8B; --rule:#273342; --wash:#1D2733;
+  --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D;
+  --m-min:#45C2B1; --m-min-wash:#123029; --m-onl:#DDA94A; --m-onl-wash:#33280F; --m-kul:#A88EF2; --m-kul-wash:#261E3D;
+  --m-wei:#E27AB0; --m-wei-wash:#3A1B2C; --m-tur:#BCC75A; --m-tur-wash:#2B2F12;
+  --r-atk:#5CC587; --r-atk-wash:#143020; --r-cau:#E5A64A; --r-cau-wash:#33250F; --r-def:#F2766E; --r-def-wash:#3A1B1A;
+  --ma10:#F0A93A; --ma20:#3CC0D3; --ma50:#8CC063; --ma200:#7E8A99;
+}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 var(--font);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
@@ -44,6 +53,9 @@ header{padding:calc(14px + env(safe-area-inset-top)) 0 4px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 h1{margin:0;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
 h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0;margin-bottom:2px}
+.ctl{display:flex;gap:6px;align-items:center}
+.theme{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
+.theme svg{width:15px;height:15px;flex:none}
 .datepick{position:relative}
 .datepick select{appearance:none;-webkit-appearance:none;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:7px 30px 7px 12px;font-size:14px;font-weight:600}
 .datepick:after{content:"";position:absolute;right:12px;top:50%;width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-70%) rotate(45deg);pointer-events:none}
@@ -185,7 +197,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .rules summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--dn)}
 .rules pre{white-space:pre-wrap;font:13px/1.6 var(--font);color:var(--mute);margin:8px 0 0}
 
-/* 과거 검증(승률) */
+/* 실제 승률 */
 .wr[hidden]{display:none}
 .wr{display:block;margin:10px 0 0;background:var(--surface);border-radius:var(--radius);padding:10px 14px;font-size:13.5px;color:var(--mute);border:0;width:100%;text-align:left;cursor:pointer}
 .wr b{color:var(--ink);font-size:15px}
@@ -207,6 +219,23 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .yr th{font-weight:600;color:var(--mute)}
 .lim{margin:6px 0 0;padding-left:18px}
 .lim li{font-size:13.5px;color:var(--mute);margin:4px 0}
+.note{margin:10px 0 0;padding:9px 12px;border-radius:9px;background:var(--wash);font-size:13px;color:var(--ink)}
+.counts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px;color:var(--mute)}
+.counts b{color:var(--ink)}
+.brk{display:grid;grid-template-columns:minmax(76px,auto) 1fr 52px 64px;gap:0 10px;align-items:center;padding:9px 0;border-top:1px solid var(--rule);font-size:13px}
+.brk .rbar{margin:0;height:8px}
+.brk .rbar .line{top:-3px;bottom:-3px}
+.brk .wv{text-align:right;font-weight:700;font-size:14px}
+.brk .nv{text-align:right;color:var(--mute);font-size:12px;line-height:1.25}
+.brk.hd{border-top:0;padding:0 0 4px;font-size:11.5px;color:var(--faint)}
+.brk.hd span:nth-child(n+3){text-align:right}
+.rec{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--rule);font-size:13px}
+.rec .nm{font-weight:600;font-size:14.5px}
+.rec .nm .kd{font-size:11.5px;margin-left:6px;vertical-align:1px}
+.rec .ds{grid-column:1/-1;color:var(--mute)}
+.stc{font-size:12px;font-weight:700;padding:2px 8px;border-radius:7px;align-self:start;white-space:nowrap}
+.s-승{background:var(--up-wash);color:var(--up)}.s-패{background:var(--dn-wash);color:var(--dn)}.s-만기{background:var(--wash);color:var(--ink)}
+.s-진행중{border:1.5px solid var(--ink);color:var(--ink)}.s-대기중{border:1.5px dashed var(--faint);color:var(--mute)}.s-미진입{color:var(--faint)}
 
 /* 기준 */
 .guide h3{margin:18px 0 4px;font-size:15px}
@@ -230,7 +259,10 @@ footer p{margin:4px 0}
 <header class="wrap">
   <div class="top">
     <h1><small>Claude판 국장 스캔</small><span id="title">불러오는 중</span></h1>
-    <label class="datepick"><span class="sr">스캔 날짜</span><select id="date"></select></label>
+    <div class="ctl">
+      <button type="button" class="theme" id="theme"></button>
+      <label class="datepick"><span class="sr">스캔 날짜</span><select id="date"></select></label>
+    </div>
   </div>
   <p class="meta" id="meta"></p>
   <section class="regime" id="regime" aria-label="시장 국면"></section>
@@ -241,7 +273,7 @@ footer p{margin:4px 0}
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
     <button role="tab" data-t="watch" aria-selected="false">관심<span class="n" id="n-watch"></span></button>
     <button role="tab" data-t="near" aria-selected="false">다음 순위<span class="n" id="n-near"></span></button>
-    <button role="tab" data-t="bt" aria-selected="false">승률</button>
+    <button role="tab" data-t="wr" aria-selected="false">승률</button>
     <button role="tab" data-t="arena" aria-selected="false">비교</button>
     <button role="tab" data-t="guide" aria-selected="false">기준</button>
   </div>
@@ -267,7 +299,7 @@ const kbadges=ks=>ks.map(k=>`<span class="kd k-${k}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
 const kleg=()=>`<div class="kleg">${KORDER.map(k=>`<span><span class="kd k-${k}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
-let R=null,A=null,AP=null,B=null,tab='picks',hz='10',bv='regime',CH={},DATES=[];
+let R=null,A=null,AP=null,T=null,tab='picks',hz='10',tt='픽',CH={},DATES=[];
 
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
@@ -283,8 +315,7 @@ function head(){
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
       <b>${STATE[x.state]||''} · 비중 ${f(x.size*100)}%</b>
       <div class="facts">지수 ${f(x.close,2)} · ${ma} · 분포일 ${x.distribution_days.length}일 · 50일선 위 종목 ${f(x.breadth_pct)}%${x.ftd?` · FTD ${md(x.ftd)}`:''}</div></div>`}).join('');
-  const w=B&&B.regime&&B.regime['전체'];$('#wr').hidden=!(w&&w.n);
-  if(w&&w.n)$('#wr').innerHTML=`과거 검증 승률 <b>${f(w.win_rate,1)}%</b> · 30% 기준 ${w.win_rate>=B.pass_line?'통과':'미달'} · 거래당 기대값 ${rr(w.expectancy_r)} · ${f(w.n)}건`;
+  strip();
   $('#src').textContent=`전략 ${R.strategy_version} · 출처 ${R.source} · 스캔 ${f(R.scanned)}종목(실패 ${R.failed})`;
 }
 
@@ -434,42 +465,51 @@ function arena(){if(!A)return empty('비교 데이터가 아직 없어요','다�
   const who=last?`<div class="who"><h3>${md(last)} 각 판이 낸 신규 진입</h3>${Object.keys(WHO).map(w=>{const L=AP[last][w]||[];
      return `<ul><li><b>${WHO[w]}</b><span class="mute">${L.length?`${L.length}종목`:(w==='claude'?'현금 (방어 국면)':'결과 없음')}</span></li>${L.map(x=>`<li><span>${esc(x.name)} <span class="mute">${x.code}</span></span><span class="mute">손절 ${f(x.stop)} · ${f(x.score,1)}점</span></li>`).join('')}</ul>`}).join('')}</div>`:'';
   return `<div class="panel"><h2>같은 규칙으로 채점한 세 판</h2>
-   <p>각 판이 그날 새로 낸 상위 5개를 다음 날 시가에 사서, 각자 손절(최대 −8%)이나 N거래일 뒤 종가에 팔아요. 가격은 모두 같은 출처예요.${any?' 표본 30개 미만은 흐리게 보여요.':' 픽마다 5·10·20거래일이 지나야 채점돼요.'}</p>
+   <p>각 판이 그날 새로 낸 상위 5개를 다음 날 시가에 사서 같은 규칙으로 채점해요. 가격은 모두 같은 출처예요.${any?' 표본 30개 미만은 흐리게 보여요.':' 보유 기간별 수익은 픽마다 5·10·20거래일이 지나야 채점돼요.'}</p>
+   ${A.win2r?`<div class="sec"><h3>실제 승률: 손절보다 2R에 먼저 닿은 비율</h3>${Object.keys(WHO).map(w=>brk(`<b>${WHO[w]}</b>`,A.win2r[w]||{n:0,open:0,waiting:0},30)).join('')}<p>오늘 픽 승률과 같은 규칙이에요. 손절폭은 진입가에서 최대 8%로 맞췄어요.</p></div>`:''}
+   <div class="sec"><h3>보유 기간별 수익</h3></div>
    <div class="seg small" role="tablist" aria-label="보유 기간">${['5','10','20'].map(h=>`<button role="tab" data-h="${h}" aria-selected="${h===hz}">${h}거래일</button>`).join('')}</div>
    <div class="board">${rows}</div>
    ${A.claude_cash_days?`<p>Claude판이 방어 국면이라 현금으로 쉰 날: ${A.claude_cash_days}일</p>`:''}
    ${who}
    <details class="rules"><summary>채점 규칙 전체</summary><pre>${esc(A.rules)}</pre></details></div>`}
 
-/* ---------- 과거 검증(승률) ---------- */
-function passBadge(m,line){if(!m||!m.n)return '<span class="pass o">거래 없음</span>';
-  return m.n<30?`<span class="pass o">표본 ${m.n}건 (적음)</span>`:m.win_rate>=line?'<span class="pass y">30% 기준 통과</span>':'<span class="pass n">30% 기준 미달</span>'}
+/* ---------- 실제 승률 ---------- */
+function strip(){const g=T&&T.groups&&T.groups['픽'];$('#wr').hidden=!g;if(!g)return;const m=g.all;
+  $('#wr').innerHTML=m.n?`실제 승률 <b>${f(m.win_rate,1)}%</b> · 픽 ${m.n}건 채점 · ${m.small?`표본 적음 (30건 전)`:m.pass?'30% 기준 통과':'30% 기준 미달'}`
+    :`실제 승률 <b>집계 중</b> · 픽 ${m.total}건 추적 중, 첫 결과는 2R이나 손절에 닿는 날 나와요`}
+function passBadge(m,line){if(!m||!m.n)return '<span class="pass o">채점 전</span>';
+  return m.small?`<span class="pass o">${m.n}건 · 표본 적음</span>`:m.pass?'<span class="pass y">30% 기준 통과</span>':'<span class="pass n">30% 기준 미달</span>'}
 function rbar(m,line){const w=m&&m.n?Math.min(100,m.win_rate):0;
-  return `<div class="rbar" role="img" aria-label="승률 ${f(w,1)}%, 기준선 ${line}%"><i style="width:${w}%"></i><span class="line" style="left:calc(${line}% - 1px)"></span></div>`}
-function nums(m){return `<div class="stats"><div>평균 이익<b class="up">${rr(m.avg_win_r)}</b></div><div>평균 손실<b class="dn">${rr(m.avg_loss_r)}</b></div><div>기대값<b class="${m.expectancy_r>0?'up':m.expectancy_r<0?'dn':''}">${rr(m.expectancy_r)}</b></div><div>거래<b>${f(m.n)}건</b></div></div>`}
-function bt(){if(!B||!B[bv])return empty('과거 검증 결과가 아직 없어요','백테스트가 한 번 돌면 여기에 나와요.');
-  const T=B[bv],all=T['전체']||{},L=B.pass_line;
-  const yrs=all.by_year?Object.keys(all.by_year).sort():[];
+  return `<div class="rbar" role="img" aria-label="승률 ${m&&m.n?f(w,1)+'%':'채점 전'}, 기준선 ${line}%"><i style="width:${w}%"></i><span class="line" style="left:calc(${line}% - 1px)"></span></div>`}
+function brk(label,m,L){return `<div class="brk"><span>${label}</span>${rbar(m,L)}<span class="wv">${m.n?f(m.win_rate,0)+'%':'-'}</span><span class="nv">${m.n?`${m.wins}/${m.n}건`:'채점 전'}${m.open+m.waiting?`<br>추적 ${m.open+m.waiting}`:''}</span></div>`}
+const STX={승:'승',패:'손절',만기:'20일 만기',진행중:'보유 중',대기중:'진입 전',미진입:'미진입'};
+function recLine(x){const st=`<span class="stc s-${x.status}">${STX[x.status]}</span>`;
+  let d;
+  if(x.status==='대기중')d=x.kind==='대기'?`진입가 ${f(x.plan_entry)} 넘으면 진입 · 손절 ${f(x.stop)}`:`다음 거래일 시가 진입 · 손절 ${f(x.stop)}`;
+  else if(x.status==='미진입')d=esc(x.why||'');
+  else{d=`${md(x.entry_date)} ${f(x.entry)} 진입 · 손절 ${f(x.stop)} · 2R ${f(x.t2)}`;
+    if(x.win_date)d+=` · ${md(x.win_date)} 2R 도달`;
+    if(x.exit_date)d+=` · ${x.status==='패'?'손절':'20일째'} ${pct(x.ret20,1)}`;
+    else if(x.now!=null)d+=` · 지금 ${pct(x.now_ret,1)} (${x.days}일째)`;}
+  return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd k-${x.kind}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
+function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요','다음 스캔 뒤부터 쌓여요.');
+  const G=T.groups[tt],m=G.all,L=T.line,recs=(T.records||[]).filter(x=>x.tier===tt);
+  const live=recs.filter(x=>['대기중','진행중'].includes(x.status)||(x.status==='승'&&!x.exit_date)),done=recs.filter(x=>!live.includes(x));
   return `<div class="panel">
-   <h2>이 스캐너의 승률</h2>
-   <p>${B.period.start.slice(0,4)}년 ${md(B.period.start)}부터 ${B.period.end.slice(0,4)}년 ${md(B.period.end)}까지 ${f(B.stocks)}종목에 매일 스캔을 다시 돌려, 돌파·눌림 신호를 다음 날 시가에 사고 손절, 3R 목표, ${B.exit.hold}거래일 중 먼저 닿는 쪽에서 판 결과예요. 비용 ${B.exit.cost_pct}%를 뺐어요.</p>
-   <div class="seg small" role="tablist" aria-label="시장 국면 반영">${[['regime','국면 반영'],['all','국면 무시']].map(([k,t])=>`<button role="tab" data-bv="${k}" aria-selected="${k===bv}">${t}</button>`).join('')}</div>
-   <div class="hero"><span class="big">${all.n?f(all.win_rate,1)+'%':'-'}</span><span>${passBadge(all,L)}</span><span class="lbl">전체 승률 · 붉은 선이 30% 기준</span></div>
-   ${rbar(all,L)}<div class="rscale"><span>0%</span><span>100%</span></div>
-   ${all.n?nums(all):''}
-   <div class="board" style="margin-top:16px">${MORDER.map(k=>{const m=T[k]||{};return `<div class="mrow"><div class="hd"><span class="tag t-${k}">${k}</span><span>${passBadge(m,L)}</span></div>
-     <div class="hd" style="margin-top:6px"><b>${m.n?f(m.win_rate,1)+'%':'-'}</b><span class="mute">${m.n?`손절 ${f(m.stop_rate,0)}% · 목표 ${f(m.target_rate,0)}% · 기간 ${f(m.time_rate,0)}% · 평균 ${f(m.avg_hold,1)}일`:'이 기간에 신호가 없었어요'}</span></div>
-     ${rbar(m,L)}${m.n?nums(m):''}</div>`}).join('')}</div>
-   ${all.by_setup?`<div class="sec"><h3>셋업별 (전체)</h3><table class="yr"><thead><tr><th>셋업</th><th>거래</th><th>승률</th><th>기대값</th></tr></thead><tbody>${Object.entries(all.by_setup).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<tr><td>${esc(k)}</td><td>${f(x.n)}</td><td class="${x.win_rate>=L?'':'dn'}">${f(x.win_rate,1)}%</td><td>${rr(x.expectancy_r)}</td></tr>`).join('')}</tbody></table></div>`:''}
-   ${yrs.length?`<div class="sec"><h3>해마다 (전체)</h3><table class="yr"><thead><tr><th>연도</th><th>거래</th><th>승률</th><th>기대값</th></tr></thead><tbody>${yrs.map(y=>{const x=all.by_year[y];return `<tr><td>${y}</td><td>${f(x.n)}</td><td>${f(x.win_rate,1)}%</td><td>${rr(x.expectancy_r)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-   <div class="sec"><h3>읽을 때 주의할 점</h3><ul class="lim">
-    <li>승률이 낮아도 이익이 손실보다 크면 돈이 남아요. 기대값이 0보다 크면 거래당 평균으로 남는 쪽이에요.</li>
-    <li>오늘 상장된 종목만으로 돌렸어요. 그사이 상장폐지된 종목이 빠져 있어 실제보다 좋게 나올 수 있어요.</li>
-    <li>그 시점의 실적·수급 값은 구할 수 없어 점수 순위(오늘 픽 상위 10)는 재현하지 않았어요. 스캐너가 낸 모든 돌파·눌림 신호의 성적이에요.</li>
-    <li>장중 돌파 순간 진입은 일봉으로 재현할 수 없어 다음 날 시가로 통일했어요. 같은 날 손절과 목표가 함께 닿으면 손절로 쳤어요.</li></ul></div>
-   ${B.recent&&B.recent.length?`<details class="rules"><summary>최근 거래 ${B.recent.length}건</summary><ul class="lim" style="list-style:none;padding:0">${B.recent.map(t=>`<li>${t.date} ${esc(t.name)} · ${esc(t.setup)} · ${t.why} <b class="${t.ret>0?'up':'dn'}">${pct(t.ret,1)}</b></li>`).join('')}</ul></details>`:''}
-   <details class="rules"><summary>검증 규칙 전체</summary><pre>${esc(B.rules)}</pre></details>
-   <p>${B.generated_at?B.generated_at.slice(0,10)+' 계산 · ':''}전략 ${esc(B.strategy_version||'')}</p></div>`}
+   <h2>실제 승률</h2>
+   <p>${md(T.start)}부터 이 페이지에 올라간 ${tt==='픽'?'오늘 픽(상위 10)':'관심 종목(11~40위)'}을 그대로 따라가요. <b>손절가보다 +2R에 먼저 닿으면 승</b>, 손절가에 먼저 닿거나 ${T.hold}거래일 동안 둘 다 안 닿으면 승이 아니에요.</p>
+   <div class="seg small" role="tablist" aria-label="대상">${['픽','관심'].map(k=>`<button role="tab" data-tt="${k}" aria-selected="${k===tt}">${k==='픽'?'오늘 픽':'관심'}</button>`).join('')}</div>
+   <div class="hero"><span class="big">${m.n?f(m.win_rate,1)+'%':'-'}</span><span>${passBadge(m,L)}</span><span class="lbl">${m.n?`${m.n}건 중 ${m.wins}건 승 · 붉은 선이 30% 기준`:'아직 결과가 난 픽이 없어요 · 붉은 선이 30% 기준'}</span></div>
+   ${rbar(m,L)}<div class="rscale"><span>0%</span><span>100%</span></div>
+   <div class="counts"><span>${T.hold}거래일 뒤 플러스 <b>${m.n20?f(m.pos20,0)+'%':'-'}</b>${m.n20?` (${m.n20}건, 평균 ${pct(m.avg20,1)})`:''}</span><span>보유 중 <b>${m.open}</b></span><span>진입 전 <b>${m.waiting}</b></span><span>미진입 <b>${m.skipped}</b></span></div>
+   ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
+   <div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
+   <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>
+   <div class="sec"><h3>따라가는 중 ${live.length}건</h3>${live.length?live.map(recLine).join(''):'<p class="mute" style="font-size:13.5px">지금 따라가는 종목이 없어요.</p>'}</div>
+   ${done.length?`<details class="rules"><summary>결과 난 기록 ${done.length}건</summary>${done.map(recLine).join('')}</details>`:''}
+   <details class="rules"><summary>채점 규칙 전체</summary><ul class="lim">${T.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>
+   <p>${md(T.updated)} 종가까지 반영</p></div>`}
 
 /* ---------- 기준 ---------- */
 function guide(){return `<div class="panel guide">
@@ -487,6 +527,8 @@ function guide(){return `<div class="panel guide">
  <ul><li>손절은 마지막 수축·손잡이·깃발·박스 저점 아래예요 (터틀은 2ATR). 손절폭이 8%를 넘는 자리는 빼요 (EP는 기본 −8%).</li>
  <li>한 종목 비중은 계좌 10% × 시장 국면 비중(공격 100% · 주의 50% · 방어 0%)이에요.</li>
  <li>2R·3R은 손절폭의 2배·3배 위 가격이에요.</li></ul>
+ <h3>승률은 이렇게 세요</h3>
+ <p>과거 데이터로 다시 돌린 결과가 아니라, 이 페이지에 실제로 올라간 픽을 그날부터 따라가요. 돌파·눌림은 다음 날 시가, 대기는 진입가를 넘는 날 산 것으로 보고, <b>손절가보다 +2R에 먼저 닿으면 승</b>이에요. 목표는 30% 이상이에요. 자세한 규칙은 승률 탭 아래에 있어요.</p>
  <h3>점수 100점</h3>
  <p>추세 20 · RS 20 · 셋업 20 · 거래량·변동성 수축 15 · 실적 10 · 수급 5 · 타점·손익비 10. 실적·수급을 확인하지 못하면 중립 점수를 주고 '미확인'으로 보여요. 항목별 점수는 각 종목의 '차트와 근거 전체'에 있어요.</p>
  <h3>보는 법</h3>
@@ -496,16 +538,33 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='bt'?bt():tab==='arena'?arena():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='wr'?wrView():tab==='arena'?arena():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
-  document.querySelectorAll('[data-bv]').forEach(b=>b.onclick=()=>{bv=b.dataset.bv;render()});
+  document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
   document.querySelectorAll('.seg [data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));render();b.scrollIntoView({block:'nearest',inline:'nearest'});
   const el=$('.tabs');if(window.scrollY>el.offsetTop)window.scrollTo({top:el.offsetTop})}
 document.querySelectorAll('.seg [data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
-$('#wr').onclick=()=>go('bt');
+$('#wr').onclick=()=>go('wr');
+/* ---------- 화면 테마 ---------- */
+const TH={system:['시스템','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>'],
+  light:['라이트','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"/></svg>'],
+  dark:['다크','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/></svg>']};
+const NEXT={system:'light',light:'dark',dark:'system'};
+let theme=(()=>{try{return localStorage.getItem('theme')||'system'}catch(e){return'system'}})();
+function applyTheme(redraw){const el=document.documentElement;
+  if(theme==='system')delete el.dataset.theme;else el.dataset.theme=theme;
+  const [lb,ic]=TH[theme]||TH.system,b=$('#theme');b.innerHTML=`${ic}<span>${lb}</span>`;
+  b.setAttribute('aria-label',`화면 테마: ${theme==='system'?'시스템 설정 따름':lb}. 누르면 ${TH[NEXT[theme]][0]}로 바꿔요`);
+  const bg=getComputedStyle(el).getPropertyValue('--paper').trim();
+  ['#tc-l','#tc-d'].forEach(id=>{const m=$(id);if(theme==='system'){m.media=id==='#tc-l'?'(prefers-color-scheme: light)':'(prefers-color-scheme: dark)';m.content=id==='#tc-l'?'#F2F4F6':'#0E141B'}else{m.media='all';m.content=bg}});
+  if(redraw)rerender()}
+function rerender(){const o=[...document.querySelectorAll('details.more[open]')].map(d=>d.dataset.code);render();o.forEach(c=>{const d=document.querySelector(`details.more[data-code="${c}"]`);if(d)d.open=true})}
+$('#theme').onclick=()=>{theme=NEXT[theme];try{theme==='system'?localStorage.removeItem('theme'):localStorage.setItem('theme',theme)}catch(e){}applyTheme(true)};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(theme==='system')rerender()});
+applyTheme(false);
 async function load(d){
   $('#view').innerHTML='<div class="skel"></div>';
   try{R=await j(`reports/${d}.json`)}catch(e){$('#view').innerHTML=empty('결과를 불러오지 못했어요',`${md(d)} 결과 파일을 읽지 못했어요. 네트워크를 확인하고 다시 불러와 주세요.`,true);$('#retry').onclick=()=>load(d);return}
@@ -515,7 +574,7 @@ async function load(d){
   try{DATES=await j('dates.json')}catch(e){$('#title').textContent='아직 결과가 없어요';$('#view').innerHTML=empty('아직 스캔 결과가 없어요','평일 16:45에 첫 스캔이 돌면 여기에 나와요.');return}
   $('#date').innerHTML=DATES.map(d=>`<option value="${d}">${md(d)}</option>`).join('');
   $('#date').onchange=e=>load(e.target.value);
-  [A,AP,B]=await Promise.all([j('arena.json').catch(()=>null),j('arena-picks.json').catch(()=>null),j('backtest.json').catch(()=>null)]);
+  [A,AP,T]=await Promise.all([j('arena.json').catch(()=>null),j('arena-picks.json').catch(()=>null),j('track.json').catch(()=>null)]);
   await load(DATES[0]);
 })();
 </script>
