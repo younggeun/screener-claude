@@ -19,7 +19,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:6
 .scroll{overflow-x:auto}.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--bg);border:1px solid var(--line);margin-right:3px}
 .g-S,.g-A{color:var(--acc);font-weight:700}tr.pick{cursor:pointer}details{margin-top:6px}select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
 .tabs button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 14px;border-radius:999px;cursor:pointer}.tabs button.on{background:var(--fg);color:var(--bg)}
-.ev{padding:4px 0 8px}.sum{font-weight:600;margin:6px 0}.chart{margin:6px 0 10px}.lg i{font-style:normal;font-weight:700}
+.ev{padding:4px 0 8px}.sum{font-weight:600;margin:6px 0}.chart{margin:6px 0 10px;max-width:720px}.lg i{font-style:normal;font-weight:700}
 .sec{margin:10px 0}.st{font-weight:700;font-size:13px;margin-bottom:4px}.it{display:grid;grid-template-columns:18px minmax(110px,180px) 1fr;gap:6px;font-size:13px;padding:3px 0;border-top:1px dashed var(--line)}
 .mk.y{color:var(--ok)}.mk.n{color:var(--up)}.mk.o{color:var(--mute)}.lb{color:var(--mute)}
 @media(max-width:560px){.it{grid-template-columns:18px 1fr}.it .vl{grid-column:2}}
@@ -51,7 +51,7 @@ function oldDetail(p){return `<div class="mute">${p.setups.map(s=>`${s.method} $
 let CH={};
 async function charts(){try{CH[R.date]=CH[R.date]||await j(`reports/${R.date}.charts.json`)}catch(e){CH[R.date]={}}
  document.querySelectorAll('.chart').forEach(el=>{const c=CH[R.date][el.dataset.code];el.innerHTML=c?svg(c):'<span class="mute">차트 데이터 없음</span>'})}
-function svg(c){const W=640,H=300,VH=50,P=46,n=c.c.length,bw=(W-P)/n;
+function svg(c){const W=640,H=300,VH=50,P=84,n=c.c.length,bw=(W-P)/n;
  const L=c.lines,vals=[...c.h,...c.l,L.stop,L.target_2r,L.pivot].filter(x=>x!=null),hi=Math.max(...vals),lo=Math.min(...vals);
  const y=v=>8+(hi-v)/(hi-lo)*(H-VH-20),x=i=>i*bw+bw/2,vmax=Math.max(...c.v);
  let g='';
@@ -63,7 +63,7 @@ function svg(c){const W=640,H=300,VH=50,P=46,n=c.c.length,bw=(W-P)/n;
  ma.forEach(([k,col])=>{const pts=c[k].map((v,i)=>v==null?null:`${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(' ');g+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.3"/>`});
  const hl=[['pivot','피벗','var(--acc)'],['entry','진입','var(--fg)'],['stop','손절','var(--dn)'],['target_2r','2R','var(--ok)']];
  hl.forEach(([k,t,col])=>{if(L[k]==null)return;g+=`<line x1="0" x2="${W-P}" y1="${y(L[k])}" y2="${y(L[k])}" stroke="${col}" stroke-dasharray="4 3" stroke-width="1"/><text x="${W-P+3}" y="${y(L[k])+4}" font-size="11" fill="${col}">${t} ${f(L[k])}</text>`});
- (c.marks||[]).forEach(m=>{const i=c.d.indexOf(m.date);if(i<0)return;g+=`<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${H-VH}" stroke="var(--mute)" stroke-dasharray="2 3"/><text x="${x(i)+3}" y="18" font-size="11" fill="var(--mute)">${m.text}</text>`});
+ (c.marks||[]).forEach(m=>{const i=c.d.indexOf(m.date);if(i<0)return;g+=`<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${H-VH}" stroke="var(--mute)" stroke-dasharray="2 3"/><text x="${x(i)+3}" y="${H-VH-16}" font-size="11" fill="var(--mute)">${m.text}</text>`});
  g+=`<text x="2" y="${H-VH-4}" font-size="10" fill="var(--mute)">${c.d[0]}</text><text x="${W-P-34}" y="${H-VH-4}" font-size="10" fill="var(--mute)">${c.d[n-1]}</text>`;
  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="최근 6개월 일봉 차트">${g}</svg><div class="mute lg">이평선 <i style="color:#9a7bd1">10</i> <i style="color:#e0a100">20</i> <i style="color:#2e7d4f">50</i> <i style="color:#6b736f">200</i> · 최근 120거래일</div>`}
 function watch(){return `<div class="card scroll"><table><tr><th>종목</th><th>셋업</th><th>점수</th><th>손절폭</th></tr>`+R.watch.map(p=>`<tr><td><b>${p.name}</b><div class="mute">${p.code} · RS ${p.rs}</div></td><td>${p.methods.join('·')}<div class="mute">${p.summary||p.main_setup}</div></td><td class="g-${p.grade}">${p.score} ${p.grade}</td><td>-${f(p.stop_pct,1)}%</td></tr>`).join('')+`</table></div>`}
