@@ -63,6 +63,9 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .seg button{flex:1;border:0;background:transparent;padding:8px 4px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
 .seg button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(20,30,45,.12)}
 .seg button .n{font-weight:500;color:var(--faint);margin-left:3px}
+@media(max-width:440px){.seg button{font-size:13px;padding:8px 2px}.seg button .n{margin-left:2px}}
+.lead{font-size:13.5px;color:var(--mute);margin:2px 2px 12px;line-height:1.5}
+.tag.t-lead{background:var(--wash);color:var(--ink)}
 
 /* 종목 카드 */
 .list{display:grid;gap:10px;padding-bottom:8px}
@@ -196,7 +199,8 @@ footer p{margin:4px 0}
   <div class="seg" role="tablist">
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
     <button role="tab" data-t="watch" aria-selected="false">관심<span class="n" id="n-watch"></span></button>
-    <button role="tab" data-t="arena" aria-selected="false">세 판 비교</button>
+    <button role="tab" data-t="near" aria-selected="false">다음 순위<span class="n" id="n-near"></span></button>
+    <button role="tab" data-t="arena" aria-selected="false">비교</button>
     <button role="tab" data-t="guide" aria-selected="false">기준</button>
   </div>
 </nav>
@@ -223,8 +227,8 @@ function head(){
   $('#title').textContent=`${md(R.date)} 종가`;
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
   const t=g?` · ${+g[1]}월 ${+g[2]}일 ${g[3]} 갱신`:'';
-  $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${t}`;
-  $('#n-picks').textContent=R.picks.length; $('#n-watch').textContent=R.watch.length;
+  $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${R.near?` · 다음 순위 ${R.near.length}`:''}${t}`;
+  $('#n-picks').textContent=R.picks.length; $('#n-watch').textContent=R.watch.length; $('#n-near').textContent=R.near?R.near.length:'';
   $('#regime').innerHTML=['KOSPI','KOSDAQ'].map(m=>{const x=R.regime[m];if(!x)return'';
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
@@ -341,6 +345,15 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
    <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
    <div class="tags">${MORDER.filter(m=>p.methods.includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('')}</div></div>`).join('')}</div>`}
 
+/* ---------- 다음 순위 ---------- */
+function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
+  if(!R.near.length)return empty('다음 순위 종목이 없어요','');
+  return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
+  <div class="list">${R.near.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs} · 추세 템플릿 ${p.tt}/8</div></div>
+   <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
+   <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
+   ${(p.leader||(p.methods||[]).length)?`<div class="tags">${p.leader?'<span class="tag t-lead">주도주</span>':''}${MORDER.filter(m=>(p.methods||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('')}</div>`:''}</div>`).join('')}</div>`}
+
 /* ---------- 세 판 비교 ---------- */
 const WHO={claude:'Claude판',muse:'뮤즈판',gpt:'GPT판'};
 function arena(){if(!A)return empty('비교 데이터가 아직 없어요','다음 스캔 뒤에 채워져요.');
@@ -378,7 +391,7 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='arena'?arena():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='arena'?arena():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
 }
