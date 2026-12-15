@@ -89,12 +89,14 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
             if x: setups.append(x)
     setups += patterns.kullamagi(df, vol50s, leader)   # 쿨라메기: 주도 모멘텀주·EP
     if not setups:
+        ctx.setdefault("why", {})[code] = "오늘 셋업 없음"
         return None
     size = ctx["regimes"][meta["market"]]["size"]
     # 여러 셋업이면 손절폭이 가장 좁은(유효한) 것으로 리스크를 잡는다
     plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
     plans = [p for p in plans if p[0]]
     if not plans:
+        ctx.setdefault("why", {})[code] = f"손절폭 {C.MAX_STOP_PCT:g}% 초과"
         return None
     risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
     idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
@@ -116,6 +118,22 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
     }
     s["adr_contracting"] = s["adr"][5] < s["adr"][10] < s["adr"][20]
     return s
+
+
+def near(code: str, meta: dict, df: pd.DataFrame, ctx: dict, why: str) -> dict | None:
+    """픽·관심 다음 순위: 셋업은 없지만 추세·RS가 강한 종목 (점수 계산 없이 가볍게)."""
+    rs = ctx["rs"].get(code)
+    if rs is None or rs < C.RS_MIN:
+        return None
+    tt = patterns.trend_template(df, rs)
+    if sum(tt) < C.NEAR_TT_MIN:
+        return None
+    c = df["close"]
+    return {"code": code, "name": meta["name"], "market": meta["market"], "close": float(c.iloc[-1]),
+            "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100), "rs": rs, "tt": int(sum(tt)),
+            "leader": code in ctx["leaders"], "stage": patterns.stage(df),
+            "from_high_pct": safe((c.iloc[-1] / df["high"].iloc[-252:].max() - 1) * 100),
+            "ma50_pct": safe((c.iloc[-1] / sma(c, 50).iloc[-1] - 1) * 100), "why": why}
 
 
 class Holiday(Exception):
@@ -153,7 +171,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
 
-    cands = []
+    cands, nears = [], []
     for k, d in live.items():
         liq = float((d["close"] * d["volume"]).iloc[-20:].mean())
         if liq < (C.LIQ_KOSPI if meta[k]["market"] == "KOSPI" else C.LIQ_KOSDAQ):
@@ -165,6 +183,14 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             continue
         if s:
             cands.append(s)
+        else:
+            try:
+                n = near(k, meta[k], d, ctx, ctx.get("why", {}).get(k, "오늘 셋업 없음"))
+            except Exception as e:  # noqa: BLE001
+                print(f"[near] {k} {e}")
+                n = None
+            if n:
+                nears.append(n)
 
     def enrich(s):
         s["fund"] = fundamentals.earnings(s["code"])
@@ -187,7 +213,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
         "regime": regimes, "leaders": len(leaders),
         "counts": {m: sum(m in s["methods"] for s in cands) for m in ("미너비니", "쿨라메기", "오닐")},
-        "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:40]],
+        "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
+        "near": next_rank(cands[C.WATCH_END:], nears),
         "arena": [{"code": s["code"], "name": s["name"], "entry_rule": "다음날 시가", "stop": s["risk"]["stop"],
                    "methods": s["methods"], "score": s["score"]["total"]} for s in arena],
         "notes": ["수급(I)·실적(C·A)은 후보 종목만 조회, 실패 시 미확인(중립 점수)",
@@ -202,6 +229,17 @@ def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "summary": s["evidence"]["summary"]}
+
+
+def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
+    """관심 다음 순위: 관심 밖으로 밀린 셋업 종목(점수 순) → 셋업 없는 강세 종목(템플릿·RS 순)."""
+    out = [{"code": s["code"], "name": s["name"], "market": s["market"], "close": s["close"],
+            "change_pct": s["change_pct"], "rs": s["rs"], "tt": int(sum(s["tt"])), "leader": s["leader"],
+            "stage": s["stage"], "from_high_pct": s["from_high_pct"], "why": "관심 밖 순위",
+            "setup": s["main_setup"], "methods": s["methods"], "score": s["score"]["total"],
+            "grade": s["score"]["grade"]} for s in rest]
+    nears.sort(key=lambda x: (x["tt"], x["leader"], x["rs"]), reverse=True)
+    return (out + nears)[:C.NEAR_N]
 
 
 def write(out: Path, report: dict, charts: dict | None = None) -> None:

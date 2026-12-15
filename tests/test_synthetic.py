@@ -90,6 +90,7 @@ def test_full_run(tmp_path, monkeypatch):
     monkeypatch.setattr(arena, "gpt_picks", lambda d: [])
     cache = tmp_path / "c.pkl.gz"
     r = scan.run(tmp_path / "site", cache, force=True)
+    assert isinstance(r["near"], list)
     codes = [p["code"] for p in r["picks"]]
     assert "000010" in codes and "000040" not in codes, codes
     p = next(p for p in r["picks"] if p["code"] == "000010")
@@ -111,3 +112,14 @@ def test_full_run(tmp_path, monkeypatch):
     ch = charts["000010"]
     assert len(ch["c"]) == 120 and ch["lines"]["stop"] == p["risk"]["stop"]
     print(json.dumps(ev, ensure_ascii=False, indent=1))
+
+
+def test_near_tier():
+    """셋업 없는 강세 종목은 다음 순위로, RS가 낮으면 빠진다."""
+    df = bars(uptrend())
+    ctx = {"rs": {"A": 95, "B": 40}, "leaders": {"A"}}
+    n = scan.near("A", {"name": "가", "market": "KOSDAQ"}, df, ctx, "오늘 셋업 없음")
+    assert n and n["tt"] >= 6 and n["leader"] and n["why"] == "오늘 셋업 없음"
+    assert scan.near("B", {"name": "나", "market": "KOSDAQ"}, df, ctx, "오늘 셋업 없음") is None
+    out = scan.next_rank([], [dict(n, tt=6, rs=99, leader=False), n])
+    assert out[0]["code"] == "A" and len(out) == 2

@@ -25,6 +25,7 @@ python -m screener.scan --out site --force
 - `reports/DATE.json`
   - `picks[]`: 상위 종목. `evidence.summary`(한 줄 요약), `evidence.sections[]`(제목 + 항목 `{label, value, ok}`; `ok`는 통과 true, 미통과 false, 판정 없음·미확인 null), `risk`(entry, stop, stop_pct, target_2r, target_3r, position_pct, account_risk_pct), `setups[]`, `score.parts`
   - `watch[]`: 관심 종목 요약 (`summary`, `risk`, 점수)
+  - `near[]`: 다음 순위 (관심 밖으로 밀린 셋업 종목 → 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목, 최대 50개). `why`에 픽이 아닌 이유
   - `regime`: KOSPI·KOSDAQ 시장 국면
 - `reports/DATE.charts.json`: 종목코드별 최근 120봉 `d,o,h,l,c,v`, 이평선 `ma10/20/50/200`, 표시선 `lines{entry,stop,target_2r,pivot}`, 표시점 `marks[]` (최근 30일치만 보관)
 - `arena.json`, `arena-picks.json`: 세 판 비교
