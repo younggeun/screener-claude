@@ -320,9 +320,11 @@ async function drawChart(det){
   [['ma200','--ma200'],['ma50','--ma50'],['ma20','--ma20'],['ma10','--ma10']].forEach(([k,col])=>{
     const s=ch.addLineSeries({color:v(col),lineWidth:k==='ma200'?2:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
     s.setData(T.map((t,i)=>c[k][i]==null?null:{time:t,value:c[k][i]}).filter(Boolean))});
-  const cd=ch.addCandlestickSeries({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN,borderVisible:false,priceLineVisible:false,lastValueVisible:false});
-  cd.setData(T.map((t,i)=>({time:t,open:c.o[i],high:c.h[i],low:c.l[i],close:c.c[i]})));
   const r=p?.risk||{},ln=c.lines||{};
+  const keep=[ln.stop??r.stop,ln.entry??r.entry,ln.pivot,ln.target_2r??r.target_2r,r.target_3r].filter(x=>x!=null);
+  const cd=ch.addCandlestickSeries({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN,borderVisible:false,priceLineVisible:false,lastValueVisible:false,
+    autoscaleInfoProvider:orig=>{const a=orig();if(!a||!keep.length)return a;a.priceRange.minValue=Math.min(a.priceRange.minValue,...keep);a.priceRange.maxValue=Math.max(a.priceRange.maxValue,...keep);return a}});
+  cd.setData(T.map((t,i)=>({time:t,open:c.o[i],high:c.h[i],low:c.l[i],close:c.c[i]})));
   const add=(price,color,title,style=2)=>price!=null&&cd.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title});
   add(ln.stop??r.stop,DN,'손절');
   if(ln.pivot!=null&&Math.abs(ln.pivot-(ln.entry??r.entry))>1)add(ln.pivot,v('--ink'),'피벗',1);
