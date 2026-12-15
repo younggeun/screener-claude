@@ -1,0 +1,47 @@
+# 장 마감 후 Claude판 스캔 → 같은 저장소의 gh-pages 브랜치에 결과(JSON + index.html)만 올림
+# 토큰·Secret 불필요 (GITHUB_TOKEN 사용). Pages 설정: Source = gh-pages 브랜치 / root
+name: nightly-scan
+on:
+  schedule:
+    - cron: "45 7 * * 1-5"   # 16:45 KST (GitHub 예약은 몇 분~수십 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "휴장일 확인 생략"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 일봉 캐시 복원 (매일 최근 10봉만 새로 받기 위해)
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: ohlcv-${{ github.run_id }}
+          restore-keys: ohlcv-
+      - name: 이전 결과(gh-pages) 받기
+        run: |
+          git fetch origin gh-pages:gh-pages 2>/dev/null && git worktree add site gh-pages \
+            || { git worktree add --orphan -b gh-pages site; }
+      - name: 스캔
+        run: python -m screener.scan --out site --cache cache/ohlcv.pkl.gz ${{ inputs.force && '--force' || '' }}
+      - name: 페이지 복사·게시
+        run: |
+          cp docs/index.html site/index.html
+          touch site/.nojekyll
+          cd site
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "scan $(jq -r '.[0]' dates.json) · $(TZ=Asia/Seoul date '+%H:%M KST')"
+          git push origin gh-pages

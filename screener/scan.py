@@ -1,0 +1,225 @@
+"""야간 스캔 진입점.  python -m screener.scan --out site --cache cache/ohlcv.pkl.gz
+
+결과는 작게 만든다 (하루 JSON 수십 KB). 전 종목 원본은 저장하지 않는다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from . import config as C
+from . import data, fundamentals, patterns
+from .indicators import adr_pct, safe, sma, weighted_return
+from .regime import regime
+
+KST = timezone(timedelta(hours=9))
+
+
+def pct_rank(s: pd.Series) -> pd.Series:
+    """1~99 백분위 (IBD RS Rating 방식)."""
+    return (s.rank(pct=True) * 98 + 1).round().astype(int)
+
+
+def risk_plan(setup: dict, close: float, size: float) -> dict | None:
+    entry = setup["pivot"] * (1 + C.BREAKOUT_BUFFER) if setup["kind"] == "대기" else close
+    stop = setup["stop"] * 0.995            # 구조적 손절 살짝 아래
+    if setup.get("cap_stop"):               # EP처럼 구조 손절이 원래 넓은 셋업은 기본 손절 -8% 적용
+        stop = max(stop, entry * (1 - C.MAX_STOP_PCT / 100))
+    stop_pct = (1 - stop / entry) * 100
+    if stop_pct <= 0.5 or stop_pct > C.MAX_STOP_PCT:
+        return None                         # 손절폭이 8%를 넘으면 후보에서 뺀다 (손익비 불리)
+    r = entry - stop
+    return {"entry": round(entry), "stop": round(stop), "stop_pct": round(stop_pct, 2),
+            "target_2r": round(entry + 2 * r), "target_3r": round(entry + 3 * r),
+            "position_pct": round(C.ALLOCATION * size * 100, 1),
+            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
+
+
+def score(s: dict) -> dict:
+    """100점 (프로토콜 14번 중 데이터로 계산 가능한 부분). 미확인 항목은 중립값."""
+    parts = {}
+    parts["추세(트렌드 템플릿)"] = round(sum(s["tt"]) * 2.5, 1)                       # 20
+    parts["RS"] = round(max(0, (s["rs"] - 50)) / 49 * 17 + (3 if s["rs_line_lead"] else 0), 1)  # 20
+    parts["셋업"] = min(20, 12 + 4 * (len({x["method"] for x in s["setups"]}) - 1)
+                       + (4 if any(x["kind"] == "돌파" for x in s["setups"]) else 0))       # 20
+    vol = 0
+    vol += 6 if s["adr_contracting"] else 0
+    vol += 5 if s["vdu"] <= C.VDU_MAX else (2 if s["vdu"] <= 1 else 0)
+    vol += 4 if s["updown_vol"] >= 1.2 else (2 if s["updown_vol"] >= 1 else 0)
+    parts["거래량·변동성 수축"] = vol                                                     # 15
+    f = s.get("fund", {})
+    if f.get("eps_q_yoy") is None and f.get("eps_a_yoy") is None:
+        parts["실적(C·A)"] = 5.0
+    else:
+        parts["실적(C·A)"] = (4 if (f.get("eps_q_yoy") or 0) >= C.CANSLIM_EPS_MIN else 0) \
+            + (3 if (f.get("sales_q_yoy") or 0) >= C.CANSLIM_SALES_MIN else 0) \
+            + (3 if (f.get("eps_a_yoy") or 0) >= C.CANSLIM_EPS_MIN else 0)                # 10
+    inst = s.get("inst", {})
+    if inst.get("inst_20d") is None:
+        parts["수급(I)"] = 2.5
+    else:
+        parts["수급(I)"] = (3 if inst["inst_20d"] > 0 else 0) + (2 if inst["foreign_20d"] > 0 else 0)  # 5
+    rp = s["risk"]
+    parts["타점·손익비"] = round(max(0, 10 - rp["stop_pct"] * 1.0), 1)                    # 10 (손절폭 좁을수록)
+    total = round(sum(parts.values()), 1)
+    grade = next((g for th, g in C.GRADES if total >= th), "D")
+    return {"total": total, "grade": grade, "parts": parts}
+
+
+def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
+    c = df["close"]; v = df["volume"]
+    vol50s = v.rolling(50).mean()
+    vol50 = float(vol50s.iloc[-2])
+    rs = ctx["rs"].get(code)
+    tt = patterns.trend_template(df, rs)
+    leader = code in ctx["leaders"]
+    setups: list[dict] = []
+    if sum(tt) >= 7:                                   # 미너비니: 트렌드 템플릿 7/8 이상
+        x = patterns.minervini_vcp(df, vol50)
+        if x: setups.append(x)
+    if rs is not None and rs >= C.RS_MIN and c.iloc[-1] > sma(c, 50).iloc[-1]:   # 오닐: L + 상승 추세
+        for fn in (patterns.cup_with_handle, patterns.flat_base):
+            x = fn(df, vol50)
+            if x: setups.append(x)
+    setups += patterns.kullamagi(df, vol50s, leader)   # 쿨라메기: 주도 모멘텀주·EP
+    if not setups:
+        return None
+    size = ctx["regimes"][meta["market"]]["size"]
+    # 여러 셋업이면 손절폭이 가장 좁은(유효한) 것으로 리스크를 잡는다
+    plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
+    plans = [p for p in plans if p[0]]
+    if not plans:
+        return None
+    risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
+    idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
+    rs_line = c / idx
+    up = c.diff() > 0
+    s = {
+        "code": code, "name": meta["name"], "market": meta["market"],
+        "close": float(c.iloc[-1]), "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100),
+        "turnover_eok": round(float((c * v).iloc[-20:].mean()) / 1e8, 1),
+        "rs": rs, "rs_line_lead": bool(rs_line.iloc[-5:].max() >= rs_line.iloc[-252:].max() * 0.999
+                                       and c.iloc[-1] < df["high"].iloc[-252:].max() * 0.98),
+        "tt": tt, "stage": patterns.stage(df), "leader": leader,
+        "adr": {n: round(adr_pct(df, n), 2) for n in (5, 10, 20)},
+        "vdu": round(float(v.iloc[-10:].mean() / vol50), 2) if vol50 else 9,
+        "updown_vol": round(float(v[-50:][up[-50:]].mean() / max(v[-50:][~up[-50:]].mean(), 1)), 2),
+        "setups": setups, "main_setup": main["setup"], "methods": sorted({x["method"] for x in setups}),
+        "action": main["kind"], "risk": risk,
+        "from_high_pct": safe((c.iloc[-1] / df["high"].iloc[-252:].max() - 1) * 100),
+    }
+    s["adr_contracting"] = s["adr"][5] < s["adr"][10] < s["adr"][20]
+    return s
+
+
+class Holiday(Exception):
+    pass
+
+
+def run(out: Path, cache: Path, force: bool = False) -> dict:
+    t0 = time.time()
+    index = {m: data.ohlcv(m, C.CANDLES) for m in ("KOSPI", "KOSDAQ")}
+    session = index["KOSPI"].index[-1]
+    if not force and session.date() != datetime.now(KST).date():
+        raise Holiday(f"오늘 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
+    uni = data.universe()
+    meta = {r.code: {"name": r.name, "market": r.market} for r in uni.itertuples()}
+    prices, failed = data.load_all(list(meta), cache)
+    if failed:                                          # 한 번 더 시도
+        retry, failed = data.load_all(failed, cache)
+        prices.update(retry)
+    data.save_cache(prices, cache)
+    t_fetch = time.time() - t0
+
+    live = {k: d for k, d in prices.items() if len(d) >= C.MIN_CANDLES and d.index[-1] == session}
+    wr = pd.Series({k: weighted_return(d["close"]) for k, d in live.items()}).dropna()
+    rs = pct_rank(wr).to_dict()
+    rets = pd.DataFrame({k: {n: d["close"].iloc[-1] / d["close"].iloc[-1 - n] - 1 for n in (21, 63, 126)}
+                         for k, d in live.items()}).T
+    top = set()
+    for n in rets.columns:
+        top |= set(rets[n][rets[n] >= rets[n].quantile(1 - C.LEADER_TOP_PCT / 100)].index)
+    leaders = {k for k in top if adr_pct(live[k], 20) >= C.LEADER_ADR_MIN}
+    regimes = {}
+    for m in ("KOSPI", "KOSDAQ"):
+        ks = [k for k in live if meta[k]["market"] == m]
+        above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
+        regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
+    ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
+
+    cands = []
+    for k, d in live.items():
+        liq = float((d["close"] * d["volume"]).iloc[-20:].mean())
+        if liq < (C.LIQ_KOSPI if meta[k]["market"] == "KOSPI" else C.LIQ_KOSDAQ):
+            continue
+        try:
+            s = analyse(k, meta[k], d, ctx)
+        except Exception as e:  # noqa: BLE001
+            print(f"[analyse] {k} {e}")
+            continue
+        if s:
+            cands.append(s)
+
+    def enrich(s):
+        s["fund"] = fundamentals.earnings(s["code"])
+        s["inst"] = fundamentals.institutions(s["code"])
+        return s
+    with ThreadPoolExecutor(4) as ex:
+        cands = list(ex.map(enrich, cands))
+    for s in cands:
+        s["score"] = score(s)
+    cands.sort(key=lambda s: s["score"]["total"], reverse=True)
+
+    arena = [s for s in cands if s["action"] in ("돌파", "눌림") and regimes[s["market"]]["size"] > 0][:C.ARENA_TOP]
+    date = session.strftime("%Y-%m-%d")
+    report = {
+        "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
+        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 금융",
+        "universe": len(meta), "scanned": len(live), "failed": len(failed),
+        "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
+        "regime": regimes, "leaders": len(leaders),
+        "counts": {m: sum(m in s["methods"] for s in cands) for m in ("미너비니", "쿨라메기", "오닐")},
+        "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:40]],
+        "arena": [{"code": s["code"], "name": s["name"], "entry_rule": "다음날 시가", "stop": s["risk"]["stop"],
+                   "methods": s["methods"], "score": s["score"]["total"]} for s in arena],
+        "notes": ["수급(I)·실적(C·A)은 후보 종목만 조회, 실패 시 미확인(중립 점수)",
+                  "거래대금은 종가×거래량 추정치"],
+    }
+    write(out, report)
+    return report
+
+
+def _slim(s: dict) -> dict:
+    return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs")} | \
+        {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"]}
+
+
+def write(out: Path, report: dict) -> None:
+    (out / "reports").mkdir(parents=True, exist_ok=True)
+    (out / "reports" / f"{report['date']}.json").write_text(json.dumps(report, ensure_ascii=False, default=str))
+    dates_p = out / "dates.json"
+    dates = json.loads(dates_p.read_text()) if dates_p.exists() else []
+    dates = sorted(set(dates) | {report["date"]}, reverse=True)
+    dates_p.write_text(json.dumps(dates))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="site")
+    ap.add_argument("--cache", default="cache/ohlcv.pkl.gz")
+    ap.add_argument("--force", action="store_true", help="휴장일 확인 생략")
+    a = ap.parse_args()
+    try:
+        r = run(Path(a.out), Path(a.cache), a.force)
+    except Holiday as e:
+        print(e)
+        raise SystemExit(0)
+    from . import arena
+    arena.update(Path(a.out), Path(a.cache), r)
+    print(json.dumps({k: r[k] for k in ("date", "scanned", "failed", "seconds", "counts")}, ensure_ascii=False))

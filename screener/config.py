@@ -1,0 +1,65 @@
+"""모든 규칙 수치는 여기서만 바꾼다. 바뀌면 STRATEGY_VERSION을 올린다."""
+
+STRATEGY_VERSION = "claude-1.0.0"
+
+CANDLES = 300                 # 일봉 개수 (200일선 + 52주 계산용)
+MIN_CANDLES = 260
+WORKERS = 8                   # 동시 요청 수 (네이버 차트 API에 무리 주지 않게)
+
+# 유동성 하한: 20일 평균 거래대금 (원). 뮤즈판·GPT판과 같은 기준
+LIQ_KOSPI = 100e8
+LIQ_KOSDAQ = 30e8
+
+# 시장 국면
+DIST_WINDOW = 25              # 분포일 집계 기간
+DIST_DROP_PCT = -0.2          # 분포일: 지수 -0.2% 이하 + 거래량 증가
+REGIME_SIZE = {"공격": 1.0, "주의": 0.5, "방어": 0.0}
+
+# 주도주
+RS_MIN = 80                   # RS 백분위 하한 (1~99)
+RS_WEIGHTS = ((63, 0.4), (126, 0.2), (189, 0.2), (252, 0.2))
+
+# VCP
+ZIGZAG_PCT = 3.0              # 스윙 판정 최소 반전폭 %
+BASE_LOOKBACK = 126           # 베이스 탐색 기간
+MAX_FIRST_DEPTH = 35.0        # 첫 수축 최대 깊이 %
+MAX_LAST_DEPTH = 12.0         # 마지막 수축 최대 깊이 %
+CONTRACTION_TOL = 1.1         # 다음 수축 <= 이전 수축 x 1.1
+
+# 신호
+BREAKOUT_BUFFER = 0.005       # 피벗 +0.5% 종가 돌파
+BREAKOUT_VOL = 1.5            # 돌파 거래량 >= 50일 평균 x 1.5
+BREAKOUT_CLV = 0.6            # 종가가 당일 범위 상단 40% 안
+PRE_BREAKOUT_MIN = -5.0       # 돌파대기: 피벗 대비 -5% ~ 0%
+EP_GAIN = 10.0                # EP: 전일 대비 +10% 이상
+EP_VOL = 3.0                  # EP: 거래량 50일 평균 x 3 이상
+EP_LOOKBACK = 40
+PULLBACK_MAX_ABOVE_MA = 4.0   # 눌림: 10·20일선 위 0~4%
+VDU_MAX = 0.7                 # 10일 평균 거래량 / 50일 평균
+
+# 리스크 (프로토콜 13번)
+MAX_STOP_PCT = 8.0            # 손절폭이 이보다 크면 제외
+ALLOCATION = 0.10             # 1포지션 = 계좌 10% (국면 비중을 곱함)
+TOP_N = 10                    # 페이지에 보여줄 후보 수
+ARENA_TOP = 5                 # 세 판 비교에 쓰는 하루 상위 개수
+HORIZONS = (5, 10, 20)
+
+# 오닐 패턴
+CUP_DEPTH = (12.0, 35.0)      # 컵 깊이 %
+CUP_MIN_DAYS = 35             # 컵 최소 7주
+HANDLE_DAYS = (5, 25)         # 손잡이 기간
+HANDLE_MAX_DEPTH = 12.0
+FLAT_MIN_DAYS = 25            # 플랫베이스 최소 5주
+FLAT_MAX_DEPTH = 15.0
+PRIOR_RUN_MIN = 20.0          # 베이스 전 선행 상승 %
+CANSLIM_EPS_MIN = 25.0        # C·A: EPS 성장률 %
+CANSLIM_SALES_MIN = 20.0
+
+# 쿨라메기
+LEADER_TOP_PCT = 10           # 1·3·6개월 수익률 상위 10%
+LEADER_ADR_MIN = 3.5          # 주도 모멘텀주 최소 ADR20 %
+HTF_RUN = (30.0, 40)          # 플래그 전 40봉 안에 저점→고점 +30% 이상
+HTF_FLAG_DAYS = (5, 25)
+HTF_FLAG_MAX_DEPTH = 20.0
+
+GRADES = ((90, "S"), (80, "A"), (70, "B"), (60, "C"))
