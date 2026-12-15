@@ -192,3 +192,61 @@ def test_backtest_walk_and_stats():
                                      {"ret": -1.0, "r": -0.25, "why": "기간", "hold": 20, "date": "2026-01-02"}]))
     assert s["win_rate"] == 33.3 and s["pass"] and s["expectancy_r"] == round((1 - 0.75) / 3, 3)
     assert s["by_year"]["2025"]["n"] == 2
+
+
+def _df(rows, start="2026-12-15"):
+    idx = pd.bdate_range(start, periods=len(rows))
+    return pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=idx).assign(volume=1e6)
+
+
+def test_track_follow_rules():
+    from screener import track
+    base = [(100, 101, 99, 100)]
+    # 눌림: 다음 날 시가 100 진입, 손절 95 → 1R 5, 2R 110. 3일째 2R 닿음 → 승
+    df = _df(base + [(100, 103, 98, 102), (102, 106, 101, 105), (105, 111, 104, 110)] + [(110, 112, 108, 111)] * 20)
+    r = track.follow(df, "2026-12-15", "눌림", 100, 95)
+    assert r["status"] == "승" and r["entry"] == 100 and r["t2"] == 110 and r["win_date"] == "2026-12-18"
+    assert r["ret20"] > 0 and r["hit3"] is False
+    # 같은 날 손절과 2R → 손절
+    df = _df(base + [(100, 111, 94, 100)] + [(100, 101, 99, 100)] * 20)
+    assert track.follow(df, "2026-12-15", "돌파", 100, 95)["status"] == "패"
+    # 20일 동안 둘 다 안 닿음 → 만기, 20일 수익 판정
+    df = _df(base + [(100, 102, 98, 101)] * 20)
+    r = track.follow(df, "2026-12-15", "돌파", 100, 95)
+    assert r["status"] == "만기" and r["ret20"] == 1.0 and r["days"] == 20
+    # 아직 진행 중
+    df = _df(base + [(100, 102, 98, 101)] * 5)
+    assert track.follow(df, "2026-12-15", "돌파", 100, 95)["status"] == "진행중"
+    # 대기: 진입가 105를 3일째 장중 돌파 → 105 진입
+    df = _df(base + [(100, 102, 99, 101), (101, 103, 100, 102), (103, 106, 102, 105)] + [(105, 106, 104, 105)] * 20)
+    r = track.follow(df, "2026-12-15", "대기", 105, 95)
+    assert r["entry"] == 105 and r["entry_date"] == "2026-12-18" and r["status"] == "만기"
+    # 대기: 진입 전에 손절가 → 미진입
+    df = _df(base + [(100, 102, 94, 96)] + [(96, 110, 95, 109)] * 20)
+    assert track.follow(df, "2026-12-15", "대기", 105, 95)["status"] == "미진입"
+    # 대기: 아직 안 넘었고 기다리는 중
+    df = _df(base + [(100, 102, 99, 101)] * 3)
+    assert track.follow(df, "2026-12-15", "대기", 105, 95)["status"] == "대기중"
+    # 시가가 손절가 아래 → 미진입
+    df = _df(base + [(94, 96, 93, 95)] + [(95, 96, 94, 95)] * 20)
+    assert track.follow(df, "2026-12-15", "돌파", 100, 95)["status"] == "미진입"
+
+
+def test_track_records_dedupe_and_stats(tmp_path):
+    import json
+    from screener import track
+    df = _df([(100, 101, 99, 100)] + [(100, 102, 98, 101)] * 25)
+    prices = {"000001": df}
+    pick = {"code": "000001", "name": "가", "action": "돌파", "methods": ["터틀", "미너비니"], "main_setup": "x",
+            "risk": {"entry": 100, "stop": 95}}
+    (tmp_path / "reports").mkdir()
+    ds = ["2026-12-15", "2026-12-16", "2026-12-17"]
+    for d in ds:
+        (tmp_path / "reports" / f"{d}.json").write_text(json.dumps({"date": d, "picks": [pick], "watch": []}))
+    (tmp_path / "dates.json").write_text(json.dumps(ds[::-1]))
+    recs = track.records(tmp_path, prices)
+    assert len(recs) == 1                         # 열려 있는 동안 연속 픽은 한 번
+    out = track.update(tmp_path, tmp_path / "none", "2026-12-17", prices)
+    g = out["groups"]["픽"]
+    assert g["all"]["n"] == 1 and g["all"]["wins"] == 0 and g["all"]["small"]
+    assert g["by_method"]["터틀"]["n"] == 1 and g["by_kind"]["돌파"]["n"] == 1 and g["by_kind"]["눌림"]["n"] == 0

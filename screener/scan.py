@@ -347,6 +347,9 @@ if __name__ == "__main__":
     except Holiday as e:
         print(e)
         raise SystemExit(0)
-    from . import arena
-    arena.update(Path(a.out), Path(a.cache), r)
+    from . import arena, track
+    px = data.load_cache(Path(a.cache))
+    arena.update(Path(a.out), Path(a.cache), r, px)
+    t = track.update(Path(a.out), Path(a.cache), r["date"], px)["groups"]["픽"]["all"]
+    print(f"[track] 픽 채점 {t['n']}건 · 승 {t['wins']} · 진행 {t['open']} · 대기 {t['waiting']} · 미진입 {t['skipped']}")
     print(json.dumps({k: r[k] for k in ("date", "scanned", "failed", "seconds", "counts")}, ensure_ascii=False))

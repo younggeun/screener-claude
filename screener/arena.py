@@ -9,6 +9,8 @@
 - 손절폭이 8%를 넘으면 진입가 -8%로 맞춘다 (같은 최대 손실).
 - 장중 저가가 손절가에 닿으면 손절가(갭하락이면 시가)에 청산, 아니면 5·10·20거래일 종가 청산.
 - 가격은 모두 같은 출처(이 스캐너의 일봉 캐시). 수수료·세금 제외.
+- 실제 승률(맨 위 표): 같은 진입·손절로, 손절가보다 +2R(진입가에서 손절폭의 2배 위)에 먼저 닿으면 승.
+  20거래일 안에 둘 다 안 닿으면 승 아님. 같은 날 둘 다 닿으면 손절로 친다. 오늘 픽 승률과 같은 규칙.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import requests
 
 from . import config as C
 from . import data
+from . import track
 
 MUSE = "https://raw.githubusercontent.com/younggeun/screener-reports-muse/main/scans/{d}/results.csv"
 GPT_DATES = "https://raw.githubusercontent.com/younggeun/stock-scan-reports/main/dates.json"
@@ -87,7 +90,16 @@ def metrics(results: list[dict]) -> dict:
             "small_sample": len(done) < 30}
 
 
-def update(site: Path, cache: Path, claude_report: dict) -> dict:
+def live(df: pd.DataFrame | None, date: str, stop: float) -> dict:
+    """실제 승률 규칙 (track.follow 와 같음). 손절폭은 다음 날 시가 기준 최대 8%."""
+    if df is not None:
+        after = df[df.index > pd.Timestamp(date)]
+        if len(after):
+            stop = max(stop, float(after["open"].iloc[0]) * (1 - C.MAX_STOP_PCT / 100))
+    return track.follow(df, date, "돌파", 0.0, stop)
+
+
+def update(site: Path, cache: Path, claude_report: dict, prices: dict | None = None) -> dict:
     """오늘 세 판의 픽을 기록하고, 지난 픽 전체를 다시 채점해 site/arena.json 을 쓴다."""
     log_p = site / "arena-picks.json"
     log = json.loads(log_p.read_text()) if log_p.exists() else {}
@@ -107,7 +119,10 @@ def update(site: Path, cache: Path, claude_report: dict) -> dict:
                     print(f"[arena] {name} {past} {e}")
     log_p.write_text(json.dumps(log, ensure_ascii=False))
 
-    prices = data.load_cache(cache)
+    prices = prices if prices is not None else data.load_cache(cache)
+    win2r = {who: track.stats([live(prices.get(p["code"]), date, p["stop"])
+                               for date, picks in log.items() for p in picks.get(who, [])])
+             for who in ("claude", "muse", "gpt")}
     table: dict = {}
     for who in ("claude", "muse", "gpt"):
         table[who] = {}
@@ -132,7 +147,7 @@ def update(site: Path, cache: Path, claude_report: dict) -> dict:
         by_method[m] = metrics(res)
     days = {who: sum(1 for x in log.values() if who in x) for who in ("claude", "muse", "gpt")}
     cash_days = sum(1 for x in log.values() if "claude" in x and not x["claude"])
-    out = {"updated": d, "rules": __doc__.strip(), "table": table, "claude_by_method": by_method,
+    out = {"updated": d, "rules": __doc__.strip(), "win2r": win2r, "table": table, "claude_by_method": by_method,
            "days": days, "claude_cash_days": cash_days}
     (site / "arena.json").write_text(json.dumps(out, ensure_ascii=False))
     return out

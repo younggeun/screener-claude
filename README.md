@@ -11,13 +11,22 @@
 ## 세 판 비교 (`screener/arena.py`)
 뮤즈판·GPT판·Claude판 각각 그날 신규 돌파 상위 5개 → 다음 날 시가 진입, 각자 손절(최대 -8%),
 5·10·20거래일 종가 청산. 가격은 모두 같은 출처. 결과는 페이지의 '세 판 비교' 탭.
+같은 진입·손절로 '손절보다 2R에 먼저 닿은 비율'(실제 승률 규칙)도 `arena.json`의 `win2r`에 쓴다.
 
-## 과거 검증 (`screener/backtest.py`, `.github/workflows/backtest.yml`)
+## 실제 승률 (`screener/track.py`)
+페이지의 첫 지표. 2026-12-15부터 실제로 올라간 픽(상위 10)과 관심(11~40위)을 매일 스캔 뒤 다시 채점한다.
+- 진입: 돌파·눌림은 다음 거래일 시가, 대기는 10거래일 안에 카드 진입가를 처음 넘는 날 그 가격(시가가 위면 시가). 그 전에 손절가에 먼저 닿거나 못 넘으면 미진입.
+- 손절은 카드 손절가, 1R = 실제 진입가 − 손절가. 손절가보다 +2R에 먼저 닿으면 승. 같은 날 둘 다 닿으면 손절. 20거래일 동안 둘 다 안 닿으면 승 아님.
+- 둘째 숫자: 손절을 지키며 20거래일 들고 있었을 때 플러스인 비율.
+- 같은 종목·같은 등급이 연달아 오르면 앞 기록이 끝날 때까지 한 번으로 센다. 기준선 30%, 30건 전은 '표본 적음'.
+
+## 과거 검증 (`screener/backtest.py`, `.github/workflows/backtest.yml`) — 쉬는 중
+2026-12-16부터 페이지에서 뺐고 예약 실행도 껐다 (실제 승률로 대체). 코드와 수동 실행은 남겨 둠.
 매일 스캔과 같은 `scan.analyse`를 과거 날짜마다 그날까지의 봉만 넣어 다시 돌린다 (약 1100봉, 앞 300봉은 준비 구간).
 돌파·눌림 신호 → 다음 날 시가 진입, 구조 손절(최대 -8%) · 3R 목표 · 20거래일 중 먼저 닿는 쪽 청산, 왕복 비용 0.25%.
 기법별·전체 승률, 평균 이익·손실(R), 기대값, 해마다 승률을 `backtest.json`에 쓴다. 기준선은 승률 30%.
 한계: 현재 상장 종목만(생존 편향), 그 시점 실적·수급 없음(점수 순위는 재현 안 함), 장중 진입 대신 다음 날 시가.
-매달 2일 03:00 KST와 수동 실행. 매일 스캔과 같은 concurrency 그룹이라 겹치지 않는다.
+수동 실행만. 매일 스캔과 같은 concurrency 그룹이라 겹치지 않는다.
 
 ## 로컬 실행
 ```
@@ -38,7 +47,8 @@ python -m screener.scan --out site --force
   - `diff`: 직전 스캔 대비. `prev_date`(없으면 첫 스캔), `marks{code: {status 신규·유지·상향·하향, from, rank_change, kinds_from}}`, `dropped[]`(직전 픽에서 빠진 종목과 이유)
 - `reports/DATE.charts.json`: 종목코드별 최근 120봉 `d,o,h,l,c,v`, 이평선 `ma10/20/50/200`, 표시선 `lines{entry,stop,target_2r,pivot}`, 표시점 `marks[]` (최근 30일치만 보관)
 - `arena.json`, `arena-picks.json`: 세 판 비교
-- `backtest.json`: 과거 검증. `regime`(방어 국면엔 진입 안 함)·`all` 각각 `전체`와 기법별 `{n, win_rate, pass, avg_win_r, avg_loss_r, expectancy_r, by_year, ...}`
+- `track.json`: 실제 승률. `groups.픽|관심.all/by_method/by_kind` = `{n, wins, win_rate, n20, pos20, avg20, open, waiting, skipped, small, pass}`, `records` 최근 150건
+- `backtest.json`(쉬는 중): 과거 검증. `regime`(방어 국면엔 진입 안 함)·`all` 각각 `전체`와 기법별 `{n, win_rate, pass, avg_win_r, avg_loss_r, expectancy_r, by_year, ...}`
 
 ## 페이지 (`docs/`)
 - `docs/index.html` 한 파일(휴대폰 우선). 차트는 `docs/vendor/lightweight-charts-4.2.3.js`(Apache-2.0, 펼칠 때만 불러옴)

@@ -1,0 +1,178 @@
+"""실제 승률: 이 스캐너가 실제로 내놓은 픽(과 관심)을 그날 이후 매일 채점한다.
+
+과거 데이터로 다시 돌린 백테스트가 아니라, 페이지에 올라간 그대로의 픽을 앞으로 따라간다.
+매 스캔 뒤 저장된 reports/DATE.json 전부를 처음부터 다시 채점하므로(가격은 일봉 캐시)
+따로 기록 파일이 없어도 결과가 늘 같다.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from . import config as C
+from . import data
+
+START = "2026-12-15"     # 이 날짜 픽부터 센다
+HOLD = 20                # 최대 보유 거래일
+WAIT = 10                # 대기 종목이 진입가를 넘을 때까지 기다리는 거래일
+LINE = 30.0              # 사용자 기준 승률
+MIN_N = 30               # 이보다 적으면 '표본 적음'
+TIERS = ("픽", "관심")
+
+RULES = [
+    "오늘 픽(상위 10)과 관심(11~40위)에 올라간 종목을 그날부터 따라가요. 2026년 12월 15일 픽부터 셉니다.",
+    "진입: 돌파·눌림은 다음 거래일 시가에 사요. 대기는 이후 10거래일 안에 카드의 진입가(피벗 위)를 처음 넘는 날 그 가격에 사요"
+    " (시가가 이미 위면 시가). 그 전에 손절가에 먼저 닿거나 10거래일 안에 못 넘으면 '미진입'으로 빼요.",
+    "손절은 카드에 적힌 손절가 그대로예요. 1R은 실제 진입가에서 손절가까지, 목표 2R·3R은 실제 진입가에서 1R의 2배·3배 위예요."
+    " 시가가 이미 손절가 이하면 '미진입'이에요.",
+    "승: 손절가보다 2R에 먼저 닿으면 승이에요. 손절가에 먼저 닿거나 20거래일 동안 둘 다 안 닿으면 승이 아니에요."
+    " 같은 날 손절가와 2R이 함께 닿으면 손절로 쳐요.",
+    "20일 플러스 비율: 손절을 지키며 20거래일을 들고 있었을 때 수익이 난 비율이에요 (손절에 걸리면 마이너스).",
+    "같은 종목이 며칠 연달아 픽에 오르면, 앞의 기록이 끝나기 전까지는 한 번으로 셉니다.",
+    "여러 기법에 걸린 종목은 기법별 승률에 각각 들어가요. 수수료·세금은 빼지 않았어요.",
+]
+
+
+def follow(df: pd.DataFrame | None, date: str, kind: str, plan_entry: float, stop: float) -> dict:
+    """한 픽의 결과. status: 대기중·미진입·진행중·승·패·만기."""
+    if df is None:
+        return {"status": "대기중", "end": None}
+    after = df[df.index > pd.Timestamp(date)]
+    if after.empty:
+        return {"status": "대기중", "end": None}
+    day = lambda i: after.index[i].strftime("%Y-%m-%d")  # noqa: E731
+
+    # 1) 진입
+    i0, entry = None, None
+    if kind == "대기":
+        for i in range(min(WAIT, len(after))):
+            b = after.iloc[i]
+            if b["open"] >= plan_entry:
+                i0, entry = i, float(b["open"])
+            elif b["high"] >= plan_entry:
+                i0, entry = i, float(plan_entry)
+            elif b["low"] <= stop:
+                return {"status": "미진입", "why": "진입가 전에 손절가", "end": day(i)}
+            if i0 is not None:
+                break
+        if i0 is None:
+            if len(after) >= WAIT:
+                return {"status": "미진입", "why": f"{WAIT}거래일 안에 진입가 못 넘음", "end": day(WAIT - 1)}
+            return {"status": "대기중", "end": None}
+    else:
+        i0, entry = 0, float(after["open"].iloc[0])
+    if entry <= stop:
+        return {"status": "미진입", "why": "시가가 손절가 아래", "end": day(i0)}
+
+    r = entry - stop
+    t2, t3 = entry + 2 * r, entry + 3 * r
+    out = {"entry_date": day(i0), "entry": round(entry), "t2": round(t2), "t3": round(t3)}
+
+    # 2) 손절·2R·3R·20일
+    won, hit3, stop_i, stop_px = None, False, None, None
+    for k in range(HOLD):
+        i = i0 + k
+        if i >= len(after):
+            break
+        b = after.iloc[i]
+        o, h, lo = float(b["open"]), float(b["high"]), float(b["low"])
+        if k > 0 and o <= stop:                        # 갭하락 손절
+            stop_i, stop_px = i, o
+        elif lo <= stop:                               # 장중 손절 (같은 날 2R과 겹쳐도 손절)
+            stop_i, stop_px = i, stop
+        if stop_i is not None:
+            if won is None:
+                won = False
+            break
+        if won is None and h >= t2:
+            won, out["win_date"] = True, day(i)
+        if h >= t3:
+            hit3 = True
+    days_held = min(HOLD, len(after) - i0)
+    out["hit3"] = hit3
+    if stop_i is not None:
+        out |= {"exit_date": day(stop_i), "exit": round(stop_px), "ret20": round((stop_px / entry - 1) * 100, 2),
+                "days": stop_i - i0 + 1}
+        out["status"] = "승" if won else "패"
+        out["end"] = day(stop_i)
+        return out
+    if days_held >= HOLD:
+        px = float(after["close"].iloc[i0 + HOLD - 1])
+        out |= {"exit_date": day(i0 + HOLD - 1), "exit": round(px), "ret20": round((px / entry - 1) * 100, 2),
+                "days": HOLD}
+        out["status"] = "승" if won else "만기"
+        out["end"] = out["exit_date"]
+        return out
+    last = float(after["close"].iloc[-1])
+    out |= {"now": round(last), "now_ret": round((last / entry - 1) * 100, 2), "days": days_held}
+    out["status"] = "승" if won else "진행중"           # 승은 이미 정해짐 (20일 수익은 아직)
+    out["end"] = None
+    return out
+
+
+def _cands(rep: dict):
+    for tier, rows in (("픽", rep.get("picks", [])), ("관심", rep.get("watch", []))):
+        for i, s in enumerate(rows):
+            risk = s.get("risk") or {}
+            if risk.get("entry") is None or risk.get("stop") is None:
+                continue
+            yield {"date": rep["date"], "tier": tier, "rank": i + 1, "code": s["code"], "name": s["name"],
+                   "kind": s.get("action") or "눌림", "methods": s.get("methods", []),
+                   "setup": s.get("main_setup"), "plan_entry": risk["entry"], "stop": risk["stop"]}
+
+
+def records(site: Path, prices: dict) -> list[dict]:
+    p = site / "dates.json"
+    dates = sorted(d for d in (json.loads(p.read_text()) if p.exists() else []) if d >= START)
+    out, open_until = [], {}            # (code, tier) → 앞 기록이 끝난 날 (None = 아직 안 끝남)
+    for d in dates:
+        f = site / "reports" / f"{d}.json"
+        if not f.exists():
+            continue
+        rep = json.loads(f.read_text())
+        for c in _cands(rep):
+            key = (c["code"], c["tier"])
+            if key in open_until and (open_until[key] is None or open_until[key] > d):
+                continue
+            res = follow(prices.get(c["code"]), d, c["kind"], c["plan_entry"], c["stop"])
+            open_until[key] = res.pop("end")
+            out.append(c | res)
+    return out
+
+
+def stats(rs: list[dict]) -> dict:
+    done = [x for x in rs if x["status"] in ("승", "패", "만기")]
+    wins = sum(x["status"] == "승" for x in done)
+    p20 = [x for x in rs if "ret20" in x]
+    out = {"n": len(done), "wins": wins, "win_rate": round(100 * wins / len(done), 1) if done else None,
+           "n20": len(p20), "pos20": round(100 * sum(x["ret20"] > 0 for x in p20) / len(p20), 1) if p20 else None,
+           "avg20": round(sum(x["ret20"] for x in p20) / len(p20), 2) if p20 else None,
+           "open": sum(x["status"] == "진행중" for x in rs), "waiting": sum(x["status"] == "대기중" for x in rs),
+           "skipped": sum(x["status"] == "미진입" for x in rs), "total": len(rs)}
+    out["small"] = out["n"] < MIN_N
+    out["pass"] = None if not done else out["win_rate"] >= LINE
+    return out
+
+
+def summarize(recs: list[dict], updated: str) -> dict:
+    groups = {}
+    for t in TIERS:
+        rs = [x for x in recs if x["tier"] == t]
+        groups[t] = {"all": stats(rs),
+                     "by_method": {m: stats([x for x in rs if m in x["methods"]]) for m in C.METHODS},
+                     "by_kind": {k: stats([x for x in rs if x["kind"] == k]) for k in ("돌파", "눌림", "대기")}}
+    keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "plan_entry", "stop", "status", "why",
+            "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days")
+    recent = sorted(recs, key=lambda x: (x["date"], x["tier"] == "픽", -x["rank"]), reverse=True)[:150]
+    return {"updated": updated, "start": START, "line": LINE, "min_n": MIN_N, "hold": HOLD, "wait": WAIT,
+            "rules": RULES, "groups": groups,
+            "records": [{k: x[k] for k in keep if k in x} for x in recent]}
+
+
+def update(site: Path, cache: Path, updated: str, prices: dict | None = None) -> dict:
+    prices = prices if prices is not None else data.load_cache(cache)
+    out = summarize(records(site, prices), updated)
+    (site / "track.json").write_text(json.dumps(out, ensure_ascii=False))
+    return out
