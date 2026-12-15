@@ -210,6 +210,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f=(n,d=0)=>n==null||isNaN(n)?'-':(+n).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:0});
 const pct=(n,d=1)=>n==null||isNaN(n)?'-':(n>0?'+':n<0?'−':'')+Math.abs(+n).toFixed(d)+'%';
+const p1=n=>n==null?'-':(+n).toFixed(1);
 const md=d=>{const [y,m,dd]=d.split('-');return `${+m}월 ${+dd}일`};
 const MORDER=['미너비니','오닐','쿨라메기'];
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
@@ -243,7 +244,7 @@ function checks(p){
   const fs=sec(p,'실적'),eq=item(fs,'분기 EPS');
   out.push({k:'분기 EPS',v:p.fund&&p.fund.eps_q_yoy!=null?pct(p.fund.eps_q_yoy):'미확인',ok:eq?eq.ok:null});
   const ss=sec(p,'수급'),ins=item(ss,'기관'),frg=item(ss,'외국인');
-  const amt=i=>{const m=i&&i.value.match(/약 ([+−-]?[\d,]+억)/);return m?m[1].replace('-','−'):null};
+  const amt=i=>{const m=i&&i.value.match(/약 ([+−-]?[\d,]+억)/);return m?m[1].replace('-','−').replace(/^[+−]0억$/,'0억'):null};
   if(ins||frg){const a=amt(frg),b=amt(ins);out.push({k:'수급 20일',v:[a&&`외인 ${a}`,b&&`기관 ${b}`].filter(Boolean).join(' · ')||'미확인',ok:(frg?.ok&&ins?.ok)?true:(frg?.ok===false&&ins?.ok===false)?false:null})}
   else out.push({k:'수급 20일',v:'미확인',ok:null});
   return out;
@@ -258,7 +259,7 @@ function ladder(p){const r=p.risk;if(!r||r.entry==null)return'';
   return `<div class="ladder" aria-label="손절 ${f(r.stop)}, 진입 ${f(r.entry)}, 2R ${f(r.target_2r)}, 3R ${f(r.target_3r)}">
    <div class="lad-wrap"><div class="bar"><i class="risk" style="width:${pos(r.entry)}%"></i><i class="rew" style="width:${100-pos(r.entry)}%"></i></div>${now}</div>
    <div class="ticks">
-    <div><span class="k">손절</span><b class="dn">${f(r.stop)}</b><span class="dn">−${f(r.stop_pct,1)}%</span></div>
+    <div><span class="k">손절</span><b class="dn">${f(r.stop)}</b><span class="dn">−${p1(r.stop_pct)}%</span></div>
     <div><span class="k">${wait?'돌파 진입':'진입'}</span><b>${f(r.entry)}</b><span class="k">${wait?'피벗 위':'종가 근처'}</span></div>
     <div><span class="k">2R</span><b class="up">${f(r.target_2r)}</b><span class="up">${pct((r.target_2r/r.entry-1)*100)}</span></div>
     <div><span class="k">3R</span><b class="up">${f(r.target_3r)}</b><span class="up">${pct((r.target_3r/r.entry-1)*100)}</span></div>
@@ -319,7 +320,7 @@ async function drawChart(det){
   [['ma200','--ma200'],['ma50','--ma50'],['ma20','--ma20'],['ma10','--ma10']].forEach(([k,col])=>{
     const s=ch.addLineSeries({color:v(col),lineWidth:k==='ma200'?2:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
     s.setData(T.map((t,i)=>c[k][i]==null?null:{time:t,value:c[k][i]}).filter(Boolean))});
-  const cd=ch.addCandlestickSeries({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN,borderVisible:false,priceLineVisible:false});
+  const cd=ch.addCandlestickSeries({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN,borderVisible:false,priceLineVisible:false,lastValueVisible:false});
   cd.setData(T.map((t,i)=>({time:t,open:c.o[i],high:c.h[i],low:c.l[i],close:c.c[i]})));
   const r=p?.risk||{},ln=c.lines||{};
   const add=(price,color,title,style=2)=>price!=null&&cd.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title});
@@ -334,7 +335,7 @@ async function drawChart(det){
 /* ---------- 관심 ---------- */
 function watch(){if(!R.watch.length)return empty('관심 종목이 없어요','');
   return `<div class="list">${R.watch.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}</div></div>
-   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${f(p.stop_pct,1)}%</span></div>
+   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
    <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
    <div class="tags">${MORDER.filter(m=>p.methods.includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('')}</div></div>`).join('')}</div>`}
 
