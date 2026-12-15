@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude판 데일리 스캔</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--fg:#1b1f1d;--mute:#6b736f;--line:#e3e6e3;--acc:#c96442;--up:#d6453d;--dn:#2f6fd6;--ok:#2e7d4f;--warn:#b7791f}
+@media (prefers-color-scheme:dark){:root{--bg:#141615;--card:#1d201f;--fg:#e9ecea;--mute:#9aa39e;--line:#2c302e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:4px 0 2px}.eyebrow{color:var(--acc);font-size:12px;letter-spacing:.12em;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mute{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line)}
+.공격{background:#e3f4ea;color:var(--ok)}.주의{background:#fdf3dc;color:var(--warn)}.방어{background:#fbe4e2;color:var(--up)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--bg);border:1px solid var(--line);margin-right:3px}
+.g-S,.g-A{color:var(--acc);font-weight:700}tr.pick{cursor:pointer}details{margin-top:6px}select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.tabs button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 14px;border-radius:999px;cursor:pointer}.tabs button.on{background:var(--fg);color:var(--bg)}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">NIGHTLY KOREA SCAN · CLAUDE</div>
+<div class="row" style="justify-content:space-between"><h1>Claude판 데일리 스캔</h1><select id="date"></select></div>
+<p class="mute" id="meta">불러오는 중…</p>
+<div class="card" id="regime"></div>
+<div class="tabs row"><button data-t="picks" class="on">오늘 볼 차트</button><button data-t="watch">관심 목록</button><button data-t="arena">세 판 비교</button><button data-t="guide">기준</button></div>
+<div id="view"></div>
+<p class="mute">차트 검토 순서를 정하는 참고 자료예요. 매수 추천이 아니고, 최종 판단은 차트를 직접 보고 하세요.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s), f=(n,d=0)=>n==null?'-':(+n).toLocaleString('ko-KR',{maximumFractionDigits:d});
+let R=null,A=null,tab='picks';
+async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p);return r.json()}
+async function load(d){R=await j(`reports/${d}.json`);try{A=await j('arena.json')}catch(e){A=null}render()}
+function regimeCard(){const g=R.regime;return `<div class="row" style="justify-content:space-between"><b>시장 국면 (오닐의 M)</b><span class="mute">${R.date} 종가 기준</span></div>`+
+ ['KOSPI','KOSDAQ'].map(m=>{const x=g[m];return `<div style="margin-top:8px"><span class="chip ${x.state}">${m} ${x.state}</span> 신규 비중 ${f(x.size*100)}% · 분포일 ${x.distribution_days.length}일 · 50일선 위 종목 ${f(x.breadth_pct)}% ${x.ftd?'· FTD '+x.ftd:''}<div class="mute">${x.reasons.join(' · ')}</div></div>`}).join('')}
+function picks(list){return `<div class="card scroll"><table><tr><th>종목</th><th>셋업</th><th>점수</th><th>진입</th><th>손절</th><th>손절폭</th><th>2R</th><th>비중</th></tr>`+
+ list.map((p,i)=>`<tr class="pick" onclick="document.getElementById('d${i}').toggleAttribute('open')"><td><b>${p.name}</b><div class="mute">${p.code} · ${p.market} · RS ${p.rs}</div></td><td>${p.methods.map(m=>`<span class="tag">${m}</span>`).join('')}<div class="mute">${p.main_setup}</div></td><td class="g-${p.score.grade}">${p.score.total} ${p.score.grade}</td><td>${f(p.risk.entry)}${p.action==='대기'?'<div class="mute">돌파 시</div>':''}</td><td>${f(p.risk.stop)}</td><td>-${f(p.risk.stop_pct,1)}%</td><td>${f(p.risk.target_2r)}</td><td>${f(p.risk.position_pct,1)}%</td></tr>
+ <tr><td colspan="8" style="text-align:left;white-space:normal"><details id="d${i}"><summary class="mute">근거 보기</summary>${detail(p)}</details></td></tr>`).join('')+`</table></div>`}
+function detail(p){const tt=['종가>150·200일','150>200일','200일 상승','50>150·200일','종가>50일','52주저점+30%','52주고점-25%내','RS 70+'];
+ const fu=p.fund||{},inst=p.inst||{};return `<div class="mute">트렌드 템플릿 ${p.tt.filter(Boolean).length}/8: ${tt.map((t,i)=>(p.tt[i]?'✓':'✗')+t).join(' ')}<br>
+ Stage ${p.stage} · ADR5/10/20 ${p.adr[5]}/${p.adr[10]}/${p.adr[20]}% ${p.adr_contracting?'(수축)':''} · 거래량 10/50일 ${p.vdu} · 상승/하락일 거래량 ${p.updown_vol} · RS선 선행 ${p.rs_line_lead?'예':'아니오'} · 52주 고점 대비 ${f(p.from_high_pct,1)}%<br>
+ 실적(C·A): 분기 EPS ${fu.eps_q_yoy??'미확인'}% · 분기 매출 ${fu.sales_q_yoy??'미확인'}% · 연간 EPS ${fu.eps_a_yoy??'미확인'}% ${fu.quarter?'('+fu.quarter+')':''}<br>
+ 수급(I) 20일: 기관 ${inst.inst_20d==null?'미확인':f(inst.inst_20d)+'주'} · 외국인 ${inst.foreign_20d==null?'미확인':f(inst.foreign_20d)+'주'}<br>
+ 셋업: ${p.setups.map(s=>`${s.method} ${s.setup} (피벗 ${f(s.pivot)}, ${Object.entries(s.detail).map(([k,v])=>k+' '+v).join(', ')})`).join(' / ')}<br>
+ 점수: ${Object.entries(p.score.parts).map(([k,v])=>k+' '+v).join(' · ')} · 3R ${f(p.risk.target_3r)} · 계좌 위험 ${p.risk.account_risk_pct}%</div>`}
+function watch(){return `<div class="card scroll"><table><tr><th>종목</th><th>셋업</th><th>점수</th><th>손절폭</th></tr>`+R.watch.map(p=>`<tr><td><b>${p.name}</b><div class="mute">${p.code} · RS ${p.rs}</div></td><td>${p.methods.join('·')}<div class="mute">${p.main_setup}</div></td><td class="g-${p.grade}">${p.score} ${p.grade}</td><td>-${f(p.stop_pct,1)}%</td></tr>`).join('')+`</table></div>`}
+function arena(){if(!A)return `<div class="card">비교 데이터가 아직 없어요.</div>`;const N={claude:'Claude판',muse:'뮤즈판',gpt:'GPT판'};
+ let h=`<div class="card"><b>같은 규칙으로 채점한 세 판</b><p class="mute">각 판의 그날 신규 돌파 상위 5개 → 다음 날 시가 진입, 각자 손절(최대 -8%), N거래일 종가 청산. 가격은 모두 같은 출처. 표본 30개 미만은 흐리게 표시해요.</p>`;
+ for(const h2 of ['5','10','20']){h+=`<div class="scroll"><table><tr><th>${h2}거래일</th><th>표본</th><th>승률</th><th>평균</th><th>평균 R</th><th>손익비</th><th>손절률</th><th>대기</th></tr>`+
+ Object.keys(N).map(w=>{const m=A.table[w][h2]||{};return `<tr style="${m.small_sample||!m.n?'opacity:.55':''}"><td>${N[w]}</td><td>${m.n||0}</td><td>${m.n?f(m.win_rate,1)+'%':'-'}</td><td>${m.n?f(m.avg_ret,2)+'%':'-'}</td><td>${m.n?m.avg_r:'-'}</td><td>${m.profit_factor??'-'}</td><td>${m.n?f(m.stop_rate,1)+'%':'-'}</td><td>${m.pending}</td></tr>`}).join('')+`</table></div>`}
+ h+=`<p class="mute">Claude판이 '방어' 국면이라 현금으로 쉰 날: ${A.claude_cash_days}일</p><b>Claude판 방법별 (10거래일)</b><table><tr><th>방법</th><th>표본</th><th>승률</th><th>평균</th><th>손익비</th></tr>`+
+ Object.entries(A.claude_by_method).map(([k,m])=>`<tr><td>${k}</td><td>${m.n}</td><td>${m.n?f(m.win_rate,1)+'%':'-'}</td><td>${m.n?f(m.avg_ret,2)+'%':'-'}</td><td>${m.profit_factor??'-'}</td></tr>`).join('')+`</table></div>`;return h}
+function guide(){return `<div class="card"><b>세 대가의 기준을 모두 적용해요</b><ul>
+<li><b>미너비니</b>: 트렌드 템플릿 8조건 중 7개 이상 + VCP(수축이 점점 얕아지고 마지막 수축 12% 이하) 피벗 돌파 또는 돌파 대기</li>
+<li><b>오닐 (CAN SLIM)</b>: RS 80 이상(L) + 컵앤핸들·플랫베이스 피벗, 분기·연간 EPS 25%↑·매출 20%↑(C·A), 기관 순매수(I), 시장 국면(M)</li>
+<li><b>쿨라메기</b>: 1·3·6개월 수익률 상위 10% + ADR 3.5%↑ 주도주의 10·20일선 눌림과 하이타이트 플래그, 거래량 3배 +10% 에피소딕 피벗(EP)</li></ul>
+<b>리스크 먼저</b><ul><li>손절은 마지막 수축·손잡이·깃발 저점 아래. 손절폭이 8%를 넘는 자리는 제외(EP는 기본 손절 -8%)</li>
+<li>1포지션 = 계좌 10% × 시장 국면 비중(공격 100% · 주의 50% · 방어 0%)</li></ul>
+<b>점수 100</b><p class="mute">추세 20 · RS 20 · 셋업 20 · 거래량·변동성 수축 15 · 실적 10 · 수급 5 · 타점·손익비 10. 실적·수급을 확인하지 못하면 중립 점수를 주고 '미확인'으로 표시해요. 매물대(VP)·ICT는 일봉 스캔에서 빼고 차트 볼 때 봐요.</p>
+<p class="mute">전략 ${R.strategy_version} · 출처 ${R.source}</p></div>`}
+function render(){$('#meta').textContent=`${R.date} · ${f(R.scanned)}종목 스캔 (실패 ${R.failed}) · ${R.seconds.total}초 · 미너비니 ${R.counts['미너비니']} · 쿨라메기 ${R.counts['쿨라메기']} · 오닐 ${R.counts['오닐']}`;
+ $('#regime').innerHTML=regimeCard();$('#view').innerHTML=tab==='picks'?(R.picks.length?picks(R.picks):'<div class="card">오늘은 조건을 통과한 종목이 없어요.</div>'):tab==='watch'?watch():tab==='arena'?arena():guide()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');tab=b.dataset.t;render()});
+(async()=>{try{const ds=await j('dates.json');$('#date').innerHTML=ds.map(d=>`<option>${d}</option>`).join('');$('#date').onchange=e=>load(e.target.value);await load(ds[0])}catch(e){$('#meta').textContent='아직 스캔 결과가 없어요.'}})();
+</script>
+</body></html>
