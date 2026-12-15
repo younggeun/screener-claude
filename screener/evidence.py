@@ -79,6 +79,12 @@ def _setup_item(x: dict, close: float) -> dict:
                f"종가가 {d.get('이평선 이격')}% 위에서 마감 (기준 0~{C.PULLBACK_MAX_ABOVE_MA:.0f}%)")
         if d.get("EP 날짜"):
             txt += f". 직전 EP {d['EP 날짜']} {_p(d.get('EP 상승률'))}, 거래량 {d.get('EP 거래량배수')}배"
+    elif setup.startswith("2단계"):
+        txt = (f"최근 {d.get('베이스일수')}일 횡보 베이스(고저폭 {d.get('깊이')}%) 상단 {_w(x['pivot'])}를 30주선 "
+               f"{_w(d.get('30주선', 0))}(한 달 {_p(d.get('30주선 기울기'))}) 위에서 넘는 자리. 맨스필드 RS {_p(d.get('맨스필드 RS'))}, "
+               f"돌파 거래량 기준 직전 20일 평균의 {C.WS_VOL:g}배. 현재 {_p(dist)}")
+    elif "신고가 돌파" in setup:
+        txt = f"종가가 직전 {C.TURTLE_DAYS}일 최고가 {_w(x['pivot'])}를 넘음. N(20일 ATR) {_w(d.get('N', 0))}, 손절은 진입가 − {C.TURTLE_STOP_N:g}N"
     else:
         txt = f"피벗 {_w(x['pivot'])}"
     return {"label": f"{x['method']} · {setup}", "value": txt + f". 구조 손절 {_w(x['stop'])}", "ok": True}

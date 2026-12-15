@@ -123,7 +123,7 @@ def update(site: Path, cache: Path, claude_report: dict) -> dict:
             table[who][h] = metrics(res) | {"pending": pending}
     # Claude판 방법별 성과 (10거래일)
     by_method = {}
-    for m in ("미너비니", "쿨라메기", "오닐"):
+    for m in C.METHODS:
         res = []
         for date, picks in log.items():
             for p in picks.get("claude", []):

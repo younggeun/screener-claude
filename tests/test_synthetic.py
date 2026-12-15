@@ -12,12 +12,12 @@ DAYS = pd.bdate_range("2025-10-01", periods=300)
 rng = np.random.default_rng(7)
 
 
-def bars(close: np.ndarray, vol: np.ndarray | None = None, wick: float = 0.012) -> pd.DataFrame:
+def bars(close: np.ndarray, vol: np.ndarray | None = None, wick: float = 0.012, days=DAYS) -> pd.DataFrame:
     close = np.asarray(close, float)
     o = np.r_[close[0], close[:-1]] * (1 + rng.normal(0, 0.002, len(close)))
     hi = np.maximum(o, close) * (1 + wick); lo = np.minimum(o, close) * (1 - wick)
     v = vol if vol is not None else np.full(len(close), 1e6)
-    return pd.DataFrame({"open": o, "high": hi, "low": lo, "close": close, "volume": v}, index=DAYS[-len(close):])
+    return pd.DataFrame({"open": o, "high": hi, "low": lo, "close": close, "volume": v}, index=days[-len(close):])
 
 
 def uptrend(n=300, start=10000, drift=0.002):
@@ -123,3 +123,72 @@ def test_near_tier():
     assert scan.near("B", {"name": "나", "market": "KOSDAQ"}, df, ctx, "오늘 셋업 없음") is None
     out = scan.next_rank([], [dict(n, tt=6, rs=99, leader=False), n])
     assert out[0]["code"] == "A" and len(out) == 2
+
+
+def test_compare_with_previous():
+    df = bars(uptrend(300))
+    live = {"A": df, "B": df, "C": df, "D": df}
+    low = float(df["low"].iloc[-1])
+    pick = lambda c, stop: {"code": c, "name": c, "risk": {"stop": stop}, "setups": [{"kind": "대기"}]}
+    prev = {"date": "2026-12-14", "picks": [pick("A", 1), pick("B", low * 1.01), pick("C", 1), pick("E", 1)],
+            "watch": [], "near": []}
+    rep = {"picks": [pick("A", 1) | {"setups": [{"kind": "돌파"}]}, pick("D", 1)],
+           "watch": [{"code": "C", "name": "C", "risk": {"stop": 1}, "kinds": ["대기"]}], "near": []}
+    d = scan.compare(prev, rep, live, {"A", "B", "C", "D"}, {})
+    assert d["prev_date"] == "2026-12-14"
+    assert d["marks"]["A"] == {"status": "유지", "rank_change": 0, "kinds_from": ["대기"]}
+    assert d["marks"]["D"]["status"] == "신규"
+    assert d["marks"]["C"] == {"status": "하향", "from": "픽"}
+    why = {x["code"]: x["reason"] for x in d["dropped"]}
+    assert why == {"B": "손절선 이탈", "C": "관심 1위로 내려감", "E": "오늘 시세 없음"}
+    assert scan.compare(None, rep, live, set(), {}) == {"prev_date": None}
+
+
+def test_backtest_exit_rules():
+    from screener import backtest
+    idx = pd.bdate_range("2026-01-01", periods=30)
+    df = pd.DataFrame({"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0, "volume": 1e6}, index=idx)
+    # 3R 목표: 진입 100, 손절 95 → 목표 115
+    up = df.copy(); up.iloc[5, up.columns.get_loc("high")] = 116
+    x = backtest._exit(up, 0, 95.0)
+    assert x["why"] == "목표" and x["exit"] == 115 and x["r"] > 2.9
+    # 같은 날 손절·목표 모두 닿으면 손절
+    both = up.copy(); both.iloc[5, both.columns.get_loc("low")] = 90
+    assert backtest._exit(both, 0, 95.0)["why"] == "손절"
+    # 갭 하락은 시가에 손절
+    gap = df.copy(); gap.iloc[4, gap.columns.get_loc("open")] = 90; gap.iloc[4, gap.columns.get_loc("low")] = 89
+    g = backtest._exit(gap, 0, 95.0)
+    assert g["why"] == "손절" and g["exit"] == 90
+    # 20일 지나면 종가 청산, 손절폭 8% 상한
+    t = backtest._exit(df, 0, 50.0)
+    assert t["why"] == "기간" and t["stop"] == 92 and t["hold"] == backtest.HOLD
+    # 시가가 이미 손절 아래면 진입 취소, 끝나지 않은 거래는 None
+    assert backtest._exit(df, 0, 100.0)["status"] == "취소"
+    assert backtest._exit(df, 25, 95.0) is None
+
+
+def test_backtest_walk_and_stats():
+    from screener import backtest
+    days = pd.bdate_range("2024-06-03", periods=420)
+    prices, meta = {}, {}
+    for k in range(12):
+        c = 10000 * np.exp(np.cumsum(np.full(420, 0.0015 + k * 1e-4) + rng.normal(0, 0.012, 420)))
+        v = rng.uniform(5e5, 3e6, 420)
+        d = bars(c, v, days=days)
+        prices[f"{k:06d}"], meta[f"{k:06d}"] = d, {"name": f"종목{k}", "market": "KOSDAQ" if k % 2 else "KOSPI"}
+    ix = bars(2500 * np.exp(np.cumsum(np.full(420, 0.0008) + rng.normal(0, 0.006, 420))), days=days)
+    index = {"KOSPI": ix, "KOSDAQ": ix}
+    test0 = days[backtest.WARMUP]
+    P = backtest.panels(prices, meta, index, days[days >= test0])
+    backtest.G.update({"prices": prices, "meta": meta, "panels": P, "index": index, "test0": test0})
+    trades = sum((backtest.walk(k) for k in prices), [])
+    for t in trades:
+        assert t["date"] >= test0.strftime("%Y-%m-%d") and t["why"] in ("손절", "목표", "기간")
+        assert t["stop"] >= t["entry"] * 0.919
+    rep = backtest.summarize(trades, ("a", "b"), len(prices), {})
+    assert set(rep["all"]) == {"전체", *backtest.C.METHODS} if trades else rep["all"] == {}
+    s = backtest.stats(pd.DataFrame([{"ret": 5.0, "r": 1.0, "why": "목표", "hold": 3, "date": "2025-01-02"},
+                                     {"ret": -2.0, "r": -0.5, "why": "손절", "hold": 2, "date": "2025-02-03"},
+                                     {"ret": -1.0, "r": -0.25, "why": "기간", "hold": 20, "date": "2026-01-02"}]))
+    assert s["win_rate"] == 33.3 and s["pass"] and s["expectancy_r"] == round((1 - 0.75) / 3, 3)
+    assert s["by_year"]["2025"]["n"] == 2

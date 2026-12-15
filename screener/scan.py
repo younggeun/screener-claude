@@ -88,6 +88,12 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
             x = fn(df, vol50)
             if x: setups.append(x)
     setups += patterns.kullamagi(df, vol50s, leader)   # 쿨라메기: 주도 모멘텀주·EP
+    idx_c = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
+    rl = c / idx_c; mrs = rl / sma(rl, 250) - 1          # 맨스필드 RS (52주 평균 대비)
+    x = patterns.weinstein(df, float(v.iloc[-21:-1].mean()), safe(mrs.iloc[-1]), safe(mrs.iloc[-6]))
+    if x: setups.append(x)
+    x = patterns.turtle(df)
+    if x: setups.append(x)
     if not setups:
         ctx.setdefault("why", {})[code] = "오늘 셋업 없음"
         return None
@@ -171,11 +177,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
 
-    cands, nears = [], []
+    cands, nears, liquid = [], [], set()
     for k, d in live.items():
         liq = float((d["close"] * d["volume"]).iloc[-20:].mean())
         if liq < (C.LIQ_KOSPI if meta[k]["market"] == "KOSPI" else C.LIQ_KOSDAQ):
             continue
+        liquid.add(k)
         try:
             s = analyse(k, meta[k], d, ctx)
         except Exception as e:  # noqa: BLE001
@@ -212,7 +219,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
         "regime": regimes, "leaders": len(leaders),
-        "counts": {m: sum(m in s["methods"] for s in cands) for m in ("미너비니", "쿨라메기", "오닐")},
+        "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
         "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
         "near": next_rank(cands[C.WATCH_END:], nears),
         "arena": [{"code": s["code"], "name": s["name"], "entry_rule": "다음날 시가", "stop": s["risk"]["stop"],
@@ -221,13 +228,84 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
                   "거래대금은 종가×거래량 추정치",
                   "차트 데이터는 reports/DATE.charts.json (상위 종목만, 30일 보관)"],
     }
+    report["diff"] = compare(previous(out, date), report, live, liquid, ctx.get("why", {}))
     write(out, report, charts)
     return report
+
+
+# ---------------- 어제(직전 스캔) 대비 ----------------
+def previous(out: Path, date: str) -> dict | None:
+    """오늘보다 앞선 가장 최근 스캔 결과."""
+    p = out / "dates.json"
+    dates = json.loads(p.read_text()) if p.exists() else []
+    for d in sorted((d for d in dates if d < date), reverse=True):
+        f = out / "reports" / f"{d}.json"
+        if f.exists():
+            return json.loads(f.read_text())
+    return None
+
+
+def _tiers(r: dict) -> dict:
+    t = {}
+    for i, s in enumerate(r.get("picks", [])):
+        t[s["code"]] = {"tier": "픽", "rank": i + 1, "kinds": kinds(s), "stop": s["risk"]["stop"], "name": s["name"]}
+    for i, s in enumerate(r.get("watch", [])):
+        t[s["code"]] = {"tier": "관심", "rank": i + 1, "kinds": s.get("kinds"), "stop": s["risk"]["stop"], "name": s["name"]}
+    for i, s in enumerate(r.get("near", [])):
+        t.setdefault(s["code"], {"tier": "다음 순위", "rank": i + 1, "kinds": s.get("kinds"), "name": s["name"]})
+    return t
+
+
+def compare(prev: dict | None, rep: dict, live: dict, liquid: set, why: dict) -> dict:
+    """픽·관심 카드마다 직전 스캔과 무엇이 달라졌는지, 그리고 직전 픽에서 빠진 종목과 이유."""
+    if not prev:
+        return {"prev_date": None}
+    old, now = _tiers(prev), _tiers(rep)
+    marks = {}
+    for code, n in now.items():
+        if n["tier"] == "다음 순위":
+            continue
+        o = old.get(code)
+        m = {"status": "신규"} if not o else {"status": "유지"} if o["tier"] == n["tier"] else \
+            {"status": "상향" if o["tier"] != "픽" else "하향", "from": o["tier"]}
+        if o and o["tier"] == n["tier"]:
+            m["rank_change"] = o["rank"] - n["rank"]         # +면 순위 오름
+        if o and o.get("kinds") and n.get("kinds") and o["kinds"] != n["kinds"]:
+            m["kinds_from"] = o["kinds"]
+        marks[code] = m
+    dropped = []
+    for code, o in old.items():
+        if o["tier"] != "픽" or now.get(code, {}).get("tier") == "픽":
+            continue
+        d = live.get(code)
+        if d is not None and o.get("stop") and float(d["low"].iloc[-1]) <= o["stop"]:
+            reason = "손절선 이탈"
+        elif code in now:
+            n = now[code]
+            reason = f"{n['tier']} {n['rank']}위로 내려감"
+        elif code in why:
+            reason = why[code]
+        elif d is None:
+            reason = "오늘 시세 없음"
+        elif code not in liquid:
+            reason = "거래대금 기준 미달"
+        else:
+            reason = "점수 순위 밖"
+        dropped.append({"code": code, "name": o["name"], "prev_rank": o["rank"], "reason": reason,
+                        "now": now.get(code, {}).get("tier")})
+    return {"prev_date": prev["date"], "marks": marks, "dropped": dropped}
+
+
+def kinds(s: dict) -> list[str]:
+    """셋업들의 진입 종류 (대기·돌파·눌림), 이 순서로."""
+    ks = {x["kind"] for x in s["setups"]}
+    return [k for k in ("돌파", "눌림", "대기") if k in ks]
 
 
 def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
+         "kinds": kinds(s),
          "summary": s["evidence"]["summary"]}
 
 
@@ -236,7 +314,7 @@ def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
     out = [{"code": s["code"], "name": s["name"], "market": s["market"], "close": s["close"],
             "change_pct": s["change_pct"], "rs": s["rs"], "tt": int(sum(s["tt"])), "leader": s["leader"],
             "stage": s["stage"], "from_high_pct": s["from_high_pct"], "why": "관심 밖 순위",
-            "setup": s["main_setup"], "methods": s["methods"], "score": s["score"]["total"],
+            "setup": s["main_setup"], "methods": s["methods"], "kinds": kinds(s), "score": s["score"]["total"],
             "grade": s["score"]["grade"]} for s in rest]
     nears.sort(key=lambda x: (x["tt"], x["leader"], x["rs"]), reverse=True)
     return (out + nears)[:C.NEAR_N]

@@ -4,14 +4,14 @@ from __future__ import annotations
 import pandas as pd
 
 from . import config as C
-from .indicators import adr_pct, clv, sma, vcp
+from .indicators import adr_pct, atr, clv, sma, vcp
 
 
-def _trigger(today: pd.Series, pivot: float, vol50: float) -> str | None:
+def _trigger(today: pd.Series, pivot: float, vol50: float, vol_mult: float = C.BREAKOUT_VOL) -> str | None:
     """오늘 종가가 피벗을 거래량과 함께 넘었으면 '돌파', 피벗 -5%~0% 이면 '대기'."""
     th = pivot * (1 + C.BREAKOUT_BUFFER)
     if today["close"] > th:
-        if today["volume"] >= vol50 * C.BREAKOUT_VOL and clv(today) >= C.BREAKOUT_CLV and today["close"] <= pivot * 1.05:
+        if today["volume"] >= vol50 * vol_mult and clv(today) >= C.BREAKOUT_CLV and today["close"] <= pivot * 1.05:
             return "돌파"
         return None  # 거래량 없는 돌파이거나 이미 5% 넘게 달아난 자리
     dist = (today["close"] / pivot - 1) * 100
@@ -55,6 +55,8 @@ def minervini_vcp(df: pd.DataFrame, vol50: float) -> dict | None:
     v = vcp(df.iloc[:-1])
     if not v["valid"]:
         return None
+    if df["volume"].iloc[-6:-1].mean() >= vol50 * C.VCP_DRYUP:   # 마지막 수축에서 거래량이 말라야 함
+        return None
     kind = _trigger(df.iloc[-1], v["pivot"], vol50)
     if not kind:
         return None
@@ -84,10 +86,15 @@ def cup_with_handle(df: pd.DataFrame, vol50: float) -> dict | None:
         return None
     if (ri - li) < C.CUP_MIN_DAYS:
         return None
+    pre = h["close"].iloc[max(0, li - 130):li]          # 컵 전 선행 상승 30% 이상 (오닐)
+    if len(pre) < 40 or (lip / float(pre.min()) - 1) * 100 < C.CUP_PRIOR_RUN:
+        return None
     handle = h.iloc[ri + 1:]
     hlow = float(handle["low"].min())
     hdepth = (1 - hlow / rlip) * 100
     if hdepth > C.HANDLE_MAX_DEPTH or hlow < (lip + bottom) / 2:   # 손잡이는 컵 위쪽 절반
+        return None
+    if hlow < float(sma(h["close"], 50).iloc[-1]):                 # 손잡이는 10주(50일)선 위
         return None
     kind = _trigger(df.iloc[-1], rlip, vol50)
     if not kind:
@@ -177,3 +184,46 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
                             "detail": {"선행상승": round(run, 1), "깃발깊이": round(fdepth, 1), "깃발일수": fd}})
             break
     return out
+
+
+# ---------------- 와인스타인 ----------------
+def weinstein(df: pd.DataFrame, vol20: float, mrs: float | None, mrs_prev: float | None) -> dict | None:
+    """스테이지 2 돌파: 횡보(1단계) 베이스 상단을 30주선 위에서, 직전 한 달 평균의 2배 거래량으로 넘는 자리.
+
+    30주선 = 150일선. 30주선이 내려가는 중이면 제외. 맨스필드 RS(지수 대비 52주 평균)가 0 위이거나 0 위로 올라서는 중.
+    """
+    c = df["close"]; ma150 = sma(c, 150)
+    if pd.isna(ma150.iloc[-22]) or ma150.iloc[-1] < ma150.iloc[-22] * 0.995:
+        return None
+    if mrs is None or not (mrs > 0 or (mrs_prev is not None and mrs > mrs_prev and mrs > -0.05)):
+        return None
+    h = df.iloc[:-1]
+    base = h.iloc[-C.WS_BASE_DAYS:]
+    res = float(base["high"].max()); blo = float(base["low"].min())
+    depth = (1 - blo / res) * 100
+    if depth > C.WS_BASE_MAX_DEPTH or blo > float(ma150.iloc[-2]) * C.WS_NEAR_MA:
+        return None
+    today = df.iloc[-1]
+    if today["close"] <= ma150.iloc[-1]:
+        return None
+    kind = _trigger(today, res, vol20, C.WS_VOL)
+    if not kind:
+        return None
+    return {"method": "와인스타인", "setup": f"2단계 돌파{'' if kind == '돌파' else ' 대기'}", "kind": kind,
+            "pivot": res, "stop": float(base["low"].iloc[-15:].min()),
+            "detail": {"베이스일수": C.WS_BASE_DAYS, "깊이": round(depth, 1), "30주선": round(float(ma150.iloc[-1])),
+                       "30주선 기울기": round(float(ma150.iloc[-1] / ma150.iloc[-22] - 1) * 100, 1),
+                       "맨스필드 RS": round(mrs * 100, 1)}}
+
+
+# ---------------- 터틀 ----------------
+def turtle(df: pd.DataFrame) -> dict | None:
+    """시스템 2: 종가가 직전 55일 최고가를 넘으면 진입, 손절은 진입가 - 2N (N = 20일 ATR). 거래량 조건 없음."""
+    h = df.iloc[:-1]
+    hi = float(h["high"].iloc[-C.TURTLE_DAYS:].max())
+    today = df.iloc[-1]
+    if today["close"] <= hi:
+        return None
+    n = float(atr(df, C.TURTLE_ATR).iloc[-1])
+    return {"method": "터틀", "setup": f"{C.TURTLE_DAYS}일 신고가 돌파", "kind": "돌파", "pivot": hi,
+            "stop": float(today["close"] - C.TURTLE_STOP_N * n), "detail": {"55일 고가": round(hi), "N": round(n)}}

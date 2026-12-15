@@ -1,6 +1,7 @@
 """모든 규칙 수치는 여기서만 바꾼다. 바뀌면 STRATEGY_VERSION을 올린다."""
 
-STRATEGY_VERSION = "claude-1.0.0"
+STRATEGY_VERSION = "claude-1.1.0"
+METHODS = ("미너비니", "오닐", "쿨라메기", "와인스타인", "터틀")
 
 CANDLES = 300                 # 일봉 개수 (200일선 + 52주 계산용)
 MIN_CANDLES = 260
@@ -25,6 +26,7 @@ BASE_LOOKBACK = 126           # 베이스 탐색 기간
 MAX_FIRST_DEPTH = 35.0        # 첫 수축 최대 깊이 %
 MAX_LAST_DEPTH = 12.0         # 마지막 수축 최대 깊이 %
 CONTRACTION_TOL = 1.1         # 다음 수축 <= 이전 수축 x 1.1
+VCP_DRYUP = 1.0               # 돌파 직전 5일 평균 거래량 < 50일 평균 x 1.0 (미너비니: 마지막 수축에서 거래량 감소)
 
 # 신호
 BREAKOUT_BUFFER = 0.005       # 피벗 +0.5% 종가 돌파
@@ -54,9 +56,10 @@ HANDLE_DAYS = (5, 25)         # 손잡이 기간
 HANDLE_MAX_DEPTH = 12.0
 FLAT_MIN_DAYS = 25            # 플랫베이스 최소 5주
 FLAT_MAX_DEPTH = 15.0
-PRIOR_RUN_MIN = 20.0          # 베이스 전 선행 상승 %
+PRIOR_RUN_MIN = 20.0          # 플랫베이스 전 선행 상승 % (오닐: 20% 이상)
+CUP_PRIOR_RUN = 30.0          # 컵 전 선행 상승 % (오닐: 30% 이상)
 CANSLIM_EPS_MIN = 25.0        # C·A: EPS 성장률 %
-CANSLIM_SALES_MIN = 20.0
+CANSLIM_SALES_MIN = 25.0      # 오닐: 분기 매출 +25% 이상 (또는 3분기 가속)
 
 # 쿨라메기
 LEADER_TOP_PCT = 10           # 1·3·6개월 수익률 상위 10%
@@ -64,5 +67,16 @@ LEADER_ADR_MIN = 3.5          # 주도 모멘텀주 최소 ADR20 %
 HTF_RUN = (30.0, 40)          # 플래그 전 40봉 안에 저점→고점 +30% 이상
 HTF_FLAG_DAYS = (5, 25)
 HTF_FLAG_MAX_DEPTH = 20.0
+
+# 와인스타인 (스테이지 분석, 30주선 = 150일선)
+WS_BASE_DAYS = 60             # 저항선을 재는 베이스 기간 (약 12주)
+WS_BASE_MAX_DEPTH = 30.0      # 베이스 고저폭 %
+WS_NEAR_MA = 1.10             # 베이스 저점이 150일선 +10% 안 (1단계 횡보에서 나오는 돌파)
+WS_VOL = 2.0                  # 돌파 거래량 >= 직전 20일 평균 x 2 (와인스타인: 직전 한 달 평균의 2배)
+
+# 터틀 (시스템 2: 55일 신고가 돌파, 손절 2N)
+TURTLE_DAYS = 55
+TURTLE_ATR = 20
+TURTLE_STOP_N = 2.0
 
 GRADES = ((90, "S"), (80, "A"), (70, "B"), (60, "C"))

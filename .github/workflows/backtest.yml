@@ -1,0 +1,37 @@
+# 과거 검증(백테스트): 약 4년치 일봉으로 스캐너가 낸 진입 신호의 승률을 잰다 → gh-pages/backtest.json
+# 매일 스캔과 따로 돈다 (오래 걸려서). 매달 1일 새벽 + 수동 실행.
+name: backtest
+on:
+  schedule:
+    - cron: "0 18 1 * *"     # 매달 2일 03:00 KST
+  workflow_dispatch:
+    inputs:
+      bars:
+        description: "종목당 일봉 개수 (300봉은 준비 구간)"
+        default: "1100"
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 이전 결과(gh-pages) 받기
+        run: git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
+      - name: 백테스트
+        run: python -m screener.backtest --out site --bars ${{ inputs.bars || '1100' }}
+      - name: 게시
+        run: |
+          cp -r docs/. site/
+          cd site
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "backtest $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+          git push origin gh-pages
