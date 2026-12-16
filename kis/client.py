@@ -194,7 +194,7 @@ class KisClient:
                 "mcap_100m": "hts_avls", "per": "per", "pbr": "pbr", "eps": "eps", "bps": "bps",
                 "w52_high": "w52_hgpr", "w52_low": "w52_lwpr", "foreign_pct": "hts_frgn_ehrt"}
         out = {k: _num(o.get(v)) for k, v in keys.items()}
-        out["code"], out["sector"] = code, o.get("bstp_kor_isnm")
+        out["code"], out["sector"], out["market"] = code, o.get("bstp_kor_isnm"), o.get("rprs_mrkt_kor_name")
         return out
 
     def daily(self, code: str, count: int = 300, period: str = "D", adjusted: bool = True,

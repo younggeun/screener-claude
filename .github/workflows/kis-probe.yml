@@ -12,7 +12,7 @@ on:
         default: prod
   push:  # 임시: 작업 브랜치에서 키 없이 도달 시험. main 합칠 때 제거
     branches: [claude/kind-planck-nxh4ot]
-    paths: [kis_probe.py, kis/**, .github/workflows/kis-probe.yml]
+    paths: [kis_probe.py, kis/**, kis_mcp/**, .github/workflows/kis-probe.yml]
 permissions:
   contents: read
 jobs:
@@ -44,3 +44,12 @@ jobs:
         if: ${{ env.KIS_APP_KEY != '' }}
         env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
         run: python -m kis selftest
+      - name: 원격 MCP 서버 실데이터 시험
+        if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
+        run: |
+          pip install -q -r kis_mcp/requirements.txt
+          export MCP_TOKEN=$(python -c "import secrets;print(secrets.token_urlsafe(32))")
+          python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 20); do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
+          MCP_URL=http://127.0.0.1:8080/mcp python -m kis_mcp.smoke
