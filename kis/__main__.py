@@ -89,18 +89,42 @@ def main(argv=None) -> int:
         if a.cmd == "selftest":
             return selftest(c)
         if a.cmd == "rawkeys":
-            yday = dt.date.today() - dt.timedelta(days=1)
-            for name, fn in (("program_daily", lambda: c.program_daily_raw("005930")),
-                             ("program_daily_yday", lambda: c.program_daily_raw("005930", yday)),
-                             ("fi_rank_foreign_buy", lambda: c.foreign_inst_rank_raw("0000", "1", "0", "1")),
-                             ("fi_rank_inst_buy_kosdaq", lambda: c.foreign_inst_rank_raw("1001", "2", "0", "1"))):
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
+            d1, d0 = today.strftime("%Y%m%d"), (today - dt.timedelta(days=40)).strftime("%Y%m%d")
+            P = "/uapi/domestic-stock/v1"
+            cases = [
+                ("fin_ratio_q", P + "/finance/financial-ratio", {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}),
+                ("income_q", P + "/finance/income-statement", {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}),
+                ("estimate", P + "/quotations/estimate-perform", {"SHT_CD": "005930"}),
+                ("opinion", P + "/quotations/invest-opinion", {"FID_COND_MRKT_DIV_CODE": "J", "FID_COND_SCR_DIV_CODE": "16633",
+                                                               "FID_INPUT_ISCD": "005930", "FID_INPUT_DATE_1": d0, "FID_INPUT_DATE_2": d1}),
+                ("news", P + "/quotations/news-title", {"FID_NEWS_OFER_ENTP_CODE": "", "FID_COND_MRKT_CLS_CODE": "", "FID_INPUT_ISCD": "005930",
+                                                        "FID_TITL_CNTT": "", "FID_INPUT_DATE_1": "", "FID_INPUT_HOUR_1": "",
+                                                        "FID_RANK_SORT_CLS_CODE": "", "FID_INPUT_SRNO": ""}),
+                ("holiday", P + "/quotations/chk-holiday", {"BASS_DT": d1, "CTX_AREA_NK": "", "CTX_AREA_FK": ""}),
+                ("index_price", P + "/quotations/inquire-index-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0001"}),
+                ("sector_kospi", P + "/quotations/inquire-index-category-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0001",
+                    "FID_COND_SCR_DIV_CODE": "20214", "FID_MRKT_CLS_CODE": "K", "FID_BLNG_CLS_CODE": "0"}),
+                ("sector_kosdaq", P + "/quotations/inquire-index-category-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "1001",
+                    "FID_COND_SCR_DIV_CODE": "20214", "FID_MRKT_CLS_CODE": "Q", "FID_BLNG_CLS_CODE": "0"}),
+            ]
+            for code, mk in (("SPX", "N"), ("COMP", "N"), (".DJI", "N"), ("NDX", "N"), ("FX@KRW", "X")):
+                cases.append((f"ovs_{code}", "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", {
+                    "FID_COND_MRKT_DIV_CODE": mk, "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": d0, "FID_INPUT_DATE_2": d1,
+                    "FID_PERIOD_DIV_CODE": "D"}))
+            for name, path, params in cases:
                 try:
-                    rows = fn()
-                    print(f"## {name} rows={len(rows)}")
-                    for r in rows[:2]:
-                        print(json.dumps(r, ensure_ascii=False))
+                    j, _ = c.get(path, params)
+                    for k in ("output", "output1", "output2"):
+                        v = j.get(k)
+                        if v is None:
+                            continue
+                        rows = v if isinstance(v, list) else [v]
+                        print(f"## {name} {k} rows={len(rows)}")
+                        for r in rows[:2]:
+                            print(json.dumps(r, ensure_ascii=False)[:1500])
                 except KisError as e:
-                    print(f"## {name} ERROR {e.msg_cd} {e.msg1}")
+                    print(f"## {name} ERROR {e.http} {e.msg_cd} {e.msg1}")
             return 0
         if a.cmd == "price":
             print(json.dumps(c.price(a.code), ensure_ascii=False))
