@@ -56,9 +56,26 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .ctl{display:flex;gap:6px;align-items:center}
 .theme{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
 .theme svg{width:15px;height:15px;flex:none}
-.datepick{position:relative}
-.datepick select{appearance:none;-webkit-appearance:none;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:7px 30px 7px 12px;font-size:14px;font-weight:600}
-.datepick:after{content:"";position:absolute;right:12px;top:50%;width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.datenav{position:relative;display:flex;align-items:stretch;background:var(--surface);border:1px solid var(--rule);border-radius:10px}
+.datenav button{background:none;border:0;cursor:pointer;padding:7px 9px;font-size:14px;font-weight:600;white-space:nowrap}
+.datenav .ar{color:var(--mute);padding:7px 8px;font-size:16px;line-height:1}
+.datenav .ar:disabled{opacity:.3;cursor:default}
+.datenav #dbtn{border-left:1px solid var(--rule);border-right:1px solid var(--rule);display:flex;align-items:center;gap:5px}
+.datenav #dbtn svg{width:14px;height:14px;color:var(--mute)}
+.cal{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:272px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius);box-shadow:0 8px 24px rgba(10,20,35,.18);padding:10px}
+.cal[hidden]{display:none}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-h b{font-size:14px}
+.cal-h button{background:none;border:0;cursor:pointer;font-size:18px;color:var(--mute);padding:4px 10px;border-radius:8px}
+.cal-h button:disabled{opacity:.3;cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:13px}
+.cal-g .wd{color:var(--faint);font-size:11.5px;padding:4px 0}
+.cal-g span,.cal-g button{display:flex;align-items:center;justify-content:center;height:34px;border-radius:8px}
+.cal-g span.d{color:var(--faint);opacity:.55}
+.cal-g button{background:var(--wash);border:0;cursor:pointer;font-weight:600;color:var(--ink)}
+.cal-g button[aria-current=date]{background:var(--ink);color:var(--surface)}
+.cal-f{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--mute)}
+.cal-f button{background:none;border:1px solid var(--rule);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink)}
 .meta{margin:6px 0 0;font-size:13px;color:var(--mute)}
 
 /* 시장 국면 */
@@ -109,6 +126,11 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .dif.new{background:var(--up-wash);color:var(--up)}.dif.upg{background:var(--r-atk-wash);color:var(--r-atk)}.dif.dng{background:var(--dn-wash);color:var(--dn)}
 .since{background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px;font-size:13.5px}
 .since b{font-size:14px}
+details.since>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+details.since>summary::-webkit-details-marker{display:none}
+details.since>summary .sum{color:var(--mute);font-size:13px;text-align:right}
+details.since>summary:after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-3px) rotate(45deg);transition:transform .15s}
+details.since[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
 .since p{margin:4px 0 0;color:var(--mute)}
 .since ul{list-style:none;margin:6px 0 0;padding:0}
 .since li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--rule)}
@@ -261,7 +283,12 @@ footer p{margin:4px 0}
     <h1><small>Claude판 국장 스캔</small><span id="title">불러오는 중</span></h1>
     <div class="ctl">
       <button type="button" class="theme" id="theme"></button>
-      <label class="datepick"><span class="sr">스캔 날짜</span><select id="date"></select></label>
+      <div class="datenav">
+        <button type="button" class="ar" id="dprev" aria-label="이전 스캔">‹</button>
+        <button type="button" id="dbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal"><span id="dlabel">-</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg></button>
+        <button type="button" class="ar" id="dnext" aria-label="다음 스캔">›</button>
+        <div class="cal" id="cal" role="dialog" aria-label="스캔 날짜 고르기" hidden></div>
+      </div>
     </div>
   </div>
   <p class="meta" id="meta"></p>
@@ -397,8 +424,11 @@ function since(){const d=R.diff;
   const kc=ms.filter(m=>m.kinds_from).length;
   const parts=[`신규 ${n('신규')}`,`유지 ${n('유지')}`,n('상향')?`관심·다음 순위에서 올라옴 ${n('상향')}`:'',kc?`진입 종류 바뀜 ${kc}`:''].filter(Boolean).join(' · ');
   const dr=d.dropped||[];
-  return `<div class="since"><b>${md(d.prev_date)} 스캔 대비</b><p>${parts}</p>
-   ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</div>`}
+  const sum=`신규 ${n('신규')}${dr.length?` · 빠짐 ${dr.length}`:''}`;
+  return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
+   ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
+let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
+document.addEventListener('toggle',e=>{if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -565,15 +595,42 @@ function rerender(){const o=[...document.querySelectorAll('details.more[open]')]
 $('#theme').onclick=()=>{theme=NEXT[theme];try{theme==='system'?localStorage.removeItem('theme'):localStorage.setItem('theme',theme)}catch(e){}applyTheme(true)};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(theme==='system')rerender()});
 applyTheme(false);
+/* ---------- 날짜: ‹ › 로 이전·다음 스캔, 가운데 누르면 달력 ---------- */
+let CUR=null,calYM=null;
+function setDate(d){CUR=d;const i=DATES.indexOf(d);$('#dlabel').textContent=md(d);
+  $('#dprev').disabled=i>=DATES.length-1;$('#dnext').disabled=i<=0}
+function go(d){if(!d||d===CUR)return;closeCal();load(d)}
+function initDates(){
+  $('#dprev').onclick=()=>go(DATES[DATES.indexOf(CUR)+1]);
+  $('#dnext').onclick=()=>go(DATES[DATES.indexOf(CUR)-1]);
+  $('#dbtn').onclick=e=>{e.stopPropagation();$('#cal').hidden?openCal():closeCal()};
+  $('#cal').onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.d)go(b.dataset.d);else if(b.dataset.m){calYM=shiftYM(calYM,+b.dataset.m);drawCal()}else if(b.dataset.latest)go(DATES[0])};
+  document.addEventListener('click',()=>closeCal());
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#dbtn').focus()}})}
+const ym=d=>d.slice(0,7);
+function shiftYM(v,k){let [y,m]=v.split('-').map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return `${y}-${String(m).padStart(2,'0')}`}
+function openCal(){calYM=ym(CUR);drawCal();$('#cal').hidden=false;$('#dbtn').setAttribute('aria-expanded','true');
+  const c=$('#cal [aria-current]')||$('#cal .cal-g button');if(c)c.focus()}
+function closeCal(){if($('#cal').hidden)return;$('#cal').hidden=true;$('#dbtn').setAttribute('aria-expanded','false')}
+function drawCal(){const [y,m]=calYM.split('-').map(Number);const set=new Set(DATES);
+  const first=new Date(y,m-1,1).getDay(),days=new Date(y,m,0).getDate();
+  const oldest=ym(DATES[DATES.length-1]),newest=ym(DATES[0]);
+  let g='일월화수목금토'.split('').map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(first);
+  for(let d=1;d<=days;d++){const k=`${calYM}-${String(d).padStart(2,'0')}`;
+    g+=set.has(k)?`<button type="button" data-d="${k}"${k===CUR?' aria-current="date"':''} aria-label="${m}월 ${d}일 스캔">${d}</button>`:`<span class="d">${d}</span>`}
+  const cnt=DATES.filter(x=>ym(x)===calYM).length;
+  $('#cal').innerHTML=`<div class="cal-h"><button type="button" data-m="-1" aria-label="이전 달"${calYM<=oldest?' disabled':''}>‹</button><b>${y}년 ${m}월</b><button type="button" data-m="1" aria-label="다음 달"${calYM>=newest?' disabled':''}>›</button></div>
+   <div class="cal-g">${g}</div><div class="cal-f"><span>이 달 스캔 ${cnt}일 · 전체 ${DATES.length}일</span>${CUR!==DATES[0]?'<button type="button" data-latest="1">최신으로</button>':''}</div>`}
 async function load(d){
+  setDate(d);
   $('#view').innerHTML='<div class="skel"></div>';
   try{R=await j(`reports/${d}.json`)}catch(e){$('#view').innerHTML=empty('결과를 불러오지 못했어요',`${md(d)} 결과 파일을 읽지 못했어요. 네트워크를 확인하고 다시 불러와 주세요.`,true);$('#retry').onclick=()=>load(d);return}
   head();render();
 }
 (async()=>{
   try{DATES=await j('dates.json')}catch(e){$('#title').textContent='아직 결과가 없어요';$('#view').innerHTML=empty('아직 스캔 결과가 없어요','평일 16:45에 첫 스캔이 돌면 여기에 나와요.');return}
-  $('#date').innerHTML=DATES.map(d=>`<option value="${d}">${md(d)}</option>`).join('');
-  $('#date').onchange=e=>load(e.target.value);
+  initDates();
   [A,AP,T]=await Promise.all([j('arena.json').catch(()=>null),j('arena-picks.json').catch(()=>null),j('track.json').catch(()=>null)]);
   await load(DATES[0]);
 })();

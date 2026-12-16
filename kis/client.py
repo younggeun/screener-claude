@@ -32,6 +32,8 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice": "FHKST03010230",
     "/uapi/domestic-stock/v1/quotations/inquire-investor": "FHKST01010900",
     "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
+    "/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily": "FHPPG04650200",
+    "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
     "/uapi/overseas-price/v1/quotations/price": "HHDFS00000300",
     "/uapi/overseas-price/v1/quotations/dailyprice": "HHDFS76240000",
 }
@@ -246,6 +248,22 @@ class KisClient:
             "close": "stck_clpr", "retail_qty": "prsn_ntby_qty", "foreign_qty": "frgn_ntby_qty",
             "inst_qty": "orgn_ntby_qty", "retail_amt": "prsn_ntby_tr_pbmn",
             "foreign_amt": "frgn_ntby_tr_pbmn", "inst_amt": "orgn_ntby_tr_pbmn"}, drop_zero_volume=False)
+
+    def program_daily_raw(self, code: str, day: dt.date | None = None) -> list[dict]:
+        """종목별 프로그램매매 일별 (원본 행). 필드는 selftest로 확인."""
+        day = day or dt.datetime.now(KST).date()
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": day.strftime("%Y%m%d")})
+        out = j.get("output", j.get("output1", []))
+        return out if isinstance(out, list) else [out]
+
+    def foreign_inst_rank_raw(self, market: str = "0000", who: str = "1", sort: str = "0", by: str = "1") -> list[dict]:
+        """외국인·기관 순매수 상위 종목 (가집계, 장중). market 0000 전체 / 0001 코스피 / 1001 코스닥,
+        who 0 외인+기관 / 1 외국인 / 2 기관, sort 0 순매수 상위 / 1 순매도 상위, by 0 수량 / 1 금액."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/foreign-institution-total", {
+            "FID_COND_MRKT_DIV_CODE": "V", "FID_COND_SCR_DIV_CODE": "16449", "FID_INPUT_ISCD": market,
+            "FID_DIV_CLS_CODE": by, "FID_RANK_SORT_CLS_CODE": sort, "FID_ETC_CLS_CODE": who})
+        return j.get("output", [])
 
     def minute_today(self, code: str, until: str = "153000", pages: int = 13) -> pd.DataFrame:
         """당일 1분봉. 한 번에 30봉, until(HHMMSS)부터 과거로 pages번."""
