@@ -18,7 +18,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     env:
       KIS_ENV: ${{ inputs.env || 'prod' }}
       KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}

@@ -100,7 +100,8 @@ def scan_context(codes, cache: Path | None = None, client: KisClient | None = No
             print(f"[sectors] {mk} 업종 못 받음 ({e.msg_cd})")
             continue
         rk = rank(rows)
-        markets[mk] = {r["name"]: {**rk[r["name"]], "rel1m": r.get("rel1m"), "rel3m": r.get("rel3m"),
+        f = lambda v: None if v is None else round(float(v), 2)  # noqa: E731  (numpy 값 → JSON 숫자)
+        markets[mk] = {r["name"]: {**rk[r["name"]], "rel1m": f(r.get("rel1m")), "rel3m": f(r.get("rel3m")),
                                    "code": r["code"]} for r in rows if r["name"] in rk}
     if not markets:
         return None
