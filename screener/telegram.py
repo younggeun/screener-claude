@@ -1,13 +1,17 @@
 """텔레그램 봇 연결 (보내기 공용). 토큰·채팅 ID는 환경변수로만 받고 로그에 찍지 않는다.
 
-  python -m screener.telegram check   → 봇 확인(getMe) + 채팅 ID 확인 + 연결 확인 메시지 1통
+  python -m screener.telegram check              → 봇 확인(getMe) + 채팅 ID 확인 + 연결 확인 메시지 1통
+  python -m screener.telegram scan --site site    → 오늘 스캔 요약(돌파·주도 업종·픽) 1통. 오늘 스캔이 없으면 안 보냄
 
 환경변수: TELEGRAM_BOT_TOKEN (또는 TELEGRAM_TOKEN), TELEGRAM_CHAT_ID (없으면 봇이 받은 최근 대화에서 찾는다)
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+from datetime import datetime
+from pathlib import Path
 
 import requests
 
@@ -82,5 +86,39 @@ def check() -> int:
     return 0 if ok else 1
 
 
+SITE_URL = os.environ.get("SITE_URL", "https://younggeun.github.io/screener-claude/")
+
+
+def scan_summary(site: Path, force: bool = False) -> int:
+    from kis.brief import telegram_text
+    from .scan import KST
+    today = datetime.now(KST).date().isoformat()
+    try:
+        d = json.loads((site / "dates.json").read_text())[0]
+        rep = json.loads((site / "reports" / f"{d}.json").read_text())
+    except (OSError, ValueError, IndexError):
+        print("[telegram] 스캔 결과 없음 → 안 보냄")
+        return 0
+    if d != today and not force:
+        print(f"[telegram] 오늘({today}) 스캔 아님 (최신 {d}) → 안 보냄")
+        return 0
+    try:
+        sec = json.loads((site / "sectors" / f"{d}.json").read_text())
+    except (OSError, ValueError):
+        sec = None
+    if not token():
+        print("[telegram] 토큰 없음 → 안 보냄")
+        return 0
+    ok = send(telegram_text(rep, sec, SITE_URL))
+    print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(check() if sys.argv[1:] == ["check"] else 2)
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["check", "scan"])
+    ap.add_argument("--site", default="site")
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    sys.exit(check() if a.cmd == "check" else scan_summary(Path(a.site), a.force))

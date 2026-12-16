@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from .client import KST, KisClient, KisError
-from .sectors import rank
+from .sectors import asof, rank
 
 MARKET_INDEX = {"KOSPI": "KOSPI", "KOSDAQ": "KOSDAQ"}
 # 업종이 아닌 지수(규모별·KRX·코스피200 계열 등)는 뺀다
@@ -42,6 +42,8 @@ def sector_rows(c: KisClient, market: str) -> dict:
     idx = c.index_daily(MARKET_INDEX[market], 130)["close"]
     base = {k: ret(idx, n) for k, n in (("r1d", 1), ("r1w", 5), ("r1m", 21), ("r3m", 63))}
 
+    closes: dict = {}
+
     def one(q):
         try:
             cl = c.index_daily(q["code"], 130)["close"]
@@ -49,6 +51,7 @@ def sector_rows(c: KisClient, market: str) -> dict:
             return None
         if len(cl) < 22:
             return None
+        closes[q["name"]] = cl
         r = {k: ret(cl, n) for k, n in (("r1d", 1), ("r1w", 5), ("r1m", 21), ("r3m", 63))}
         ma50 = cl.rolling(50).mean().iloc[-1] if len(cl) >= 50 else None
         return {**q, "close": round(float(cl.iloc[-1]), 2), **r,
@@ -62,6 +65,11 @@ def sector_rows(c: KisClient, market: str) -> dict:
     rk = rank(rows)                      # 1개월·3개월 순위를 합친 업종 강도 (주도·중립·약세)
     for r in rows:
         r.update({k: v for k, v in rk.get(r["name"], {}).items() if k in ("rank", "of", "tier")})
+    if len(idx) > 6:                     # 5거래일 전 같은 방식 순위 → 순위 변화
+        prev = asof(closes, idx.index[-6])
+        for r in rows:
+            if r["name"] in prev:
+                r["rank_prev"] = prev[r["name"]]["rank"]
     return {"index": base, "sectors": rows}
 
 

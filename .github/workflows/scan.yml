@@ -58,6 +58,13 @@ jobs:
         run: |
           python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
           python -m kis.sectorsnap --out site || echo "sectorsnap 실패 (스캔 게시는 계속)"
+      - name: 텔레그램 저녁 요약 (오늘 돌파·주도 업종·오늘 픽, 실패해도 계속)
+        if: steps.done.outputs.skip != 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m screener.telegram scan --site site || echo "텔레그램 실패 (게시는 계속)"
       - name: 페이지 복사·게시
         if: steps.done.outputs.skip != 'true'
         run: |

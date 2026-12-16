@@ -2,9 +2,6 @@
 name: telegram-check
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/kind-planck-nxh4ot]
-    paths: [screener/telegram.py, .github/workflows/telegram-check.yml]
 permissions:
   contents: read
 jobs:

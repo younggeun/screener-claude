@@ -33,7 +33,8 @@ INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주�
 국내 종목은 6자리 코드(삼성전자 005930). 일봉은 수정주가. 수급의 당일분은 장 마감 후 확정.
 분석은 kis_analyze 하나로 대부분(추세 템플릿·이평·ATR·52주·거래량·지수 대비) 충분하다.
 Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
-실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar."""
+실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar.
+"오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽)."""
 
 mcp = FastMCP("kis", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
               streamable_http_path="/mcp",
@@ -471,6 +472,59 @@ async def screener_changes(date: str = "") -> dict:
 async def screener_performance() -> dict:
     """실제 승률(픽·관심, 기법·진입 종류별), 진행 중·대기 중 기록, 최근 종료 기록, 세 판 비교."""
     return await _srun(scr.performance)
+
+
+# ---------- 시장 브리핑 (여러 도구 한 번에) ----------
+@mcp.tool()
+async def market_brief() -> dict:
+    """장 전·장 후 시장 점검 한 번에: 오늘 개장 여부·다음 개장일, 미국 지수·환율, 시장 국면(스캔),
+    주도·약세 업종(1·3개월 강도, 지난주 대비 순위 급상승), 외국인·기관 순매수 상위 5(장중엔 실시간 가집계, 아니면 최근 저장분),
+    최근 스캔의 오늘 돌파 종목·오늘 픽. 한 항목이 실패해도 나머지는 준다(errors에 이유)."""
+    from kis import brief
+    out: dict = {"errors": {}}
+
+    async def part(name, coro):
+        try:
+            out[name] = await coro
+        except Exception as e:  # noqa: BLE001
+            out["errors"][name] = f"{type(e).__name__}: {e}"[:200]
+
+    async def calendar():
+        c = await kis_market_calendar()
+        return {"today": c["today"], "next_open": c["next_open"], "closed_days": c["closed_days"][:3]}
+
+    async def us():
+        g = await kis_global()
+        return [{k: x.get(k) for k in ("name", "date", "close", "r1d", "r1w", "r1m", "vs_ma50_pct", "error")} for x in g["items"]]
+
+    async def scan():
+        rep = await _srun(scr.report, "")
+        return {"date": rep["date"], "regime": brief.regime(rep), "breakouts": brief.breakouts(rep), "picks": brief.picks(rep)}
+
+    async def sectors():
+        def snap():
+            ds = scr.fetch("sectors/dates.json")
+            return scr.fetch(f"sectors/{ds[0]}.json", ttl=3600)
+        sn = await _srun(snap)
+        return {"date": sn["date"], **brief.sectors(sn)}
+
+    async def flows():
+        res = {}
+        for who in ("foreign", "inst"):
+            for m in ("KOSPI", "KOSDAQ"):
+                r = await kis_flow_rank(who=who, side="buy", market=m, limit=5)
+                res[f"{who}_{m}"] = {"source": r.get("source") or r.get("note"),
+                                     "items": [{k: x.get(k) for k in ("code", "name", "change_pct", "foreign_amt", "inst_amt")}
+                                               for x in r.get("items", [])]}
+        return {"unit": "백만원", **res}
+
+    async with anyio.create_task_group() as tg:
+        for name, coro in (("calendar", calendar()), ("us_fx", us()), ("scan", scan()), ("sectors", sectors()), ("flows", flows())):
+            tg.start_soon(part, name, coro)
+    if not out["errors"]:
+        out.pop("errors")
+    out["note"] = "스캔·업종은 최근 거래일 장 마감 기준. 스캔은 차트 검토 순서용 참고 자료, 매수 추천 아님."
+    return out
 
 
 # ---------- 접속 비밀값 확인 ----------
