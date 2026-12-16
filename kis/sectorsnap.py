@@ -17,9 +17,11 @@ from pathlib import Path
 import pandas as pd
 
 from .client import KST, KisClient, KisError
+from .sectors import rank
 
 MARKET_INDEX = {"KOSPI": "KOSPI", "KOSDAQ": "KOSDAQ"}
 # 업종이 아닌 지수(규모별·KRX·코스피200 계열 등)는 뺀다
+EXACT_SKIP = {"제조", "제조업"}   # 업종 묶음 전체 지수 (개별 업종 아님)
 SIZE_WORDS = ("대형", "중형", "소형", "종합", "KRX", "코스피", "코스닥", "KOSPI", "KOSDAQ", "150", "200", "100", "50", "우량", "벤처", "기술성장", "중견", "글로벌")
 
 
@@ -28,7 +30,7 @@ def is_industry(code: str, name: str, market: str) -> bool:
         return False
     n = int(code)
     in_range = (5 <= n < 1000) if market == "KOSPI" else (1005 <= n < 1100)
-    return in_range and not any(w in (name or "") for w in SIZE_WORDS)
+    return in_range and (name or "") not in EXACT_SKIP and not any(w in (name or "") for w in SIZE_WORDS)
 
 
 def ret(c: pd.Series, n: int):
@@ -57,6 +59,9 @@ def sector_rows(c: KisClient, market: str) -> dict:
     with ThreadPoolExecutor(4) as ex:
         rows = [x for x in ex.map(one, quotes) if x]
     rows.sort(key=lambda x: (x["r1m"] is None, -(x["r1m"] or 0)))
+    rk = rank(rows)                      # 1개월·3개월 순위를 합친 업종 강도 (주도·중립·약세)
+    for r in rows:
+        r.update({k: v for k, v in rk.get(r["name"], {}).items() if k in ("rank", "of", "tier")})
     return {"index": base, "sectors": rows}
 
 
@@ -117,7 +122,7 @@ def main(argv=None) -> int:
         print(f"[sectorsnap] 업종을 못 받음 → 저장 안 함 {errors}")
         return 0
     snap = {"date": today, "captured_at": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-            "basis": "업종 지수 종가 기준, 수익률 %, 초과수익 = 업종 − 시장 지수 (%p)",
+            "basis": "업종 지수 종가 기준, 수익률 %, 초과수익 = 업종 − 시장 지수 (%p). tier: 1개월·3개월 순위 평균 상위 1/3 주도, 하위 1/3 약세",
             "markets": markets, "stocks": stock_sectors(c, out, today), "errors": errors}
     d = out / "sectors"
     d.mkdir(parents=True, exist_ok=True)

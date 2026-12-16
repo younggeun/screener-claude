@@ -18,6 +18,21 @@ from . import data, evidence, fundamentals, patterns
 from .indicators import adr_pct, safe, sma, weighted_return
 from .regime import regime
 
+try:                                   # 한투 업종 강도 (키가 없으면 None → 업종 점수 0)
+    from kis import sectors
+except ImportError:  # pragma: no cover
+    sectors = None
+
+
+def sector_context(codes: list[str], cache: Path) -> dict | None:
+    if sectors is None:
+        return None
+    try:
+        return sectors.scan_context(codes, cache)
+    except Exception as e:  # noqa: BLE001  업종 실패가 스캔을 막지 않게
+        print(f"[sectors] 실패 → 업종 점수 생략 ({type(e).__name__}: {e})")
+        return None
+
 KST = timezone(timedelta(hours=9))
 
 
@@ -67,7 +82,9 @@ def score(s: dict) -> dict:
         parts["수급(I)"] = (3 if inst["inst_20d"] > 0 else 0) + (2 if inst["foreign_20d"] > 0 else 0)  # 5
     rp = s["risk"]
     parts["타점·손익비"] = round(max(0, 10 - rp["stop_pct"] * 1.0), 1)                    # 10 (손절폭 좁을수록)
-    total = round(sum(parts.values()), 1)
+    tier = (s.get("sector") or {}).get("tier")
+    parts["업종(L)"] = C.SECTOR_PTS if tier == "주도" else -C.SECTOR_PTS if tier == "약세" else 0.0   # ±5
+    total = round(min(100.0, max(0.0, sum(parts.values()))), 1)
     grade = next((g for th, g in C.GRADES if total >= th), "D")
     return {"total": total, "grade": grade, "parts": parts}
 
@@ -205,6 +222,9 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         return s
     with ThreadPoolExecutor(4) as ex:
         cands = list(ex.map(enrich, cands))
+    sec = sector_context([s["code"] for s in cands], cache.parent / "sector_map.json")
+    for s in cands:
+        s["sector"] = sectors.lookup(sec, s["code"], s["market"])
     for s in cands:
         s["score"] = score(s)
         s["evidence"] = evidence.build(live[s["code"]], s, regimes[s["market"]])
@@ -215,7 +235,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     date = session.strftime("%Y-%m-%d")
     report = {
         "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
-        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 모바일 증권",
+        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 모바일 증권(실패 시 한투) · 업종 강도 한투 업종 지수",
+        "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
         "regime": regimes, "leaders": len(leaders),
@@ -304,6 +325,7 @@ def kinds(s: dict) -> list[str]:
 
 def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
+        {"sector": s.get("sector"), "inst": s.get("inst")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "kinds": kinds(s),
          "summary": s["evidence"]["summary"]}

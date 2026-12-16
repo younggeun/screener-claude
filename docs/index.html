@@ -207,6 +207,12 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 
 /* 업종 */
 .srow{grid-template-columns:22px 1fr auto}
+.tier{font-size:11.5px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:2px}
+.tier.t-주도{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}
+.tier.t-약세{color:var(--dn);background:color-mix(in srgb,var(--dn) 12%,transparent)}
+.tier.t-중립{color:var(--mute);background:var(--wash)}
+.bt{display:grid;grid-template-columns:3.2em 1fr 1fr 1fr;gap:4px 10px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.bt .h{color:var(--mute);font-size:12px}
 .srow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .srow .s{grid-column:2/-1}
 .srow .bar{grid-column:2/-1;height:5px;background:var(--wash);border-radius:3px;position:relative;margin:4px 0 2px}
@@ -350,7 +356,7 @@ const kbadges=ks=>ks.map(k=>`<span class="kd k-${k}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
 const kleg=()=>`<div class="kleg">${KORDER.map(k=>`<span><span class="kd k-${k}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
-let R=null,A=null,AP=null,T=null,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='r1m';
+let R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='r1m';
 
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
@@ -384,6 +390,7 @@ function checks(p){
   const amt=i=>{const m=i&&i.value.match(/약 ([+−-]?[\d,]+억)/);return m?m[1].replace('-','−').replace(/^[+−]0억$/,'0억'):null};
   if(ins||frg){const a=amt(frg),b=amt(ins);out.push({k:'수급 20일',v:[a&&`외인 ${a}`,b&&`기관 ${b}`].filter(Boolean).join(' · ')||'미확인',ok:(frg?.ok&&ins?.ok)?true:(frg?.ok===false&&ins?.ok===false)?false:null})}
   else out.push({k:'수급 20일',v:'미확인',ok:null});
+  const sc=p.sector;out.push({k:'업종',v:!sc||!sc.name?'미확인':sc.tier?`${sc.name} ${sc.rank}/${sc.of}위 ${sc.tier}`:sc.name,ok:sc&&sc.tier==='주도'?true:sc&&sc.tier==='약세'?false:null});
   return out;
 }
 const mark=ok=>`<span class="mk ${ok===true?'y':ok===false?'n':'o'}" aria-hidden="true">${ok===true?'✓':ok===false?'✗':'·'}</span><span class="sr">${ok===true?'통과':ok===false?'미통과':'판정 없음'}</span>`;
@@ -426,10 +433,10 @@ function evidence(p){if(!p.evidence)return'';
   return p.evidence.sections.map(s=>{
     if(s.title.startsWith('점수'))return scoreParts(p,s);
     return `<section class="sec"><h3>${esc(s.title)}</h3>${s.items.map(i=>`<div class="it">${mark(i.ok)}<div class="lb">${esc(i.label)}</div><div class="vl">${esc(i.value)}</div></div>`).join('')}</section>`}).join('')}
-const PMAX={'추세(트렌드 템플릿)':20,'RS':20,'셋업':20,'거래량·변동성 수축':15,'실적(C·A)':10,'수급(I)':5,'타점·손익비':10};
+const PMAX={'추세(트렌드 템플릿)':20,'RS':20,'셋업':20,'거래량·변동성 수축':15,'실적(C·A)':10,'수급(I)':5,'타점·손익비':10,'업종(L)':5};
 function scoreParts(p,s){return `<section class="sec"><h3>${esc(s.title)}</h3><div class="parts">${s.items.map(i=>{
    const v=p.score.parts[i.label],mx=PMAX[i.label]||20,how=i.value.split(' · ').slice(1).join(' · ');
-   return `<div class="part"><span>${esc(i.label)}</span><span><b>${f(v,1)}</b> <span class="mute">/ ${mx}</span></span><div class="pb"><i style="width:${Math.min(100,(v||0)/mx*100)}%"></i></div>${how?`<div class="how">${esc(how)}</div>`:''}</div>`}).join('')}</div></section>`}
+   return `<div class="part"><span>${esc(i.label)}</span><span><b class="${v<0?'dn':''}">${v>0&&i.label==='업종(L)'?'+':''}${f(v,1)}</b> <span class="mute">/ ${i.label==='업종(L)'?'±':''}${mx}</span></span><div class="pb"><i style="width:${Math.min(100,(v||0)/mx*100)}%"></i></div>${how?`<div class="how">${esc(how)}</div>`:''}</div>`}).join('')}</div></section>`}
 function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나 손절폭이 8%를 넘는 자리뿐이었어요. 관심 탭에서 대기 종목을 볼 수 있어요.');
   return `${since()}${kleg()}<div class="list picks">${R.picks.map(pickCard).join('')}</div>`}
 /* 직전 스캔 대비 */
@@ -538,9 +545,9 @@ function sectorView(){const d=CUR,S=SC[d];
   const stk={};Object.values(S.stocks||{}).forEach(x=>{if(x.market===sm&&x.sector)(stk[x.sector]=stk[x.sector]||[]).push(x)});
   const I=M.index||{};
   return `${ctl}<div class="idxline"><span>${sm==='KOSPI'?'코스피':'코스닥'} 지수</span>${Object.entries(SK).map(([k,t])=>`<span>${t} <b class="${I[k]>0?'up':I[k]<0?'dn':''}">${pct(I[k],2)}</b></span>`).join('')}</div>
-  <p class="lead">${md(d)} 종가 기준 ${SK[sk]} 수익률 순이에요. '지수 대비'는 업종 수익률에서 시장 지수 수익률을 뺀 값이에요. 오늘 픽·관심 종목이 속한 업종엔 종목을 붙여 뒀어요.</p>
+  <p class="lead">${md(d)} 종가 기준 ${SK[sk]} 수익률 순이에요. '지수 대비'는 업종 수익률에서 시장 지수 수익률을 뺀 값이에요. 주도·약세는 1개월과 3개월 순위를 합쳐 상위·하위 1/3이에요 (스캔 점수 ±5). 오늘 픽·관심 종목이 속한 업종엔 종목을 붙여 뒀어요.</p>
   <div class="list">${rows.map((r,i)=>{const v=r[sk],w=Math.min(50,Math.abs(v||0)/mx*50);const ss=stk[r.name]||[];
-   return `<div class="row srow"><div class="rk">${i+1}</div><div><div class="name">${esc(r.name)}</div></div>
+   return `<div class="row srow"><div class="rk">${i+1}</div><div><div class="name">${esc(r.name)}${r.tier?` <span class="tier t-${r.tier}">${r.tier}</span>`:''}</div></div>
    <div class="r"><b class="${v>0?'up':v<0?'dn':''}">${pct(v,2)}</b></div>
    <div class="bar"><i class="${v>=0?'up':'dn'}" style="width:${w}%"></i></div>
    <div class="s">1일 ${pct(r.r1d,1)} · 1주 ${pct(r.r1w,1)} · 1개월 ${pct(r.r1m,1)} · 3개월 ${pct(r.r3m,1)}<br>지수 대비 1개월 ${r.rel1m==null?'-':(r.rel1m>0?'+':r.rel1m<0?'−':'')+Math.abs(r.rel1m).toFixed(1)+'%p'} · 50일선 대비 ${pct(r.ma50_pct,1)}</div>
@@ -599,10 +606,21 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
    ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
    <div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
    <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>
+   ${G.by_sector?`<div class="sec"><h3>업종 강도별 <span class="mute">(업종 정보가 붙은 스캔부터)</span></h3>${['주도','중립','약세','미확인'].map(k=>brk(k==='미확인'?k:`<span class="tier t-${k}">${k}</span>`,G.by_sector[k],L)).join('')}</div>`:''}
+   ${G.by_flow?`<div class="sec"><h3>기관·외국인 20일 수급별</h3>${['둘 다 순매수','엇갈림','둘 다 순매도','미확인'].map(k=>brk(k,G.by_flow[k],L)).join('')}</div>`:''}
+   ${btSector()}
    <div class="sec"><h3>따라가는 중 ${live.length}건</h3>${live.length?live.map(recLine).join(''):'<p class="mute" style="font-size:13.5px">지금 따라가는 종목이 없어요.</p>'}</div>
    ${done.length?`<details class="rules"><summary>결과 난 기록 ${done.length}건</summary>${done.map(recLine).join('')}</details>`:''}
    <details class="rules"><summary>채점 규칙 전체</summary><ul class="lim">${T.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>
    <p>${md(T.updated)} 종가까지 반영</p></div>`}
+
+function btSector(){
+  if(BT===undefined){BT=null;j('backtest.json').then(x=>{BT=x}).catch(()=>{BT=false}).then(()=>{if(tab==='wr')render()});return''}
+  const S=BT&&BT.by_sector;if(!S||!S.regime)return'';
+  const row=k=>{const m=S.regime[k];return m?`<span>${k==='미확인'?k:`<span class="tier t-${k}">${k}</span>`}</span><span>${f(m.win_rate,1)}%</span><span class="${m.expectancy_r>0?'up':m.expectancy_r<0?'dn':''}">${m.expectancy_r>0?'+':''}${f(m.expectancy_r,2)}R</span><span>${f(m.n)}건</span>`:''};
+  return `<div class="sec"><h3>과거 검증: 업종 강도별 <span class="mute">${md(BT.period.start)}~${md(BT.period.end)}</span></h3>
+   <p class="mute" style="font-size:13px">위의 실제 승률과 규칙이 달라요. 과거 약 3년 동안 스캐너가 낸 모든 돌파·눌림 신호를 다음 날 시가에 사서 손절 또는 3R 또는 20일에 판 결과예요. 승은 비용 뺀 수익이 플러스인 거래예요. 업종 분류는 지금 기준이라 그 사이 바뀐 종목은 틀릴 수 있어요.</p>
+   <div class="bt"><span class="h">업종</span><span class="h">승률</span><span class="h">기대값</span><span class="h">거래</span>${['주도','중립','약세','미확인'].map(row).join('')}</div></div>`}
 
 /* ---------- 기준 ---------- */
 function guide(){return `<div class="panel guide">
@@ -623,7 +641,7 @@ function guide(){return `<div class="panel guide">
  <h3>승률은 이렇게 세요</h3>
  <p>과거 데이터로 다시 돌린 결과가 아니라, 이 페이지에 실제로 올라간 픽을 그날부터 따라가요. 돌파·눌림은 다음 날 시가, 대기는 진입가를 넘는 날 산 것으로 보고, <b>손절가보다 +2R에 먼저 닿으면 승</b>이에요. 목표는 30% 이상이에요. 자세한 규칙은 승률 탭 아래에 있어요.</p>
  <h3>점수 100점</h3>
- <p>추세 20 · RS 20 · 셋업 20 · 거래량·변동성 수축 15 · 실적 10 · 수급 5 · 타점·손익비 10. 실적·수급을 확인하지 못하면 중립 점수를 주고 '미확인'으로 보여요. 항목별 점수는 각 종목의 '차트와 근거 전체'에 있어요.</p>
+ <p>추세 20 · RS 20 · 셋업 20 · 거래량·변동성 수축 15 · 실적 10 · 수급 5 · 타점·손익비 10, 여기에 업종 강도 ±5 (주도 업종 +5, 약세 업종 −5, 100점 넘으면 100). 실적·수급을 확인하지 못하면 중립 점수를 주고 '미확인'으로 보여요. 항목별 점수는 각 종목의 '차트와 근거 전체'에 있어요.</p>
  <h3>보는 법</h3>
  <p>✓는 조건 통과, ✗는 미통과, ·는 참고 값이에요. 색은 국장 관례대로 빨강이 상승·목표, 파랑이 하락·손절이에요.</p></div>`}
 

@@ -1,6 +1,6 @@
 """모든 규칙 수치는 여기서만 바꾼다. 바뀌면 STRATEGY_VERSION을 올린다."""
 
-STRATEGY_VERSION = "claude-1.1.0"
+STRATEGY_VERSION = "claude-1.2.0"   # 1.2: 업종 강도(L) ±5점
 METHODS = ("미너비니", "오닐", "쿨라메기", "와인스타인", "터틀")
 
 CANDLES = 300                 # 일봉 개수 (200일선 + 52주 계산용)
@@ -58,6 +58,7 @@ FLAT_MIN_DAYS = 25            # 플랫베이스 최소 5주
 FLAT_MAX_DEPTH = 15.0
 PRIOR_RUN_MIN = 20.0          # 플랫베이스 전 선행 상승 % (오닐: 20% 이상)
 CUP_PRIOR_RUN = 30.0          # 컵 전 선행 상승 % (오닐: 30% 이상)
+SECTOR_PTS = 5.0              # 업종 강도: 주도 업종 +5, 약세 업종 −5, 중립·미확인 0 (한투 업종 지수)
 CANSLIM_EPS_MIN = 25.0        # C·A: EPS 성장률 %
 CANSLIM_SALES_MIN = 25.0      # 오닐: 분기 매출 +25% 이상 (또는 3분기 가속)
 

@@ -153,7 +153,18 @@ SCORE_WHY = {
     "실적(C·A)": "분기 EPS 4 + 분기 매출 3 + 연간 EPS 3 (미확인이면 5)",
     "수급(I)": "기관 순매수 3 + 외국인 순매수 2 (미확인이면 2.5)",
     "타점·손익비": "10 - 손절폭(%)",
+    "업종(L)": "업종 지수 1·3개월 순위 상위 1/3 +5, 하위 1/3 −5, 그 밖·미확인 0",
 }
+
+
+def sector_items(x: dict | None) -> list[dict]:
+    if not x or not x.get("name"):
+        return [{"label": "업종", "value": "미확인 (한투 업종 정보 없음)", "ok": None}]
+    if not x.get("tier"):
+        return [{"label": "업종", "value": f"{x['name']} (업종 지수 순위 없음)", "ok": None}]
+    rel = " · ".join(f"지수 대비 {k} {v:+.1f}%p" for k, v in (("1개월", x.get("rel1m")), ("3개월", x.get("rel3m"))) if v is not None)
+    return [{"label": "업종", "value": f"{x['name']} · {x['rank']}/{x['of']}위 {x['tier']}" + (f" · {rel}" if rel else ""),
+             "ok": True if x["tier"] == "주도" else False if x["tier"] == "약세" else None}]
 
 
 def build(df: pd.DataFrame, s: dict, regime: dict) -> dict:
@@ -166,6 +177,7 @@ def build(df: pd.DataFrame, s: dict, regime: dict) -> dict:
         {"title": "거래량·변동성", "items": volume_items(df, s)},
         {"title": "실적 (오닐 C·A)", "items": earnings_items(s.get("fund") or {})},
         {"title": "수급 (오닐 I)", "items": supply_items(s.get("inst") or {}, close)},
+        {"title": "업종 강도 (오닐 L)", "items": sector_items(s.get("sector"))},
         {"title": "매매 계획", "items": plan_items(s, regime)},
         {"title": f"점수 {s['score']['total']} ({s['score']['grade']})",
          "items": [{"label": k, "value": f"{v}점 · {SCORE_WHY[k]}", "ok": None} for k, v in s["score"]["parts"].items()]},

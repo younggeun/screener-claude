@@ -50,6 +50,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site" && echo "[\"$(TZ=Asia/Seoul date +%F)\"]" > "$RUNNER_TEMP/site/dates.json"
           python -m kis.sectorsnap --out "$RUNNER_TEMP/site" --force
           python -c "import json,glob;f=sorted(glob.glob('$RUNNER_TEMP/site/sectors/2*.json'))[-1];j=json.load(open(f));[print(m, json.dumps(v['index']), json.dumps(v['sectors'][:3],ensure_ascii=False)[:600]) for m,v in j['markets'].items()]"
+      - name: 스캔 연결 시험 (업종 강도·실적·수급 한투 백업·과거 검증)
+        if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
+        run: python kis_scan_check.py "$RUNNER_TEMP"
       - name: 원격 MCP 서버 실데이터 시험
         if: ${{ env.KIS_APP_KEY != '' }}
         env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
