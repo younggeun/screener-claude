@@ -20,7 +20,7 @@ from .client import KST, KisClient, KisError
 
 MARKET_INDEX = {"KOSPI": "KOSPI", "KOSDAQ": "KOSDAQ"}
 # 업종이 아닌 지수(규모별·KRX·코스피200 계열 등)는 뺀다
-SIZE_WORDS = ("대형", "중형", "소형", "종합", "KRX", "코스피", "코스닥", "KOSPI", "KOSDAQ", "150", "200", "100", "50", "우량", "벤처", "기술성장", "글로벌")
+SIZE_WORDS = ("대형", "중형", "소형", "종합", "KRX", "코스피", "코스닥", "KOSPI", "KOSDAQ", "150", "200", "100", "50", "우량", "벤처", "기술성장", "중견", "글로벌")
 
 
 def is_industry(code: str, name: str, market: str) -> bool:
