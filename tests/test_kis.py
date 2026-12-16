@@ -132,3 +132,19 @@ def test_screener_without_keys_keeps_naver_error(monkeypatch):
     monkeypatch.setattr(data, "_kis_ready", lambda: False)
     with pytest.raises(RuntimeError, match="naver down"):
         data.ohlcv("005930", 120)
+
+
+def test_token_rate_limit_waits_once_then_succeeds(client, monkeypatch):
+    import kis.client as kc
+    slept = []
+    monkeypatch.setattr(kc.time, "sleep", lambda s: slept.append(s))
+    posts = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        posts.append(1)
+        if len(posts) == 1:
+            return Resp(403, {"error_code": "EGW00133", "error_description": "1분당 1회"})
+        return Resp(200, {"access_token": "T", "expires_in": 86400})
+    client.session.post = post
+    assert client.token() == "T"
+    assert len(posts) == 2 and slept and 55 < max(slept) <= 61.5
