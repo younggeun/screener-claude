@@ -1,0 +1,23 @@
+# Render Blueprint — 한투 조회 전용 원격 MCP 서버 (무료, 싱가포르)
+# 휴대폰: Render → New → Blueprint → 이 저장소 → KIS_APP_KEY / KIS_APP_SECRET 입력 → Apply
+# MCP_TOKEN은 Render가 무작위로 만든다. 서비스 → Environment 에서 확인.
+services:
+  - type: web
+    name: screener-kis-mcp
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths: [kis/**, kis_mcp/**, Dockerfile]
+    envVars:
+      - key: KIS_APP_KEY
+        sync: false
+      - key: KIS_APP_SECRET
+        sync: false
+      - key: KIS_ENV
+        value: prod
+      - key: MCP_TOKEN
+        generateValue: true

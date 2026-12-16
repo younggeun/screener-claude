@@ -1,0 +1,341 @@
+"""한투 Open API 조회 전용 클라이언트. 키·토큰 값은 어디에도 출력·기록하지 않는다.
+
+엔드포인트·필드는 공식 예제 기준으로 작성했고, 실제 키로는 `python -m kis selftest`로 하나씩 확인한다.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+BASE = {
+    "prod": "https://openapi.koreainvestment.com:9443",
+    "paper": "https://openapivts.koreainvestment.com:29443",
+}
+RATE = {"prod": 15.0, "paper": 2.0}   # 초당 호출 (공식 한도보다 낮게: 실전 18 → 15)
+KST = dt.timezone(dt.timedelta(hours=9))
+TOKEN_PATH = "/oauth2/tokenP"
+
+# 허용하는 조회 경로 → tr_id. 여기에 없는 경로는 호출하지 않는다 (주문·잔고 API 차단).
+ALLOWED_GET = {
+    "/uapi/domestic-stock/v1/quotations/inquire-price": "FHKST01010100",
+    "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice": "FHKST03010100",
+    "/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice": "FHKST03010200",
+    "/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice": "FHKST03010230",
+    "/uapi/domestic-stock/v1/quotations/inquire-investor": "FHKST01010900",
+    "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
+    "/uapi/overseas-price/v1/quotations/price": "HHDFS00000300",
+    "/uapi/overseas-price/v1/quotations/dailyprice": "HHDFS76240000",
+}
+INDEX_CODE = {"KOSPI": "0001", "KOSDAQ": "1001", "KOSPI200": "2001"}
+RATE_LIMIT_MSG = {"EGW00201"}         # 초당 거래건수 초과
+TOKEN_EXPIRED_MSG = {"EGW00123", "EGW00121"}
+
+
+class KisError(RuntimeError):
+    def __init__(self, path: str, http: int | None, msg_cd: str = "", msg1: str = ""):
+        self.path, self.http, self.msg_cd, self.msg1 = path, http, msg_cd, msg1
+        super().__init__(f"{path} http={http} msg_cd={msg_cd} msg1={msg1}")
+
+
+def available() -> bool:
+    return bool(os.environ.get("KIS_APP_KEY") and os.environ.get("KIS_APP_SECRET"))
+
+
+_client: KisClient | None = None
+_client_lock = threading.Lock()
+
+
+def get_client() -> KisClient:
+    """프로세스 안에서 클라이언트 하나를 공유 (토큰·호출 제한 공유)."""
+    global _client
+    with _client_lock:
+        if _client is None:
+            _client = KisClient()
+        return _client
+
+
+def _num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+class KisClient:
+    def __init__(self, appkey: str | None = None, secret: str | None = None, env: str | None = None,
+                 cache_dir: str | Path | None = None, rate: float | None = None):
+        self._appkey = (appkey or os.environ.get("KIS_APP_KEY", "")).strip()
+        self._secret = (secret or os.environ.get("KIS_APP_SECRET", "")).strip()
+        if not self._appkey or not self._secret:
+            raise KisError("config", None, "NO_KEY", "KIS_APP_KEY / KIS_APP_SECRET 없음")
+        self.env = (env or os.environ.get("KIS_ENV", "prod")).strip().lower()
+        if self.env not in BASE:
+            raise KisError("config", None, "BAD_ENV", f"KIS_ENV must be prod|paper (got {self.env!r})")
+        self.base = BASE[self.env]
+        self.cache_dir = Path(cache_dir or os.environ.get("KIS_CACHE_DIR") or Path.home() / ".cache" / "kis")
+        self._interval = 1.0 / (rate or RATE[self.env])
+        self._next = 0.0
+        self._rate_lock = threading.Lock()
+        self._token: str | None = None
+        self._token_exp = 0.0
+        self._token_lock = threading.Lock()
+        self.session = requests.Session()
+        self.calls = 0
+
+    def __repr__(self) -> str:  # 키가 repr로 새지 않게
+        return f"KisClient(env={self.env})"
+
+    # ---------- 토큰 ----------
+    def _token_file(self) -> Path:
+        return self.cache_dir / f"token-{self.env}-{hashlib.sha256(self._appkey.encode()).hexdigest()[:12]}.json"
+
+    def _read_token_file(self) -> bool:
+        try:
+            j = json.loads(self._token_file().read_text())
+        except (OSError, ValueError):
+            return False
+        if j.get("expires_at", 0) - time.time() > 600:
+            self._token, self._token_exp = j["access_token"], j["expires_at"]
+            return True
+        return False
+
+    def token(self, force: bool = False) -> str:
+        with self._token_lock:
+            if not force and self._token and self._token_exp - time.time() > 600:
+                return self._token
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            os.chmod(self.cache_dir, 0o700)
+            # 프로세스 사이에서도 한 번만 발급 (1분 1회 제한)
+            with open(self.cache_dir / f".lock-{self.env}", "w") as lk:
+                fcntl.flock(lk, fcntl.LOCK_EX)
+                if not force and self._read_token_file():
+                    return self._token
+                r = self.session.post(
+                    self.base + TOKEN_PATH,
+                    json={"grant_type": "client_credentials", "appkey": self._appkey, "appsecret": self._secret},
+                    headers={"content-type": "application/json; charset=utf-8"}, timeout=(10, 20))
+                j = _json(r)
+                if r.status_code != 200 or "access_token" not in j:
+                    raise KisError(TOKEN_PATH, r.status_code, j.get("error_code", j.get("msg_cd", "")),
+                                   j.get("error_description", j.get("msg1", "")))
+                self._token = j["access_token"]
+                self._token_exp = time.time() + int(j.get("expires_in", 86400))
+                f = self._token_file()
+                tmp = f.with_suffix(".tmp")
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w") as fh:
+                    json.dump({"access_token": self._token, "expires_at": self._token_exp}, fh)
+                tmp.replace(f)
+                return self._token
+
+    # ---------- 공통 GET ----------
+    def _wait(self) -> None:
+        with self._rate_lock:
+            now = time.monotonic()
+            t = max(now, self._next)
+            self._next = t + self._interval
+        if t > now:
+            time.sleep(t - now)
+
+    def get(self, path: str, params: dict, tr_cont: str = "") -> tuple[dict, dict]:
+        """조회 GET. (응답 JSON, 응답 헤더) 반환. ALLOWED_GET 밖의 경로는 거부."""
+        tr_id = ALLOWED_GET.get(path)
+        if tr_id is None:
+            raise KisError(path, None, "NOT_ALLOWED", "조회 전용 클라이언트: 허용 목록 밖 경로")
+        last: KisError | None = None
+        for attempt in range(4):
+            self._wait()
+            headers = {
+                "content-type": "application/json; charset=utf-8",
+                "authorization": f"Bearer {self.token(force=attempt > 0 and last is not None and last.msg_cd in TOKEN_EXPIRED_MSG)}",
+                "appkey": self._appkey, "appsecret": self._secret,
+                "tr_id": tr_id, "custtype": "P", "tr_cont": tr_cont,
+            }
+            try:
+                r = self.session.get(self.base + path, params=params, headers=headers, timeout=(10, 20))
+            except requests.RequestException as e:
+                last = KisError(path, None, type(e).__name__, "network")
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            self.calls += 1
+            j = _json(r)
+            if r.status_code == 200 and j.get("rt_cd") == "0":
+                return j, dict(r.headers)
+            last = KisError(path, r.status_code, j.get("msg_cd", j.get("error_code", "")),
+                            j.get("msg1", j.get("error_description", "")))
+            if last.msg_cd in RATE_LIMIT_MSG:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            if last.msg_cd in TOKEN_EXPIRED_MSG:
+                continue
+            if r.status_code >= 500:
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            raise last
+        raise last  # type: ignore[misc]
+
+    # ---------- 국내 ----------
+    def price(self, code: str) -> dict:
+        """현재가·시총·PER·PBR·52주 고저 등. 숫자는 float로 바꾼 주요 필드만."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-price",
+                        {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+        o = j.get("output", {})
+        keys = {"price": "stck_prpr", "change": "prdy_vrss", "change_pct": "prdy_ctrt", "open": "stck_oprc",
+                "high": "stck_hgpr", "low": "stck_lwpr", "volume": "acml_vol", "value": "acml_tr_pbmn",
+                "mcap_100m": "hts_avls", "per": "per", "pbr": "pbr", "eps": "eps", "bps": "bps",
+                "w52_high": "w52_hgpr", "w52_low": "w52_lwpr", "foreign_pct": "hts_frgn_ehrt"}
+        out = {k: _num(o.get(v)) for k, v in keys.items()}
+        out["code"], out["sector"], out["market"] = code, o.get("bstp_kor_isnm"), o.get("rprs_mrkt_kor_name")
+        return out
+
+    def daily(self, code: str, count: int = 300, period: str = "D", adjusted: bool = True,
+              start: dt.date | None = None, end: dt.date | None = None) -> pd.DataFrame:
+        """일·주·월봉 OHLCV. 한 번에 100봉 → 과거로 이어 받는다. index=date, open/high/low/close/volume/value."""
+        end = end or dt.datetime.now(KST).date()
+        days_per_bar = {"D": 1.6, "W": 7.5, "M": 32}[period]
+        start = start or end - dt.timedelta(days=int(count * days_per_bar) + 10)
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end)
+        df = _frame(rows, "stck_bsop_date", {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr",
+                                             "close": "stck_clpr", "volume": "acml_vol", "value": "acml_tr_pbmn"})
+        return df.iloc[-count:] if count else df
+
+    def index_daily(self, index: str = "KOSPI", count: int = 300, period: str = "D") -> pd.DataFrame:
+        """지수 일봉. index = KOSPI / KOSDAQ / KOSPI200 또는 업종코드 4자리."""
+        iscd = INDEX_CODE.get(index.upper(), index)
+        end = dt.datetime.now(KST).date()
+        start = end - dt.timedelta(days=int(count * {"D": 1.6, "W": 7.5, "M": 32}[period]) + 10)
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end)
+        df = _frame(rows, "stck_bsop_date", {"open": "bstp_nmix_oprc", "high": "bstp_nmix_hgpr",
+                                             "low": "bstp_nmix_lwpr", "close": "bstp_nmix_prpr",
+                                             "volume": "acml_vol", "value": "acml_tr_pbmn"})
+        return df.iloc[-count:] if count else df
+
+    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60) -> list[dict]:
+        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로만 판단."""
+        rows, cursor, s = [], end, start.strftime("%Y%m%d")
+        for _ in range(max_pages):
+            j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": s, "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d")})
+            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
+            if not got:
+                break
+            rows += got
+            earliest = min(b["stck_bsop_date"] for b in got)
+            nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
+            if earliest <= s or nxt >= cursor:
+                break
+            cursor = nxt
+        return rows
+
+    def investor(self, code: str) -> pd.DataFrame:
+        """일별 투자자 순매수(개인·외국인·기관, 수량·금액). 최근 약 30거래일. 당일분은 장 마감 후 확정."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-investor",
+                        {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code})
+        return _frame(j.get("output", []), "stck_bsop_date", {
+            "close": "stck_clpr", "retail_qty": "prsn_ntby_qty", "foreign_qty": "frgn_ntby_qty",
+            "inst_qty": "orgn_ntby_qty", "retail_amt": "prsn_ntby_tr_pbmn",
+            "foreign_amt": "frgn_ntby_tr_pbmn", "inst_amt": "orgn_ntby_tr_pbmn"}, drop_zero_volume=False)
+
+    def minute_today(self, code: str, until: str = "153000", pages: int = 13) -> pd.DataFrame:
+        """당일 1분봉. 한 번에 30봉, until(HHMMSS)부터 과거로 pages번."""
+        rows, hour = [], until
+        for _ in range(pages):
+            j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice", {
+                "FID_ETC_CLS_CODE": "", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+                "FID_INPUT_HOUR_1": hour, "FID_PW_DATA_INCU_YN": "Y"})
+            got = [b for b in j.get("output2", []) if b.get("stck_cntg_hour")]
+            if not got:
+                break
+            rows += got
+            first = min(b["stck_cntg_hour"] for b in got)
+            if first <= "090000" or len(got) < 30:
+                break
+            hour = (dt.datetime.strptime(first, "%H%M%S") - dt.timedelta(minutes=1)).strftime("%H%M%S")
+        return _minute_frame(rows)
+
+    def minute_day(self, code: str, day: dt.date, until: str = "153000", pages: int = 4) -> pd.DataFrame:
+        """과거 특정일 1분봉 (실전 전용, 최근 1년). 한 번에 120봉."""
+        rows, hour = [], until
+        for _ in range(pages):
+            j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice", {
+                "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_HOUR_1": hour,
+                "FID_INPUT_DATE_1": day.strftime("%Y%m%d"), "FID_PW_DATA_INCU_YN": "Y",
+                "FID_FAKE_TICK_INCU_YN": ""})
+            got = [b for b in j.get("output2", []) if b.get("stck_cntg_hour")
+                   and b.get("stck_bsop_date") == day.strftime("%Y%m%d")]
+            if not got:
+                break
+            rows += got
+            first = min(b["stck_cntg_hour"] for b in got)
+            if first <= "090000":
+                break
+            hour = (dt.datetime.strptime(first, "%H%M%S") - dt.timedelta(minutes=1)).strftime("%H%M%S")
+        return _minute_frame(rows)
+
+    # ---------- 해외 ----------
+    def us_price(self, symbol: str, exchange: str = "NAS") -> dict:
+        """미국 현재가. exchange = NAS / NYS / AMS. 무료 시세는 지연일 수 있음."""
+        j, _ = self.get("/uapi/overseas-price/v1/quotations/price",
+                        {"AUTH": "", "EXCD": exchange, "SYMB": symbol})
+        o = j.get("output", {})
+        return {"symbol": symbol, "price": _num(o.get("last")), "change": _num(o.get("diff")),
+                "change_pct": _num(o.get("rate")), "volume": _num(o.get("tvol")), "prev_close": _num(o.get("base"))}
+
+    def us_daily(self, symbol: str, exchange: str = "NAS", count: int = 300, period: str = "D") -> pd.DataFrame:
+        """미국 일·주·월봉(수정주가). 한 번에 100봉 → 과거로 이어 받는다."""
+        gubn = {"D": "0", "W": "1", "M": "2"}[period]
+        rows, bymd = [], ""
+        while len(rows) < count:
+            j, _ = self.get("/uapi/overseas-price/v1/quotations/dailyprice", {
+                "AUTH": "", "EXCD": exchange, "SYMB": symbol, "GUBN": gubn, "BYMD": bymd, "MODP": "1"})
+            got = [b for b in j.get("output2", []) if b.get("xymd")]
+            rows += got
+            if len(got) < 100:
+                break
+            earliest = min(b["xymd"] for b in got)
+            bymd = (dt.datetime.strptime(earliest, "%Y%m%d") - dt.timedelta(days=1)).strftime("%Y%m%d")
+        df = _frame(rows, "xymd", {"open": "open", "high": "high", "low": "low", "close": "clos", "volume": "tvol"})
+        return df.iloc[-count:] if count else df
+
+
+def _json(r: requests.Response) -> dict:
+    try:
+        j = r.json()
+        return j if isinstance(j, dict) else {}
+    except ValueError:
+        return {}
+
+
+def _frame(rows: list[dict], date_key: str, cols: dict[str, str], drop_zero_volume: bool = True) -> pd.DataFrame:
+    if not rows:
+        return pd.DataFrame(columns=list(cols)).rename_axis("date")
+    df = pd.DataFrame({k: [r.get(v) for r in rows] for k, v in cols.items()})
+    df.index = pd.to_datetime([r[date_key] for r in rows], format="%Y%m%d")
+    df.index.name = "date"
+    df = df.apply(pd.to_numeric, errors="coerce")
+    df = df[~df.index.duplicated(keep="first")].sort_index()
+    if drop_zero_volume and "volume" in df:
+        df = df.dropna(subset=["close"])
+        df = df[df["volume"] > 0]
+    return df
+
+
+def _minute_frame(rows: list[dict]) -> pd.DataFrame:
+    cols = {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr", "close": "stck_prpr", "volume": "cntg_vol"}
+    if not rows:
+        return pd.DataFrame(columns=list(cols)).rename_axis("time")
+    df = pd.DataFrame({k: [r.get(v) for r in rows] for k, v in cols.items()}).apply(pd.to_numeric, errors="coerce")
+    df.index = pd.to_datetime([r["stck_bsop_date"] + r["stck_cntg_hour"] for r in rows], format="%Y%m%d%H%M%S")
+    df.index.name = "time"
+    return df[~df.index.duplicated(keep="first")].sort_index()

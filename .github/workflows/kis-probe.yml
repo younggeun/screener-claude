@@ -1,0 +1,65 @@
+# 한투(KIS) Open API 해외 IP 접속 시험 — 수동 실행 전용, 조회 전용
+# Secrets: KIS_APP_KEY, KIS_APP_SECRET (계좌번호는 넣지 않는다)
+# 공개 저장소라 로그가 공개됨 → kis_probe.py는 요약만 출력, 키·토큰 값은 출력하지 않음
+name: kis-probe
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "prod(실전) | paper(모의)"
+        type: choice
+        options: [prod, paper]
+        default: prod
+  push:  # 작업 브랜치에서 푸시할 때만 시험 (main 푸시엔 안 돎)
+    branches: [claude/kind-planck-nxh4ot]
+    paths: [kis_probe.py, kis/**, kis_mcp/**, Dockerfile, .github/workflows/kis-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      KIS_ENV: ${{ inputs.env || 'prod' }}
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests pandas
+      - name: 출발 IP 지역
+        run: curl -s --max-time 10 https://ipinfo.io/json | python -c "import json,sys; j=json.load(sys.stdin); print('country=%s region=%s org=%s' % (j.get('country'), j.get('region'), j.get('org')))" || echo "ipinfo 실패"
+      - name: 서버 도달 (키 없이) — 실전·모의
+        run: |
+          KIS_ENV=prod  python kis_probe.py --reach || true
+          KIS_ENV=paper python kis_probe.py --reach || true
+      - name: Secrets 등록 여부
+        run: '[ -n "$KIS_APP_KEY" ] && [ -n "$KIS_APP_SECRET" ] && echo "secrets=set" || echo "secrets=missing (토큰·조회 시험 건너뜀)"'
+      - name: 토큰 + 일봉
+        if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
+        run: python kis_probe.py
+      - name: 엔드포인트별 시험 (매핑표 근거)
+        if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
+        run: python -m kis selftest
+      - name: 원격 MCP 서버 실데이터 시험
+        if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
+        run: |
+          pip install -q -r kis_mcp/requirements.txt
+          export MCP_TOKEN=$(python -c "import secrets;print(secrets.token_urlsafe(32))")
+          python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 20); do curl -sf localhost:8080/healthz >/dev/null && break; sleep 1; done
+          MCP_URL=http://127.0.0.1:8080/mcp python -m kis_mcp.smoke
+      - name: Docker 이미지(=Render와 같은 빌드) 실데이터 시험
+        if: ${{ env.KIS_APP_KEY != '' }}
+        run: |
+          docker build -q -t kis-mcp .
+          export MCP_TOKEN=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
+          docker run -d --name kmcp -p 10000:10000 -e PORT=10000 -e MCP_TOKEN -e KIS_APP_KEY -e KIS_APP_SECRET -e KIS_ENV kis-mcp
+          for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
+          echo "no-token=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:10000/mcp)"
+          MCP_URL=http://127.0.0.1:10000/mcp python -m kis_mcp.smoke
+          echo "container log lines: $(docker logs kmcp 2>&1 | wc -l)"; docker logs kmcp 2>&1 | grep -ci "mcp/" || true

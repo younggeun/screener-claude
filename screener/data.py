@@ -1,4 +1,6 @@
-"""시세 수집. 1순위 네이버 차트 API, 종목 목록은 FinanceDataReader → 네이버 모바일 API 순서.
+"""시세 수집. 1순위 네이버 차트 API, 실패하면 한투(KIS) Open API(키가 있을 때), 종목 목록은 FinanceDataReader → 네이버 모바일 API 순서.
+
+SCREENER_SOURCE=kis 면 일봉·지수를 한투에서 먼저 받고 실패 시 네이버로 (시험·전환용).
 
 이 모듈만 바꾸면 데이터 출처를 갈아끼울 수 있다.
 일봉은 cache/ 에 저장해 다음 날엔 최근 10개 봉만 받아 붙인다 (실행 시간·요청 수 절약).
@@ -6,6 +8,7 @@
 from __future__ import annotations
 
 import gzip
+import os
 import pickle
 import re
 import time
@@ -79,7 +82,44 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------- 일봉 ----------
 def ohlcv(symbol: str, count: int = config.CANDLES) -> pd.DataFrame:
-    """네이버 일봉. symbol = 종목코드 또는 KOSPI / KOSDAQ. 수정주가 기준."""
+    """일봉. symbol = 종목코드 또는 KOSPI / KOSDAQ. 수정주가 기준. 네이버 ↔ 한투 백업."""
+    kis_first = os.environ.get("SCREENER_SOURCE", "").lower() == "kis"
+    sources = (_ohlcv_kis, _ohlcv_naver) if kis_first else (_ohlcv_naver, _ohlcv_kis)
+    errors = []
+    for fn in sources:
+        if fn is _ohlcv_kis and not _kis_ready():
+            continue
+        try:
+            df = fn(symbol, count)
+            if not df.empty:
+                return df
+            errors.append(f"{fn.__name__}: empty")
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{fn.__name__}: {e}")
+    if errors and all(e.endswith("empty") for e in errors):
+        return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
+    raise RuntimeError(f"{symbol} 일봉 실패: " + " / ".join(errors))
+
+
+def _kis_ready() -> bool:
+    try:
+        import kis
+    except ImportError:
+        return False
+    return kis.available()
+
+
+def _ohlcv_kis(symbol: str, count: int) -> pd.DataFrame:
+    import kis
+    c = kis.get_client()
+    if symbol in ("KOSPI", "KOSDAQ"):
+        df = c.index_daily(symbol, count)
+    else:
+        df = c.daily(symbol, count)
+    return df[["open", "high", "low", "close", "volume"]].astype(float)
+
+
+def _ohlcv_naver(symbol: str, count: int) -> pd.DataFrame:
     r = _get(NAVER_CHART, {"symbol": symbol, "timeframe": "day", "count": count, "requestType": 0})
     rows = [x.split("|") for x in _ITEM.findall(r.text)]
     df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume"])

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kis": {
+      "type": "http",
+      "url": "https://screener-kis-mcp.onrender.com/mcp"
+    }
+  }
+}
