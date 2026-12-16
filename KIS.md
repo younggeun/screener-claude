@@ -12,6 +12,30 @@
 | GitHub Actions | US Oregon, AWS | 실전·모의 모두 한투 게이트웨이 응답 `HTTP 403 EGW00103 유효하지 않은 AppKey`(가짜 키라 정상) → **해외 IP 차단 없음** |
 | Claude Code 클라우드 | 에이전트 프록시 | 허용 목록에 두 호스트 추가 후에도 CONNECT 200 → TLS 단계에서 연결 리셋(`ws_closed_mid_exchange`). 443도 동일. 프록시 쪽 문제로 추정(비표준 포트 9443/29443) |
 
+## 조회 모듈 `kis/` (Step 2 1차)
+- `kis/client.py` `KisClient`: 허용된 시세 경로 8개 + 토큰 발급만 호출 (그 밖은 `NOT_ALLOWED`로 거부)
+- 토큰은 파일 캐시(600) + 파일 잠금으로 프로세스 사이에서도 한 번만 발급, 만료 10분 전 재발급
+- 초당 호출: 실전 15, 모의 2 (공식 한도보다 낮게). `EGW00201`(초당 초과)·5xx·토큰 만료는 재시도
+- CLI: `python -m kis price|daily|index|investor|minute|us-price|us-daily|selftest` (CSV/JSON 출력)
+- 스크리너: `screener/data.py` 일봉이 네이버 실패 시 한투로 백업 (키 있을 때만). `SCREENER_SOURCE=kis`면 한투 먼저
+
+## 분석 항목 매핑 (Step 3 초안 — `selftest` 결과로 확정)
+| 분석 항목 | 한투 | 대체(트뷰) | 비고 |
+|---|---|---|---|
+| 국내 현재가·시총·PER/PBR·52주 고저·외인 소진율 | `price` | — | |
+| 국내 일·주·월봉 OHLCV(수정주가) | `daily` | — | 100봉씩 이어받기 |
+| 국내 분봉 | `minute`(당일·과거일) | — | 과거 분봉은 실전 키·최근 1년 |
+| 외인·기관·개인 순매수 | `investor` | — | 최근 약 30거래일, 당일분은 장 마감 후 |
+| KOSPI·KOSDAQ·KOSPI200·업종 지수 | `index` | — | |
+| 이평·RS·ATR·거래량 비율 등 기술지표 | OHLCV로 직접 계산 | — | `screener/indicators.py` 재사용 |
+| 미국 현재가·일·주·월봉 | `us-price`, `us-daily` | 실패 시 트뷰 | 무료 시세 지연 여부 확인 필요 |
+| 미국 지수(S&P500·나스닥 지수 자체) | 미구현 | 트뷰 | ETF(SPY·QQQ)로 대체 가능 |
+| 기술 등급(technicals rating)·스크리너 컬럼 | 없음 | 트뷰 | |
+| 뉴스·경제지표 캘린더 | 없음 | 트뷰 | |
+| 차트 이미지·Pine 지표·백테스트 | 없음 | 트뷰 | |
+
 ## 남은 일
-- 실제 키로 Actions `kis-probe` 실행 → 토큰·일봉 성공 확인
+- GitHub Secrets `KIS_APP_KEY`/`KIS_APP_SECRET` 등록 → 이 브랜치에 `kis/` 변경을 푸시하면 `kis-probe`가 자동으로 `selftest`까지 실행
+- `selftest` 결과로 매핑표 확정, 응답 필드가 다르면 `kis/client.py` 수정
+- main 합칠 때 `kis-probe.yml`의 임시 push 트리거 제거
 - Claude Code에서 직접 호출 경로 결정 (프록시가 계속 막으면 443 중계 필요)

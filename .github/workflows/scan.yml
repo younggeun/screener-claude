@@ -1,5 +1,5 @@
 # 장 마감 후 Claude판 스캔 → 같은 저장소의 gh-pages 브랜치에 결과(JSON + index.html)만 올림
-# 토큰·Secret 불필요 (GITHUB_TOKEN 사용). Pages 설정: Source = gh-pages 브랜치 / root
+# 기본은 Secret 불필요 (GITHUB_TOKEN 사용). KIS_APP_KEY/SECRET이 있으면 한투를 일봉 백업으로 씀. Pages 설정: Source = gh-pages 브랜치 / root
 name: nightly-scan
 on:
   schedule:
@@ -33,6 +33,11 @@ jobs:
           git fetch origin gh-pages:gh-pages 2>/dev/null && git worktree add site gh-pages \
             || { git worktree add --orphan -b gh-pages site; }
       - name: 스캔
+        env:  # 한투 키가 있으면 네이버 실패 시 백업으로 사용 (없으면 무시)
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -m screener.scan --out site --cache cache/ohlcv.pkl.gz ${{ inputs.force && '--force' || '' }}
       - name: 페이지 복사·게시
         run: |
