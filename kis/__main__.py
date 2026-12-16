@@ -92,30 +92,20 @@ def main(argv=None) -> int:
             today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
             d1, d0 = today.strftime("%Y%m%d"), (today - dt.timedelta(days=40)).strftime("%Y%m%d")
             P = "/uapi/domestic-stock/v1"
-            cases = [
-                ("fin_ratio_q", P + "/finance/financial-ratio", {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}),
-                ("income_q", P + "/finance/income-statement", {"FID_DIV_CLS_CODE": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}),
-                ("estimate", P + "/quotations/estimate-perform", {"SHT_CD": "005930"}),
-                ("opinion", P + "/quotations/invest-opinion", {"FID_COND_MRKT_DIV_CODE": "J", "FID_COND_SCR_DIV_CODE": "16633",
-                                                               "FID_INPUT_ISCD": "005930", "FID_INPUT_DATE_1": d0, "FID_INPUT_DATE_2": d1}),
-                ("news", P + "/quotations/news-title", {"FID_NEWS_OFER_ENTP_CODE": "", "FID_COND_MRKT_CLS_CODE": "", "FID_INPUT_ISCD": "005930",
-                                                        "FID_TITL_CNTT": "", "FID_INPUT_DATE_1": "", "FID_INPUT_HOUR_1": "",
-                                                        "FID_RANK_SORT_CLS_CODE": "", "FID_INPUT_SRNO": ""}),
-                ("holiday", P + "/quotations/chk-holiday", {"BASS_DT": d1, "CTX_AREA_NK": "", "CTX_AREA_FK": ""}),
-                ("index_price", P + "/quotations/inquire-index-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0001"}),
-                ("sector_kospi", P + "/quotations/inquire-index-category-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0001",
-                    "FID_COND_SCR_DIV_CODE": "20214", "FID_MRKT_CLS_CODE": "K", "FID_BLNG_CLS_CODE": "0"}),
-                ("sector_kosdaq", P + "/quotations/inquire-index-category-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "1001",
-                    "FID_COND_SCR_DIV_CODE": "20214", "FID_MRKT_CLS_CODE": "Q", "FID_BLNG_CLS_CODE": "0"}),
-            ]
-            for code, mk in (("SPX", "N"), ("COMP", "N"), (".DJI", "N"), ("NDX", "N"), ("FX@KRW", "X")):
+            cases = []
+            F = P + "/finance/"
+            for ep in ("financial-ratio", "income-statement", "growth-ratio", "profit-ratio"):
+                cases.append((f"{ep}_upper", F + ep, {"FID_DIV_CLS_CODE": "1", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "005930"}))
+                cases.append((f"{ep}_lower", F + ep, {"fid_div_cls_code": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}))
+            cases.append(("estimate", P + "/quotations/estimate-perform", {"SHT_CD": "005930"}))
+            for code, mk in ():
                 cases.append((f"ovs_{code}", "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", {
                     "FID_COND_MRKT_DIV_CODE": mk, "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": d0, "FID_INPUT_DATE_2": d1,
                     "FID_PERIOD_DIV_CODE": "D"}))
             for name, path, params in cases:
                 try:
                     j, _ = c.get(path, params)
-                    for k in ("output", "output1", "output2"):
+                    for k in [k for k in j if k.startswith("output")]:
                         v = j.get(k)
                         if v is None:
                             continue

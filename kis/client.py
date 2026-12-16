@@ -36,6 +36,8 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
     "/uapi/domestic-stock/v1/finance/financial-ratio": "FHKST66430300",
     "/uapi/domestic-stock/v1/finance/income-statement": "FHKST66430200",
+    "/uapi/domestic-stock/v1/finance/growth-ratio": "FHKST66430800",
+    "/uapi/domestic-stock/v1/finance/profit-ratio": "FHKST66430400",
     "/uapi/domestic-stock/v1/quotations/estimate-perform": "HHKST668300C0",
     "/uapi/domestic-stock/v1/quotations/invest-opinion": "FHKST663300C0",
     "/uapi/domestic-stock/v1/quotations/news-title": "FHKST01011800",
