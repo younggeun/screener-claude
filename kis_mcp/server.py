@@ -9,6 +9,7 @@ python -m kis_mcp.server  → http://0.0.0.0:$PORT/mcp/<MCP_TOKEN>
 from __future__ import annotations
 
 import hmac
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import threading
@@ -55,6 +56,12 @@ def _cached(ttl: float, key: tuple, fn):
             _cache.clear()
         _cache[key] = (now, val)
     return val
+
+
+def market_index(market: str | None) -> str:
+    """inquire-price 대표시장명 → 비교 지수. 코스닥 계열이면 KOSDAQ, 나머지 KOSPI."""
+    m = (market or "").upper()
+    return "KOSDAQ" if ("KOSDAQ" in m or "코스닥" in m or m.startswith("KSQ")) else "KOSPI"
 
 
 def _client():
@@ -155,13 +162,17 @@ async def kis_analyze(code: str) -> dict:
 
     def work():
         cl = _client()
-        price = _cached(20, ("price", c), lambda: cl.price(c))
-        idx_name = "KOSDAQ" if "KOSDAQ" in (price.get("market") or "") else "KOSPI"
-        df = _cached(300, ("daily", c, 300, "D", True), lambda: cl.daily(c, 300))
-        idx = _cached(300, ("index", idx_name, 300, "D"), lambda: cl.index_daily(idx_name, 300))
-        out = {"price": price, "technical": summarize(df, idx, idx_name)}
+        with ThreadPoolExecutor(4) as ex:  # 호출 제한은 클라이언트가 공유해서 지킴
+            f_price = ex.submit(_cached, 20, ("price", c), lambda: cl.price(c))
+            f_df = ex.submit(_cached, 300, ("daily", c, 300, "D", True), lambda: cl.daily(c, 300))
+            f_inv = ex.submit(_cached, 300, ("investor", c), lambda: cl.investor(c))
+            f_idx = {m: ex.submit(_cached, 300, ("index", m, 300, "D"), lambda m=m: cl.index_daily(m, 300))
+                     for m in ("KOSPI", "KOSDAQ")}
+            price = f_price.result()
+            idx_name = market_index(price.get("market"))
+            out = {"price": price, "technical": summarize(f_df.result(), f_idx[idx_name].result(), idx_name)}
         try:
-            inv = _cached(300, ("investor", c), lambda: cl.investor(c))
+            inv = f_inv.result()
             inv = inv.dropna(subset=["foreign_amt"])
             out["flows_amt_million_krw"] = {
                 f"{k}_{n}d": float(inv[f"{k}_amt"].iloc[-n:].sum()) for k in ("foreign", "inst", "retail") for n in (5, 20)}

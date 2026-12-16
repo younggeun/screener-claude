@@ -40,7 +40,7 @@ def main() -> int:
         if name.endswith("analyze") and not err:
             j = json.loads(text)
             t = j["technical"]
-            summary = (f"close={t.get('close')} tt={t.get('trend_template', {}).get('passed')}/7 "
+            summary = (f"market={j['price'].get('market')} close={t.get('close')} tt={t.get('trend_template', {}).get('passed')}/7 "
                        f"atr%={t.get('atr14_pct')} vs={t.get('vs_index', {}).get('index')} "
                        f"flows={'flows_amt_million_krw' in j}")
         elif text.startswith("{"):
