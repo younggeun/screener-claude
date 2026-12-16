@@ -40,6 +40,8 @@ ALLOWED_GET = {
 INDEX_CODE = {"KOSPI": "0001", "KOSDAQ": "1001", "KOSPI200": "2001"}
 RATE_LIMIT_MSG = {"EGW00201"}         # 초당 거래건수 초과
 TOKEN_EXPIRED_MSG = {"EGW00123", "EGW00121"}
+TOKEN_RATE_MSG = "EGW00133"           # 토큰 발급 1분당 1회
+TOKEN_GAP = 61.0
 
 
 class KisError(RuntimeError):
@@ -90,6 +92,7 @@ class KisClient:
         self._token: str | None = None
         self._token_exp = 0.0
         self._token_lock = threading.Lock()
+        self._last_issue = 0.0            # 마지막 발급 시도 시각 (monotonic)
         self.session = requests.Session()
         self.calls = 0
 
@@ -121,14 +124,23 @@ class KisClient:
                 fcntl.flock(lk, fcntl.LOCK_EX)
                 if not force and self._read_token_file():
                     return self._token
-                r = self.session.post(
-                    self.base + TOKEN_PATH,
-                    json={"grant_type": "client_credentials", "appkey": self._appkey, "appsecret": self._secret},
-                    headers={"content-type": "application/json; charset=utf-8"}, timeout=(10, 20))
-                j = _json(r)
-                if r.status_code != 200 or "access_token" not in j:
-                    raise KisError(TOKEN_PATH, r.status_code, j.get("error_code", j.get("msg_cd", "")),
+                # 발급은 1분 1회. 거절되면 연달아 다시 시도하지 않고 61초 뒤 한 번만 재시도 (잠금 안이라 다른 요청은 기다렸다 같은 토큰 사용)
+                for attempt in range(2):
+                    wait = self._last_issue + TOKEN_GAP - time.monotonic()
+                    if wait > 0:
+                        time.sleep(wait)
+                    self._last_issue = time.monotonic()
+                    r = self.session.post(
+                        self.base + TOKEN_PATH,
+                        json={"grant_type": "client_credentials", "appkey": self._appkey, "appsecret": self._secret},
+                        headers={"content-type": "application/json; charset=utf-8"}, timeout=(10, 20))
+                    j = _json(r)
+                    if r.status_code == 200 and "access_token" in j:
+                        break
+                    err = KisError(TOKEN_PATH, r.status_code, j.get("error_code", j.get("msg_cd", "")),
                                    j.get("error_description", j.get("msg1", "")))
+                    if err.msg_cd != TOKEN_RATE_MSG or attempt == 1:
+                        raise err
                 self._token = j["access_token"]
                 self._token_exp = time.time() + int(j.get("expires_in", 86400))
                 f = self._token_file()
