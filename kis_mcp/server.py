@@ -312,6 +312,8 @@ async def kis_fundamentals(code: str) -> dict:
         ops = _cached(3600, ("opinion", c), lambda: cl.invest_opinion(c))
         price = _cached(20, ("price", c), lambda: cl.price(c))
         out = {"code": c, "name": est.get("name"), "price": price.get("price"), **label_estimate(est)}
+        if not est.get("years"):
+            out["note"] = "한투에 이 종목 추정실적이 없음 (증권사 커버리지 없는 종목). 분기 실적은 screener_stock의 fund 참고"
         tg = [o["target"] for o in ops if o.get("target")]
         out["opinions_120d"] = {"count": len(ops), "brokers": len({o["broker"] for o in ops}),
                                 "target_avg": round(sum(tg) / len(tg)) if tg else None,

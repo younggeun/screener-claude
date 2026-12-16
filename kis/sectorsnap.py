@@ -27,7 +27,7 @@ def is_industry(code: str, name: str, market: str) -> bool:
     if not code or not re.fullmatch(r"\d{4}", code):
         return False
     n = int(code)
-    in_range = (5 <= n < 1000) if market == "KOSPI" else (1005 <= n < 2000)
+    in_range = (5 <= n < 1000) if market == "KOSPI" else (1005 <= n < 1100)
     return in_range and not any(w in (name or "") for w in SIZE_WORDS)
 
 
@@ -100,22 +100,6 @@ def main(argv=None) -> int:
         print(f"[sectorsnap] 키 없음 → 건너뜀 ({e.msg_cd})")
         return 0
     if a.dry:
-        for blng in ("0", "1", "2", "3"):
-            try:
-                j, h = c.get("/uapi/domestic-stock/v1/quotations/inquire-index-category-price", {
-                    "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "1001", "FID_COND_SCR_DIV_CODE": "20214",
-                    "FID_MRKT_CLS_CODE": "Q", "FID_BLNG_CLS_CODE": blng})
-                rows = j.get("output2") or []
-                print(f"## KOSDAQ blng={blng} rows={len(rows)} tr_cont={h.get('tr_cont')!r}: " +
-                      ", ".join(f"{r['bstp_cls_code']}:{r['hts_kor_isnm']}" for r in rows[:45]))
-            except KisError as e:
-                print(f"## KOSDAQ blng={blng} ERROR {e.msg_cd} {e.msg1}")
-        for code in ("1012", "1015", "1024", "1026", "1006"):
-            try:
-                df = c.index_daily(code, 30)
-                print(f"## index_daily {code} rows={len(df)} last={df.index[-1] if len(df) else None}")
-            except KisError as e:
-                print(f"## index_daily {code} ERROR {e.msg_cd} {e.msg1}")
         for m in ("KOSPI", "KOSDAQ"):
             qs = c.sector_quotes(m)
             keep = [q["name"] for q in qs if is_industry(q["code"], q["name"], m)]

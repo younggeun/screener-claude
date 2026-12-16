@@ -352,13 +352,21 @@ class KisClient:
     def sector_quotes(self, market: str = "KOSPI") -> list[dict]:
         """업종 지수 전체 현재가·등락률 (KOSPI / KOSDAQ). 장 시작 전엔 등락이 0으로 온다."""
         iscd, mk = ("0001", "K") if market.upper() == "KOSPI" else ("1001", "Q")
-        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-index-category-price", {
-            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_COND_SCR_DIV_CODE": "20214",
-            "FID_MRKT_CLS_CODE": mk, "FID_BLNG_CLS_CODE": "0"})
-        return [{"code": r.get("bstp_cls_code"), "name": r.get("hts_kor_isnm"), "close": _num(r.get("bstp_nmix_prpr")),
-                 "change_pct": _num(r.get("bstp_nmix_prdy_ctrt")), "value_mil": _num(r.get("acml_tr_pbmn")),
-                 "value_share_pct": _num(r.get("acml_tr_pbmn_rlim"))}
-                for r in (j.get("output2") or []) if r.get("bstp_cls_code")]
+        # 소속 구분값마다 나오는 목록이 달라 (코스닥은 0이면 코스피·KRX 지수가 섞이고 3이면 업종만) 모두 받아 합친다
+        seen, out = set(), []
+        for blng in (("0",) if mk == "K" else ("3", "1", "0")):
+            j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-index-category-price", {
+                "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_COND_SCR_DIV_CODE": "20214",
+                "FID_MRKT_CLS_CODE": mk, "FID_BLNG_CLS_CODE": blng})
+            for r in j.get("output2") or []:
+                code = r.get("bstp_cls_code")
+                if not code or code in seen:
+                    continue
+                seen.add(code)
+                out.append({"code": code, "name": r.get("hts_kor_isnm"), "close": _num(r.get("bstp_nmix_prpr")),
+                            "change_pct": _num(r.get("bstp_nmix_prdy_ctrt")), "value_mil": _num(r.get("acml_tr_pbmn")),
+                            "value_share_pct": _num(r.get("acml_tr_pbmn_rlim"))})
+        return out
 
     # ---------- 해외 지수·환율 ----------
     def global_daily(self, symbol: str = "SPX", count: int = 120) -> pd.DataFrame:
