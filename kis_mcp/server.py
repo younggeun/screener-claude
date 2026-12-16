@@ -32,7 +32,8 @@ INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주�
 주가·차트 분석은 이 도구를 먼저 쓰고, 여기서 안 되는 것(기술 등급·뉴스·경제지표·차트 이미지·미국 지수 자체)만 TradingView로 보충한다.
 국내 종목은 6자리 코드(삼성전자 005930). 일봉은 수정주가. 수급의 당일분은 장 마감 후 확정.
 분석은 kis_analyze 하나로 대부분(추세 템플릿·이평·ATR·52주·거래량·지수 대비) 충분하다.
-Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다."""
+Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
+실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar."""
 
 mcp = FastMCP("kis", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
               streamable_http_path="/mcp",
@@ -296,6 +297,146 @@ async def kis_us_analyze(symbol: str, exchange: str = "NAS") -> dict:
         return {"price": price, "technical": summarize(df)}
 
     return await _run(work)
+
+
+# ---------- 실적 추정·투자의견·뉴스·휴장일 ----------
+@mcp.tool()
+async def kis_fundamentals(code: str) -> dict:
+    """국내 종목 연간 실적(과거 3년)과 추정(2년), 컨센서스 의견, 최근 120일 증권사 투자의견·목표가(평균·최고·최저, 현재가 대비 여력).
+    분기 실적은 한투에서 제공 안 됨 → 스크리너의 분기 EPS(screener_stock의 fund)를 함께 본다."""
+    c = _code(code)
+
+    def work():
+        cl = _client()
+        est = _cached(3600, ("estimate", c), lambda: cl.estimate(c))
+        ops = _cached(3600, ("opinion", c), lambda: cl.invest_opinion(c))
+        price = _cached(20, ("price", c), lambda: cl.price(c))
+        out = {"code": c, "name": est.get("name"), "price": price.get("price"), **label_estimate(est)}
+        if not est.get("years"):
+            out["note"] = "한투에 이 종목 추정실적이 없음 (증권사 커버리지 없는 종목). 분기 실적은 screener_stock의 fund 참고"
+        tg = [o["target"] for o in ops if o.get("target")]
+        out["opinions_120d"] = {"count": len(ops), "brokers": len({o["broker"] for o in ops}),
+                                "target_avg": round(sum(tg) / len(tg)) if tg else None,
+                                "target_high": max(tg) if tg else None, "target_low": min(tg) if tg else None,
+                                "upside_pct": round((sum(tg) / len(tg) / price["price"] - 1) * 100, 1) if tg and price.get("price") else None,
+                                "recent": ops[:8]}
+        return out
+
+    return await _run(work)
+
+
+def label_estimate(est: dict) -> dict:
+    """추정실적 행에 이름을 붙인다 (한투 문서 순서). 이름을 확신 못 하는 행은 원본 번호로 둔다."""
+    years = est.get("years") or []
+    inc_names = ["매출액(억원)", "매출액 증가율(%)", "영업이익(억원)", "영업이익 증가율(%)", "순이익(억원)", "순이익 증가율(%)"]
+    rat_names = ["EBITDA(억원)", "EPS(원)", "EPS 증가율(%)", "PER(배)", "EV/EBITDA(배)", "ROE(%)", "부채비율(%)", "이자보상배율(배)"]
+    def table(rows, names, scale):
+        return {(names[i] if i < len(names) else f"row{i}"): dict(zip(years, [None if v is None else round(v / scale[i], 2) if i < len(scale) else v for v in r]))
+                for i, r in enumerate(rows)}
+    return {"consensus": est.get("consensus"), "estimate_date": est.get("estimate_date"), "years": years,
+            "note": "마지막 2개 연도는 추정치(E)",
+            "income": table(est.get("income") or [], inc_names, INC_SCALE),
+            "ratios": table(est.get("ratios") or [], rat_names, RAT_SCALE)}
+
+
+INC_SCALE = [1, 10, 1, 10, 1, 10]          # 증가율은 0.1% 단위로 옴 (삼성전자 2023 매출 증가율 -143 → -14.3%)
+RAT_SCALE = [1, 10, 10, 10, 10, 10, 10, 10]
+
+
+@mcp.tool()
+async def kis_news(code: str = "", limit: int = 20) -> dict:
+    """뉴스·공시 제목 최근 순 (본문 없음). code 비우면 전체 시장 최신 제목. 원인 파악용; 본문이 필요하면 그때 TradingView 뉴스."""
+    c = _code(code) if code else ""
+    rows = await _run(lambda: _cached(120, ("news", c), lambda: _client().news(c)))
+    return {"code": c or None, "items": rows[:max(1, min(int(limit), 40))]}
+
+
+@mcp.tool()
+async def kis_market_calendar() -> dict:
+    """국내 증시 개장일 달력: 오늘 개장 여부, 다음 개장일, 앞으로 약 한 달 휴장일. (한투 권고대로 하루 한 번만 실제 조회)"""
+    import datetime as dt
+    rows = await _run(lambda: _cached(6 * 3600, ("holiday", dt.date.today().isoformat()), lambda: _client().holidays()))
+    today = rows[0] if rows else {}
+    nxt = next((r for r in rows[1:] if r["open"]), None)
+    return {"today": today, "next_open": nxt, "closed_days": [r for r in rows if not r["open"] and r["weekday"] not in "토일"],
+            "days": rows}
+
+
+# ---------- 해외 지수·환율 ----------
+GLOBAL = {"SPX": "S&P500", "COMP": "나스닥 종합", "NDX": "나스닥100", ".DJI": "다우", "FX@KRW": "원/달러"}
+
+
+@mcp.tool()
+async def kis_global(symbol: str = "", count: int = 0) -> dict:
+    """해외 지수·환율. symbol 비우면 S&P500·나스닥 종합·나스닥100·다우·원/달러 요약(종가, 1일·1주·1개월·3개월 수익률, 50·200일선 대비).
+    symbol(SPX/COMP/NDX/.DJI/FX@KRW)과 count를 주면 일봉 CSV."""
+    if symbol:
+        sym = symbol.strip().upper() if not symbol.strip().startswith(".") else symbol.strip().upper()
+        if sym not in GLOBAL:
+            raise ValueError("symbol: SPX / COMP / NDX / .DJI / FX@KRW")
+        n = _count(count or 120, 500)
+        df = await _run(lambda: _cached(600, ("global", sym, n), lambda: _client().global_daily(sym, n)))
+        return {"symbol": sym, "name": GLOBAL[sym], "csv": _csv(df)}
+
+    def work():
+        cl = _client()
+        out = []
+        for sym, name in GLOBAL.items():
+            try:
+                df = _cached(600, ("global", sym, 260), lambda sym=sym: cl.global_daily(sym, 260))
+            except KisError as e:
+                out.append({"symbol": sym, "name": name, "error": e.msg_cd})
+                continue
+            c = df["close"]
+            def r(n):
+                return round((c.iloc[-1] / c.iloc[-n - 1] - 1) * 100, 2) if len(c) > n else None
+            def ma(n):
+                return round((c.iloc[-1] / c.rolling(n).mean().iloc[-1] - 1) * 100, 2) if len(c) >= n else None
+            out.append({"symbol": sym, "name": name, "date": df.index[-1].strftime("%Y-%m-%d"), "close": float(c.iloc[-1]),
+                        "r1d": r(1), "r1w": r(5), "r1m": r(21), "r3m": r(63), "vs_ma50_pct": ma(50), "vs_ma200_pct": ma(200)})
+        return {"items": out, "note": "미국 지수는 한국 시간 새벽 마감분까지"}
+
+    return await _run(work)
+
+
+# ---------- 업종 ----------
+@mcp.tool()
+async def kis_sectors(market: str = "KOSPI", sort: str = "r1m", date: str = "", live: bool = False) -> dict:
+    """업종 순위. 기본은 장 마감 후 저장분(매 거래일 스캔 때): 업종별 1일·1주·1개월·3개월 수익률, 50일선 대비, 시장 대비 초과수익,
+    그날 픽·관심 종목이 속한 업종. sort: r1d/r1w/r1m/r3m/rel1m/rel3m. live=True면 지금 업종 등락률만 실시간.
+    market: KOSPI / KOSDAQ."""
+    m = market.upper()
+    if m not in ("KOSPI", "KOSDAQ") or sort not in ("r1d", "r1w", "r1m", "r3m", "rel1m", "rel3m", "ma50_pct"):
+        raise ValueError("market: KOSPI/KOSDAQ, sort: r1d/r1w/r1m/r3m/rel1m/rel3m/ma50_pct")
+    if live:
+        from kis.sectorsnap import is_industry
+        rows = await _run(lambda: _cached(60, ("sectors_live", m), lambda: _client().sector_quotes(m)))
+        rows = sorted([r for r in rows if is_industry(r["code"], r["name"], m)], key=lambda r: -(r["change_pct"] or 0))
+        return {"market": m, "source": "실시간 (장 시작 전엔 0)", "items": rows}
+
+    def snap():
+        ds = scr.fetch("sectors/dates.json")
+        d = date or ds[0]
+        if d not in ds:
+            raise ValueError(f"{d} 업종 저장분 없음. 가능한 날짜(최근): {', '.join(ds[:10])}")
+        return scr.fetch(f"sectors/{d}.json", ttl=3600)
+    try:
+        sn = await _srun(snap)
+    except ValueError as e:
+        if "sectors/dates.json" in str(e) or "스캔 결과 없음" in str(e):
+            return {"market": m, "items": [], "note": "업종 저장분이 아직 없음 (매 거래일 스캔 때 쌓임). live=True로 실시간 등락은 볼 수 있음"}
+        raise
+    mk = sn["markets"].get(m) or {}
+    rows = sorted(mk.get("sectors") or [], key=lambda r: (r.get(sort) is None, -(r.get(sort) or 0)))
+    picks = {}
+    for code, s_ in (sn.get("stocks") or {}).items():
+        if s_.get("market") == m and s_.get("sector"):
+            picks.setdefault(s_["sector"], []).append(f'{s_["name"]}({s_["tier"]})')
+    for r in rows:
+        if r["name"] in picks:
+            r["scan_stocks"] = picks[r["name"]]
+    return {"market": m, "date": sn["date"], "sort": sort, "index_returns": mk.get("index"), "basis": sn.get("basis"),
+            "items": rows}
 
 
 # ---------- 스크리너 결과 (Claude판 국장 스캔) ----------

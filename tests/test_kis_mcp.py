@@ -200,3 +200,21 @@ def test_flowsnap_writes_only_on_scan_day(tmp_path, monkeypatch):
     snap = json.loads((tmp_path / "flows" / f"{today}.json").read_text())
     assert len(snap["lists"]) == 8 and snap["lists"]["inst_sell_KOSDAQ"][0]["code"] == "100121"
     assert json.loads((tmp_path / "flows" / "dates.json").read_text()) == [today]
+
+
+def test_label_estimate_scales_rates_by_ten():
+    est = {"years": ["2023.12", "2024.12"], "consensus": "매수",
+           "income": [[2589355.0, 3008709.0], [-143.0, 162.0]], "ratios": [[452335.0, 1.0], [21310.0, 49500.0]]}
+    out = server.label_estimate(est)
+    assert out["income"]["매출액 증가율(%)"] == {"2023.12": -14.3, "2024.12": 16.2}
+    assert out["income"]["매출액(억원)"]["2023.12"] == 2589355.0
+    assert out["ratios"]["EPS(원)"]["2024.12"] == 4950.0
+
+
+def test_sector_filter_keeps_industries_only():
+    from kis.sectorsnap import is_industry
+    assert is_industry("0013", "전기·전자", "KOSPI") and is_industry("1028", "전기·전자", "KOSDAQ")
+    for code, name, m in (("0002", "대형주", "KOSPI"), ("0163", "고배당50", "KOSPI"), ("2001", "KOSPI200", "KOSPI"),
+                          ("1003", "코스닥 중형주", "KOSDAQ"), ("1042", "우량기업", "KOSDAQ"), ("3016", "KSQ150 정보기술", "KOSDAQ"),
+                          ("0013", "전기·전자", "KOSDAQ")):
+        assert not is_industry(code, name, m), (code, name, m)

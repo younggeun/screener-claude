@@ -89,18 +89,12 @@ def main(argv=None) -> int:
         if a.cmd == "selftest":
             return selftest(c)
         if a.cmd == "rawkeys":
-            yday = dt.date.today() - dt.timedelta(days=1)
-            for name, fn in (("program_daily", lambda: c.program_daily_raw("005930")),
-                             ("program_daily_yday", lambda: c.program_daily_raw("005930", yday)),
-                             ("fi_rank_foreign_buy", lambda: c.foreign_inst_rank_raw("0000", "1", "0", "1")),
-                             ("fi_rank_inst_buy_kosdaq", lambda: c.foreign_inst_rank_raw("1001", "2", "0", "1"))):
-                try:
-                    rows = fn()
-                    print(f"## {name} rows={len(rows)}")
-                    for r in rows[:2]:
-                        print(json.dumps(r, ensure_ascii=False))
-                except KisError as e:
-                    print(f"## {name} ERROR {e.msg_cd} {e.msg1}")
+            for code in ("005930", "083450"):
+                e = c.estimate(code)
+                print(f"## estimate {code} {e['name']} years={e['years']} consensus={e['consensus']}")
+                for k in ("income", "ratios"):
+                    for i, r in enumerate(e[k]):
+                        print(f"{k}[{i}] {r}")
             return 0
         if a.cmd == "price":
             print(json.dumps(c.price(a.code), ensure_ascii=False))
