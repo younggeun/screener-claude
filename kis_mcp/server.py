@@ -167,16 +167,60 @@ FLOW_WHO = {"both": "0", "foreign": "1", "inst": "2"}
 
 
 @mcp.tool()
-async def kis_flow_rank(who: str = "foreign", side: str = "buy", market: str = "ALL", by: str = "amount", limit: int = 20) -> dict:
-    """외국인·기관 순매수(또는 순매도) 상위 종목 (오늘, 장중 가집계 → 마감 후 확정치와 다를 수 있음).
-    who: foreign / inst / both, side: buy / sell, market: ALL / KOSPI / KOSDAQ, by: amount(금액) / qty(수량). 금액 백만원."""
-    m, w = FLOW_MKT.get(market.upper()), FLOW_WHO.get(who.lower())
-    if m is None or w is None or side not in ("buy", "sell") or by not in ("amount", "qty"):
+async def kis_flow_rank(who: str = "foreign", side: str = "buy", market: str = "ALL", by: str = "amount",
+                        limit: int = 20, date: str = "") -> dict:
+    """외국인·기관 순매수(또는 순매도) 상위 종목. 금액 백만원.
+    date 비우면 오늘 장중 가집계(실시간). 한투는 밤사이 집계를 비우므로 장 시작 전·새벽엔 최근 저장분(전 거래일 마감 후)으로 대신 준다.
+    date=YYYY-MM-DD 면 그날 장 마감 후 저장분 (매일 스캔 때 저장, KOSPI·KOSDAQ 각각, 금액 기준).
+    who: foreign / inst / both(실시간만), side: buy / sell, market: ALL(실시간만) / KOSPI / KOSDAQ, by: amount / qty(실시간만)."""
+    mk, w = market.upper(), who.lower()
+    if FLOW_MKT.get(mk) is None or FLOW_WHO.get(w) is None or side not in ("buy", "sell") or by not in ("amount", "qty"):
         raise ValueError("who: foreign/inst/both, side: buy/sell, market: ALL/KOSPI/KOSDAQ, by: amount/qty")
-    srt, b = ("0" if side == "buy" else "1"), ("1" if by == "amount" else "0")
-    rows = await _run(lambda: _cached(120, ("fi_rank", m, w, srt, b), lambda: _client().foreign_inst_rank(m, w, srt, b)))
-    return {"who": who, "side": side, "market": market.upper(), "by": by, "unit": "백만원",
-            "items": rows[:max(1, min(int(limit), 30))]}
+    n = max(1, min(int(limit), 30))
+    head = {"who": w, "side": side, "market": mk, "by": by, "unit": "백만원"}
+    if not date:
+        m, srt, b = FLOW_MKT[mk], ("0" if side == "buy" else "1"), ("1" if by == "amount" else "0")
+        rows = await _run(lambda: _cached(120, ("fi_rank", m, FLOW_WHO[w], srt, b),
+                                          lambda: _client().foreign_inst_rank(m, FLOW_WHO[w], srt, b)))
+        if rows:
+            return {**head, "source": "실시간 장중 가집계 (마감 후 확정치와 다를 수 있음)", "items": rows[:n]}
+        live_note = "오늘 가집계가 비어 있음 (장 시작 전이거나 한투가 밤사이 집계를 비운 시간)"
+    else:
+        live_note = None
+    snap = await _srun(_flow_snapshot, date, w, side, mk)
+    if snap is None:
+        return {**head, "items": [], "note": (live_note or f"{date} 저장분 없음") +
+                "; 저장된 마감 순위도 없음. 저장은 매 거래일 스캔(16:45) 때 쌓인다"}
+    d, items, why = snap
+    return {**head, "source": f"{d} 장 마감 후 저장분 (가집계)", "items": items[:n],
+            **({"note": live_note + f" → 최근 저장분({d})으로 대신" if live_note else why} if (live_note or why) else {})}
+
+
+def _flow_snapshot(date: str, who: str, side: str, market: str):
+    """저장된 마감 순위. 없으면 None. market ALL·who both 는 저장 안 하므로 가까운 것으로 바꿔 알려 준다."""
+    try:
+        ds = scr.fetch("flows/dates.json")
+    except (ValueError, requests.RequestException):
+        return None
+    if not ds:
+        return None
+    d = date or ds[0]
+    if d not in ds:
+        raise ValueError(f"{d} 저장분 없음. 가능한 날짜(최근): {', '.join(ds[:10])}")
+    snap = scr.fetch(f"flows/{d}.json", ttl=3600)
+    notes = []
+    w = who if who in ("foreign", "inst") else "foreign"
+    if w != who:
+        notes.append("저장분은 외국인·기관 따로만 있어 외국인 목록을 줌")
+    if market in ("KOSPI", "KOSDAQ"):
+        items = snap["lists"].get(f"{w}_{side}_{market}", [])
+    else:
+        notes.append("저장분은 KOSPI·KOSDAQ 따로라 두 시장을 금액순으로 합침")
+        key = "foreign_amt" if w == "foreign" else "inst_amt"
+        items = sorted(snap["lists"].get(f"{w}_{side}_KOSPI", []) + snap["lists"].get(f"{w}_{side}_KOSDAQ", []),
+                       key=lambda r: (r.get(key) or 0), reverse=(side == "buy"))
+        items = [{**r, "rank": i + 1} for i, r in enumerate(items)]
+    return d, items, "; ".join(notes) or None
 
 
 @mcp.tool()
