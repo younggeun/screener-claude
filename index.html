@@ -196,6 +196,15 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .row .s{grid-column:1/-1;font-size:13px;color:var(--mute)}
 .row .tags{margin-top:6px}
 
+/* 수급 */
+.fctl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.fctl .seg{flex:1 1 auto}
+.frow{grid-template-columns:22px 1fr auto}
+.frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
+.frow .s{grid-column:2/-1}
+.frow .r b.up{color:var(--up)} .frow .r b.dn{color:var(--dn)}
+.frow .mk{display:inline-block;font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--wash);color:var(--ink);vertical-align:2px}
+
 /* 세 판 비교 */
 .panel{background:var(--surface);border-radius:var(--radius);padding:16px}
 .panel h2{margin:0;font-size:17px}
@@ -300,6 +309,7 @@ footer p{margin:4px 0}
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
     <button role="tab" data-t="watch" aria-selected="false">관심<span class="n" id="n-watch"></span></button>
     <button role="tab" data-t="near" aria-selected="false">다음 순위<span class="n" id="n-near"></span></button>
+    <button role="tab" data-t="flow" aria-selected="false">수급</button>
     <button role="tab" data-t="wr" aria-selected="false">승률</button>
     <button role="tab" data-t="arena" aria-selected="false">비교</button>
     <button role="tab" data-t="guide" aria-selected="false">기준</button>
@@ -326,7 +336,7 @@ const kbadges=ks=>ks.map(k=>`<span class="kd k-${k}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
 const kleg=()=>`<div class="kleg">${KORDER.map(k=>`<span><span class="kd k-${k}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
-let R=null,A=null,AP=null,T=null,tab='picks',hz='10',tt='픽',CH={},DATES=[];
+let R=null,A=null,AP=null,T=null,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI';
 
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
@@ -484,6 +494,23 @@ function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 �
    <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
    ${(p.leader||(p.methods||[]).length)?`<div class="tags">${kbadges(p.kinds||[])}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
 
+/* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
+const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
+function flowView(){const d=CUR,F=FL[d];
+  if(F===undefined){j(`flows/${d}.json`).then(x=>{FL[d]=x}).catch(()=>{FL[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
+  const seg=(k,cur,opts,lab)=>`<div class="seg small" role="tablist" aria-label="${lab}">${opts.map(([v,t])=>`<button role="tab" data-${k}="${v}" aria-selected="${v===cur}">${t}</button>`).join('')}</div>`;
+  const ctl=`<div class="fctl">${seg('fw',fw,[['foreign','외국인'],['inst','기관']],'주체')}${seg('fs',fs,[['buy','순매수'],['sell','순매도']],'방향')}${seg('fm',fm,[['KOSPI','코스피'],['KOSDAQ','코스닥']],'시장')}</div>`;
+  if(!F)return ctl+empty(`${md(d)} 수급 순위가 없어요`,'매 거래일 16:45 스캔 때 장 마감 후 외국인·기관 순위를 함께 저장해요. 12월 17일부터 쌓여요.');
+  const L=(F.lists||{})[`${fw}_${fs}_${fm}`]||[];
+  const tier={};(R.picks||[]).forEach((p,i)=>tier[p.code]=`픽 ${i+1}위`);(R.watch||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='관심'});(R.near||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='다음 순위'});
+  const main=fw==='foreign'?'foreign_amt':'inst_amt',other=fw==='foreign'?'inst_amt':'foreign_amt',oname=fw==='foreign'?'기관':'외국인';
+  const hit=L.filter(x=>tier[x.code]).length;
+  return `${ctl}<p class="lead">${md(d)} 장 마감 후 ${fw==='foreign'?'외국인':'기관'} ${fs==='buy'?'순매수':'순매도'} 상위 (${fm==='KOSPI'?'코스피':'코스닥'}, 금액순). 한투 가집계라 다음 날 확정치와 조금 다를 수 있어요.${hit?` 스캔 목록에 있는 종목 ${hit}개는 표시해 뒀어요.`:''}</p>
+  ${L.length?`<div class="list">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div><div><div class="name">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${x.code} · ${f(x.price)}원 <span class="${x.change_pct>0?'up':x.change_pct<0?'dn':''}">${pct(x.change_pct,2)}</span></div></div>
+   <div class="r"><b class="${x[main]>0?'up':x[main]<0?'dn':''}">${eok(x[main])}</b></div>
+   <div class="s">${oname} ${eok(x[other])}${fw==='inst'?` · 투신 ${eok(x.invtrust_amt)} · 연기금 ${eok(x.pension_fund_amt)}`:''}</div></div>`).join('')}</div>`:empty('이 조합의 순위가 비어 있어요','')}
+  <p class="lead">저장 시각 ${esc(F.captured_at||'')}</p>`}
+
 /* ---------- 세 판 비교 ---------- */
 const WHO={claude:'Claude판',muse:'뮤즈판',gpt:'GPT판'};
 function arena(){if(!A)return empty('비교 데이터가 아직 없어요','다음 스캔 뒤에 채워져요.');
@@ -568,10 +595,13 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='wr'?wrView():tab==='arena'?arena():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='flow'?flowView():tab==='wr'?wrView():tab==='arena'?arena():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
+  document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
+  document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
+  document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{fm=b.dataset.fm;render()});
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
   document.querySelectorAll('.seg [data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));render();b.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -599,13 +629,13 @@ applyTheme(false);
 let CUR=null,calYM=null;
 function setDate(d){CUR=d;const i=DATES.indexOf(d);$('#dlabel').textContent=md(d);
   $('#dprev').disabled=i>=DATES.length-1;$('#dnext').disabled=i<=0}
-function go(d){if(!d||d===CUR)return;closeCal();load(d)}
+function goDate(d){if(!d||d===CUR)return;closeCal();load(d)}
 function initDates(){
-  $('#dprev').onclick=()=>go(DATES[DATES.indexOf(CUR)+1]);
-  $('#dnext').onclick=()=>go(DATES[DATES.indexOf(CUR)-1]);
+  $('#dprev').onclick=()=>goDate(DATES[DATES.indexOf(CUR)+1]);
+  $('#dnext').onclick=()=>goDate(DATES[DATES.indexOf(CUR)-1]);
   $('#dbtn').onclick=e=>{e.stopPropagation();$('#cal').hidden?openCal():closeCal()};
   $('#cal').onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.d)go(b.dataset.d);else if(b.dataset.m){calYM=shiftYM(calYM,+b.dataset.m);drawCal()}else if(b.dataset.latest)go(DATES[0])};
+    if(b.dataset.d)goDate(b.dataset.d);else if(b.dataset.m){calYM=shiftYM(calYM,+b.dataset.m);drawCal()}else if(b.dataset.latest)goDate(DATES[0])};
   document.addEventListener('click',()=>closeCal());
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cal').hidden){closeCal();$('#dbtn').focus()}})}
 const ym=d=>d.slice(0,7);
