@@ -23,7 +23,6 @@ jobs:
       KIS_ENV: ${{ inputs.env || 'prod' }}
       KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
       KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
-      KIS_CACHE_DIR: ${{ runner.temp }}/kis
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,7 +38,9 @@ jobs:
         run: '[ -n "$KIS_APP_KEY" ] && [ -n "$KIS_APP_SECRET" ] && echo "secrets=set" || echo "secrets=missing (토큰·조회 시험 건너뜀)"'
       - name: 토큰 + 일봉
         if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
         run: python kis_probe.py
       - name: 엔드포인트별 시험 (매핑표 근거)
         if: ${{ env.KIS_APP_KEY != '' }}
+        env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
         run: python -m kis selftest
