@@ -3,7 +3,9 @@
 name: nightly-scan
 on:
   schedule:
-    - cron: "45 7 * * 1-5"   # 16:45 KST (GitHub 예약은 몇 분~수십 분 늦을 수 있음)
+    - cron: "45 7 * * 1-5"   # 16:45 KST (GitHub 예약은 몇 분~수십 분 늦거나 빠질 수 있음)
+    - cron: "15 9 * * 1-5"   # 18:15 KST 예비: 16:45 예약이 빠졌을 때만 실제로 돎
+    - cron: "30 11 * * 1-5"  # 20:30 KST 예비
   workflow_dispatch:
     inputs:
       force:
@@ -32,7 +34,14 @@ jobs:
         run: |
           git fetch origin gh-pages:gh-pages 2>/dev/null && git worktree add site gh-pages \
             || { git worktree add --orphan -b gh-pages site; }
+      - name: 오늘 결과가 이미 있으면 예비 예약은 건너뜀
+        id: done
+        if: github.event_name == 'schedule'
+        run: |
+          today=$(TZ=Asia/Seoul date +%F)
+          if [ -f "site/reports/$today.json" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "오늘($today) 결과 있음 → 건너뜀"; fi
       - name: 스캔
+        if: steps.done.outputs.skip != 'true'
         env:  # 한투 키가 있으면 네이버 실패 시 백업으로 사용 (없으면 무시)
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
@@ -40,6 +49,7 @@ jobs:
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -m screener.scan --out site --cache cache/ohlcv.pkl.gz ${{ inputs.force && '--force' || '' }}
       - name: 외국인·기관 순위·업종 순위 저장 (한투 키 있을 때, 실패해도 계속)
+        if: steps.done.outputs.skip != 'true'
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
@@ -49,6 +59,7 @@ jobs:
           python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
           python -m kis.sectorsnap --out site || echo "sectorsnap 실패 (스캔 게시는 계속)"
       - name: 페이지 복사·게시
+        if: steps.done.outputs.skip != 'true'
         run: |
           cp -r docs/. site/
           touch site/.nojekyll
