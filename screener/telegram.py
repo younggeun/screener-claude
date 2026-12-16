@@ -78,7 +78,7 @@ def check() -> int:
         print(f"[telegram] 채팅 ID 못 찾음: {how}")
         return 1
     print(f"[telegram] 채팅 ID 확인 ({'Secret' if how == 'secret' else '최근 대화에서 찾음'}): {mask(cid)}")
-    text = "스크리너 연결 확인 ✅ 이 봇으로 스캔 알림을 보낼 수 있어요."
+    text = "🤖 Claude 스크리너\n연결 확인 ✅ 이 봇으로 스캔 알림을 보낼 수 있어요."
     if how != "secret":
         text += f"\n\nGitHub Secrets에 TELEGRAM_CHAT_ID = {cid} 로 등록해 주세요."
     ok = send(text, tok, cid)
@@ -112,7 +112,7 @@ def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
     text = telegram_text(rep, sec, SITE_URL)
-    ok = send(("[테스트] 저녁 요약은 이런 모양으로 와요\n\n" + text) if test else text)
+    ok = send((text.replace("🤖 Claude 스크리너", "🤖 Claude 스크리너 [테스트]", 1)) if test else text)
     print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
     return 0
 

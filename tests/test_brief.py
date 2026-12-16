@@ -36,6 +36,7 @@ def test_sectors_leaders_laggards_rising():
 
 def test_telegram_text_has_three_parts():
     t = brief.telegram_text(_rep(), _sec(), "https://x")
+    assert t.startswith("🤖 Claude 스크리너\n")
     assert "오늘 돌파 2종목" in t and "주도 업종" in t and "오늘 픽 2" in t
     assert "S2↑5" in t and "기계·장비 주도" in t and t.endswith("https://x")
     assert len(brief.telegram_text(_rep(), None)) < 4000

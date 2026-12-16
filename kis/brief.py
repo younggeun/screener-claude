@@ -63,7 +63,7 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
     wd = "월화수목금토일"
     import datetime as dt
     day = dt.date.fromisoformat(d)
-    lines = [f"📊 {day.month}/{day.day}({wd[day.weekday()]}) 장 마감 스캔"]
+    lines = ["🤖 Claude 스크리너", f"📊 {day.month}/{day.day}({wd[day.weekday()]}) 장 마감 스캔"]
     rg = regime(rep)
     if rg:
         lines.append(" · ".join(f"{MKT.get(m, m)} {g['state']}(비중 {int((g['size'] or 0) * 100)}%)" for m, g in rg.items()))
