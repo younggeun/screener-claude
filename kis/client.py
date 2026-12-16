@@ -203,18 +203,9 @@ class KisClient:
         end = end or dt.datetime.now(KST).date()
         days_per_bar = {"D": 1.6, "W": 7.5, "M": 32}[period]
         start = start or end - dt.timedelta(days=int(count * days_per_bar) + 10)
-        rows, cursor = [], end
-        while cursor >= start:
-            j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
-                "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
-                "FID_INPUT_DATE_1": start.strftime("%Y%m%d"), "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d"),
-                "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"})
-            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
-            rows += got
-            if len(got) < 100:
-                break
-            earliest = min(b["stck_bsop_date"] for b in got)
-            cursor = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end)
         df = _frame(rows, "stck_bsop_date", {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr",
                                              "close": "stck_clpr", "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
@@ -224,22 +215,28 @@ class KisClient:
         iscd = INDEX_CODE.get(index.upper(), index)
         end = dt.datetime.now(KST).date()
         start = end - dt.timedelta(days=int(count * {"D": 1.6, "W": 7.5, "M": 32}[period]) + 10)
-        rows, cursor = [], end
-        while cursor >= start:
-            j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
-                "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd,
-                "FID_INPUT_DATE_1": start.strftime("%Y%m%d"), "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d"),
-                "FID_PERIOD_DIV_CODE": period})
-            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
-            rows += got
-            if len(got) < 100:
-                break
-            earliest = min(b["stck_bsop_date"] for b in got)
-            cursor = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end)
         df = _frame(rows, "stck_bsop_date", {"open": "bstp_nmix_oprc", "high": "bstp_nmix_hgpr",
                                              "low": "bstp_nmix_lwpr", "close": "bstp_nmix_prpr",
                                              "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
+
+    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60) -> list[dict]:
+        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로만 판단."""
+        rows, cursor, s = [], end, start.strftime("%Y%m%d")
+        for _ in range(max_pages):
+            j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": s, "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d")})
+            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
+            if not got:
+                break
+            rows += got
+            earliest = min(b["stck_bsop_date"] for b in got)
+            nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
+            if earliest <= s or nxt >= cursor:
+                break
+            cursor = nxt
+        return rows
 
     def investor(self, code: str) -> pd.DataFrame:
         """일별 투자자 순매수(개인·외국인·기관, 수량·금액). 최근 약 30거래일. 당일분은 장 마감 후 확정."""

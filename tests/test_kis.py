@@ -72,6 +72,19 @@ def test_daily_paginates_back(client):
     assert all(tr == "FHKST03010100" for _, _, tr in client.session.gets)
 
 
+def test_index_paginates_with_50_per_page(client):
+    def get(url, params=None, headers=None, timeout=None):
+        cursor = dt.datetime.strptime(params["FID_INPUT_DATE_2"], "%Y%m%d").date()
+        j = bars_json(cursor, 50)
+        for b in j["output2"]:
+            b.update(bstp_nmix_prpr="2500", bstp_nmix_oprc="2490", bstp_nmix_hgpr="2510", bstp_nmix_lwpr="2480")
+        j["output2"] = [b for b in j["output2"] if b["stck_bsop_date"] >= params["FID_INPUT_DATE_1"]]
+        return Resp(200, j)
+    client.session.get = get
+    df = client.index_daily("KOSPI", 300)
+    assert len(df) == 300 and df["close"].iloc[-1] == 2500
+
+
 def test_token_cached_on_disk_and_private(client, tmp_path):
     client.price("005930")
     client.price("005930")
