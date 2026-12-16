@@ -10,7 +10,7 @@ on:
         type: choice
         options: [prod, paper]
         default: prod
-  push:  # 임시: 작업 브랜치에서 키 없이 도달 시험. main 합칠 때 제거
+  push:  # 작업 브랜치에서 푸시할 때만 시험 (main 푸시엔 안 돎)
     branches: [claude/kind-planck-nxh4ot]
     paths: [kis_probe.py, kis/**, kis_mcp/**, Dockerfile, .github/workflows/kis-probe.yml]
 permissions:

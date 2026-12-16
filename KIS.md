@@ -35,6 +35,13 @@
 | 뉴스·경제지표 캘린더 | 없음 | 트뷰 | |
 | 차트 이미지·Pine 지표·백테스트 | 없음 | 트뷰 | |
 
+## 원격 MCP 서버 `kis_mcp/` (Render 무료)
+- 도구: `kis_price` `kis_daily` `kis_index` `kis_investor` `kis_minute` `kis_analyze` `kis_us_price` `kis_us_daily` `kis_us_analyze`
+- `kis_analyze`: 이평 10/20/50/150/200·추세 템플릿 7항목·ATR·ADR·52주 위치·거래량 배수·기간 수익률·소속 지수 대비 초과수익·RS선 신고가·수급 5/20일 합
+- 접속: `https://screener-kis-mcp.onrender.com/mcp/<MCP_TOKEN>` (claude.ai 커넥터) 또는 `/mcp` + `Authorization: Bearer <MCP_TOKEN>` (Claude Code는 환경 Network secret으로 프록시가 헤더를 붙임). 비밀값 없으면 404, 접속 로그 끔
+- 배포: `render.yaml` Blueprint, `kis/` `kis_mcp/` `Dockerfile` 바뀔 때만 자동 재배포. 깨우기: `kis-mcp-keepalive` 10분마다
+- 검증: Actions에서 Render와 같은 Docker 이미지로 실데이터 10개 도구 성공 (2026-12-16)
+
 ## 남은 일
-- main 합칠 때 `kis-probe.yml`의 임시 push 트리거 제거
+- `kis-probe.yml`의 push 트리거는 작업 브랜치 전용 (main엔 영향 없음)
 - Claude Code에서 직접 호출 경로 결정 (프록시가 계속 막으면 443 중계 필요)
