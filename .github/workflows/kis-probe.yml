@@ -1,0 +1,35 @@
+# 한투(KIS) Open API 해외 IP 접속 시험 — 수동 실행 전용, 조회 전용
+# Secrets: KIS_APP_KEY, KIS_APP_SECRET (계좌번호는 넣지 않는다)
+# 공개 저장소라 로그가 공개됨 → kis_probe.py는 요약만 출력, 키·토큰 값은 출력하지 않음
+name: kis-probe
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "prod(실전) | paper(모의)"
+        type: choice
+        options: [prod, paper]
+        default: prod
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: 출발 IP 지역
+        run: curl -s --max-time 10 https://ipinfo.io/json | python -c "import json,sys; j=json.load(sys.stdin); print('country=%s region=%s org=%s' % (j.get('country'), j.get('region'), j.get('org')))" || echo "ipinfo 실패"
+      - name: 서버 도달 (키 없이)
+        env: { KIS_ENV: "${{ inputs.env }}" }
+        run: python kis_probe.py --reach || true
+      - name: 토큰 + 일봉
+        env:
+          KIS_ENV: ${{ inputs.env }}
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
+        run: python kis_probe.py --no-cache
