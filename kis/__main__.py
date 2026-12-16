@@ -89,32 +89,12 @@ def main(argv=None) -> int:
         if a.cmd == "selftest":
             return selftest(c)
         if a.cmd == "rawkeys":
-            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
-            d1, d0 = today.strftime("%Y%m%d"), (today - dt.timedelta(days=40)).strftime("%Y%m%d")
-            P = "/uapi/domestic-stock/v1"
-            cases = []
-            F = P + "/finance/"
-            for ep in ("financial-ratio", "income-statement", "growth-ratio", "profit-ratio"):
-                cases.append((f"{ep}_upper", F + ep, {"FID_DIV_CLS_CODE": "1", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "005930"}))
-                cases.append((f"{ep}_lower", F + ep, {"fid_div_cls_code": "1", "fid_cond_mrkt_div_code": "J", "fid_input_iscd": "005930"}))
-            cases.append(("estimate", P + "/quotations/estimate-perform", {"SHT_CD": "005930"}))
-            for code, mk in ():
-                cases.append((f"ovs_{code}", "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", {
-                    "FID_COND_MRKT_DIV_CODE": mk, "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": d0, "FID_INPUT_DATE_2": d1,
-                    "FID_PERIOD_DIV_CODE": "D"}))
-            for name, path, params in cases:
-                try:
-                    j, _ = c.get(path, params)
-                    for k in [k for k in j if k.startswith("output")]:
-                        v = j.get(k)
-                        if v is None:
-                            continue
-                        rows = v if isinstance(v, list) else [v]
-                        print(f"## {name} {k} rows={len(rows)}")
-                        for r in rows[:2]:
-                            print(json.dumps(r, ensure_ascii=False)[:1500])
-                except KisError as e:
-                    print(f"## {name} ERROR {e.http} {e.msg_cd} {e.msg1}")
+            for code in ("005930", "083450"):
+                e = c.estimate(code)
+                print(f"## estimate {code} {e['name']} years={e['years']} consensus={e['consensus']}")
+                for k in ("income", "ratios"):
+                    for i, r in enumerate(e[k]):
+                        print(f"{k}[{i}] {r}")
             return 0
         if a.cmd == "price":
             print(json.dumps(c.price(a.code), ensure_ascii=False))

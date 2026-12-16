@@ -34,15 +34,10 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
     "/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily": "FHPPG04650200",
     "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
-    "/uapi/domestic-stock/v1/finance/financial-ratio": "FHKST66430300",
-    "/uapi/domestic-stock/v1/finance/income-statement": "FHKST66430200",
-    "/uapi/domestic-stock/v1/finance/growth-ratio": "FHKST66430800",
-    "/uapi/domestic-stock/v1/finance/profit-ratio": "FHKST66430400",
     "/uapi/domestic-stock/v1/quotations/estimate-perform": "HHKST668300C0",
     "/uapi/domestic-stock/v1/quotations/invest-opinion": "FHKST663300C0",
     "/uapi/domestic-stock/v1/quotations/news-title": "FHKST01011800",
     "/uapi/domestic-stock/v1/quotations/chk-holiday": "CTCA0903R",
-    "/uapi/domestic-stock/v1/quotations/inquire-index-price": "FHPUP02100000",
     "/uapi/domestic-stock/v1/quotations/inquire-index-category-price": "FHPUP02140000",
     "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice": "FHKST03030100",
     "/uapi/overseas-price/v1/quotations/price": "HHDFS00000300",
@@ -307,6 +302,87 @@ class KisClient:
             "FID_COND_MRKT_DIV_CODE": "V", "FID_COND_SCR_DIV_CODE": "16449", "FID_INPUT_ISCD": market,
             "FID_DIV_CLS_CODE": by, "FID_RANK_SORT_CLS_CODE": sort, "FID_ETC_CLS_CODE": who})
         return j.get("output", [])
+
+    # ---------- 실적 추정·투자의견·뉴스·휴장일 ----------
+    def estimate(self, code: str) -> dict:
+        """연간 추정실적 (과거 3년 실적 + 2년 추정). 응답 행 순서는 한투 문서 기준, 행 원본도 함께 준다."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/estimate-perform", {"SHT_CD": code})
+        head = j.get("output1") or {}
+        years = [r.get("dt") for r in (j.get("output4") or [])]
+        def rows(k):
+            return [[_num(r.get(f"data{i}")) for i in range(1, len(years) + 1)] for r in (j.get(k) or [])]
+        return {"code": code, "name": head.get("item_kor_nm"), "consensus": head.get("rcmd_name"),
+                "estimate_date": head.get("estdate"), "analyst": head.get("name1"), "years": years,
+                "income": rows("output2"), "ratios": rows("output3")}
+
+    def invest_opinion(self, code: str, days: int = 120) -> list[dict]:
+        end = dt.datetime.now(KST).date()
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/invest-opinion", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_COND_SCR_DIV_CODE": "16633", "FID_INPUT_ISCD": code,
+            "FID_INPUT_DATE_1": (end - dt.timedelta(days=days)).strftime("%Y%m%d"), "FID_INPUT_DATE_2": end.strftime("%Y%m%d")})
+        return [{"date": f"{r['stck_bsop_date'][:4]}-{r['stck_bsop_date'][4:6]}-{r['stck_bsop_date'][6:]}",
+                 "broker": r.get("mbcr_name"), "opinion": r.get("invt_opnn"), "prev_opinion": r.get("rgbf_invt_opnn"),
+                 "target": _num(r.get("hts_goal_prc")), "close_before": _num(r.get("stck_prdy_clpr")),
+                 "gap_pct": _num(r.get("dprt"))} for r in (j.get("output") or []) if r.get("stck_bsop_date")]
+
+    def news(self, code: str = "") -> list[dict]:
+        """뉴스·공시 제목 최근 순 (본문 없음). code 비우면 전체."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/news-title", {
+            "FID_NEWS_OFER_ENTP_CODE": "", "FID_COND_MRKT_CLS_CODE": "", "FID_INPUT_ISCD": code, "FID_TITL_CNTT": "",
+            "FID_INPUT_DATE_1": "", "FID_INPUT_HOUR_1": "", "FID_RANK_SORT_CLS_CODE": "", "FID_INPUT_SRNO": ""})
+        out = []
+        for r in j.get("output") or []:
+            d, t = r.get("data_dt", ""), r.get("data_tm", "")
+            out.append({"time": f"{d[:4]}-{d[4:6]}-{d[6:]} {t[:2]}:{t[2:4]}", "title": (r.get("hts_pbnt_titl_cntt") or "").replace("\x1a", "·").replace("\u001a", "·"),
+                         "source": r.get("dorg"),
+                         "stocks": [r.get(f"kor_isnm{i}") for i in range(1, 11) if r.get(f"kor_isnm{i}")]})
+        return out
+
+    def holidays(self, start: dt.date | None = None) -> list[dict]:
+        """start부터 약 한 달 영업일·개장일 여부. 한투 권고: 하루 한 번 정도만 호출 (호출 쪽에서 캐시)."""
+        start = start or dt.datetime.now(KST).date()
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/chk-holiday",
+                        {"BASS_DT": start.strftime("%Y%m%d"), "CTX_AREA_NK": "", "CTX_AREA_FK": ""})
+        wd = "일월화수목금토"
+        return [{"date": f"{r['bass_dt'][:4]}-{r['bass_dt'][4:6]}-{r['bass_dt'][6:]}",
+                 "weekday": wd[int(r.get("wday_dvsn_cd", "1")) - 1], "open": r.get("opnd_yn") == "Y",
+                 "settle": r.get("sttl_day_yn") == "Y"} for r in (j.get("output") or []) if r.get("bass_dt")]
+
+    # ---------- 업종 ----------
+    def sector_quotes(self, market: str = "KOSPI") -> list[dict]:
+        """업종 지수 전체 현재가·등락률 (KOSPI / KOSDAQ). 장 시작 전엔 등락이 0으로 온다."""
+        iscd, mk = ("0001", "K") if market.upper() == "KOSPI" else ("1001", "Q")
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-index-category-price", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_COND_SCR_DIV_CODE": "20214",
+            "FID_MRKT_CLS_CODE": mk, "FID_BLNG_CLS_CODE": "0"})
+        return [{"code": r.get("bstp_cls_code"), "name": r.get("hts_kor_isnm"), "close": _num(r.get("bstp_nmix_prpr")),
+                 "change_pct": _num(r.get("bstp_nmix_prdy_ctrt")), "value_mil": _num(r.get("acml_tr_pbmn")),
+                 "value_share_pct": _num(r.get("acml_tr_pbmn_rlim"))}
+                for r in (j.get("output2") or []) if r.get("bstp_cls_code")]
+
+    # ---------- 해외 지수·환율 ----------
+    def global_daily(self, symbol: str = "SPX", count: int = 120) -> pd.DataFrame:
+        """해외 지수·환율 일봉. SPX(S&P500) COMP(나스닥 종합) NDX(나스닥100) .DJI(다우) FX@KRW(원/달러)."""
+        mk = "X" if symbol.startswith("FX@") else "N"
+        end = dt.datetime.now(KST).date()
+        start = end - dt.timedelta(days=int(count * 1.5) + 10)
+        rows, cursor = [], end
+        for _ in range(20):
+            j, _ = self.get("/uapi/overseas-price/v1/quotations/inquire-daily-chartprice", {
+                "FID_COND_MRKT_DIV_CODE": mk, "FID_INPUT_ISCD": symbol, "FID_INPUT_DATE_1": start.strftime("%Y%m%d"),
+                "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d"), "FID_PERIOD_DIV_CODE": "D"})
+            got = [b for b in (j.get("output2") or []) if b.get("stck_bsop_date")]
+            if not got:
+                break
+            rows += got
+            earliest = min(b["stck_bsop_date"] for b in got)
+            nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
+            if earliest <= start.strftime("%Y%m%d") or nxt >= cursor:
+                break
+            cursor = nxt
+        df = _frame(rows, "stck_bsop_date", {"open": "ovrs_nmix_oprc", "high": "ovrs_nmix_hgpr", "low": "ovrs_nmix_lwpr",
+                                             "close": "ovrs_nmix_prpr", "volume": "acml_vol"}, drop_zero_volume=False)
+        return df.iloc[-count:]
 
     def minute_today(self, code: str, until: str = "153000", pages: int = 13) -> pd.DataFrame:
         """당일 1분봉. 한 번에 30봉, until(HHMMSS)부터 과거로 pages번."""

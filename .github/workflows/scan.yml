@@ -39,13 +39,15 @@ jobs:
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -m screener.scan --out site --cache cache/ohlcv.pkl.gz ${{ inputs.force && '--force' || '' }}
-      - name: 외국인·기관 순매수 상위 저장 (한투 키 있을 때, 실패해도 계속)
+      - name: 외국인·기관 순위·업종 순위 저장 (한투 키 있을 때, 실패해도 계속)
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
-        run: python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
+        run: |
+          python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
+          python -m kis.sectorsnap --out site || echo "sectorsnap 실패 (스캔 게시는 계속)"
       - name: 페이지 복사·게시
         run: |
           cp -r docs/. site/
