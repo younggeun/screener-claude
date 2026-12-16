@@ -38,6 +38,13 @@ from . import data, scan
 from .indicators import sma
 from .regime import regime
 
+try:
+    from kis import sectors as ksec
+    from kis.client import KisClient, KisError
+    from kis.sectorsnap import is_industry
+except ImportError:  # pragma: no cover
+    ksec = None
+
 COST = 0.25          # 왕복 비용 %
 TARGET_R = 3.0
 HOLD = 20
@@ -218,6 +225,53 @@ def summarize(trades: list[dict], period: tuple[str, str], n_stocks: int, secs: 
     return out
 
 
+# ---------------- 업종 강도별 성적 (한투 업종 지수, 키 있을 때만) ----------------
+def sector_edge(trades: list[dict], bars: int) -> dict | None:
+    """신호 날짜 종가 기준 업종 강도(주도·중립·약세)별 성적. 업종 분류는 오늘 기준 (과거 분류 변경은 반영 못 함)."""
+    if ksec is None or not trades:
+        return None
+    try:
+        c = KisClient()
+    except KisError as e:
+        print(f"[sector_edge] 한투 키 없음 → 생략 ({e.msg_cd})")
+        return None
+    t = pd.DataFrame(trades)
+    t = t[t["who"] == "전체"].copy()
+    t0 = time.time()
+    smap = ksec.stock_map(c, sorted(t["code"].unique()))
+    closes: dict[str, dict[str, pd.Series]] = {}
+    for mk in ("KOSPI", "KOSDAQ"):
+        qs = [q for q in c.sector_quotes(mk) if is_industry(q["code"], q["name"], mk)]
+
+        def one(q):
+            try:
+                return q["name"], c.index_daily(q["code"], bars)["close"]
+            except KisError:
+                return q["name"], None
+        with ThreadPoolExecutor(4) as ex:
+            closes[mk] = {n: s for n, s in ex.map(one, qs) if s is not None and len(s) > 64}
+    memo: dict = {}
+
+    def tier(code, date):
+        x = smap.get(code)
+        if not x or not x.get("sector") or not closes.get(x["market"]):
+            return "미확인"
+        key = (x["market"], date)
+        if key not in memo:
+            memo[key] = ksec.asof(closes[x["market"]], date)
+        return (memo[key].get(x["sector"]) or {}).get("tier") or "미확인"
+    t["sector_tier"] = [tier(cd, d) for cd, d in zip(t["code"], t["date"])]
+    keys = ("n", "win_rate", "expectancy_r", "avg_ret", "profit_factor", "stop_rate", "target_rate")
+    out = {"basis": "신호일 종가 기준 업종 지수 1·3개월 순위 평균. 상위 1/3 주도, 하위 1/3 약세. 업종 분류는 현재 기준.",
+           "seconds": round(time.time() - t0),
+           "sectors": {mk: len(v) for mk, v in closes.items()}, "mapped": sum(1 for v in smap.values() if v.get("sector"))}
+    for variant in ("regime", "all"):
+        sub = t[t["variant"] == variant]
+        out[variant] = {k: {x: stats(g).get(x) for x in keys}
+                        for k in ("주도", "중립", "약세", "미확인") if len(g := sub[sub["sector_tier"] == k])}
+    return out
+
+
 def run(out: Path, bars: int, procs: int) -> dict:
     t0 = time.time()
     index = {m: data.ohlcv(m, bars) for m in ("KOSPI", "KOSDAQ")}
@@ -248,6 +302,11 @@ def run(out: Path, bars: int, procs: int) -> dict:
             trades += res
     secs = {"fetch": round(t_fetch), "walk": round(time.time() - t1), "total": round(time.time() - t0)}
     rep = summarize(trades, (test_days[0].strftime("%Y-%m-%d"), test_days[-1].strftime("%Y-%m-%d")), len(prices), secs)
+    try:
+        rep["by_sector"] = sector_edge(trades, bars)
+    except Exception as e:  # noqa: BLE001  검증 보조라 실패해도 백테스트 결과는 저장
+        print(f"[sector_edge] 실패: {type(e).__name__}: {e}")
+        rep["by_sector"] = None
     out.mkdir(parents=True, exist_ok=True)
     (out / "backtest.json").write_text(json.dumps(rep, ensure_ascii=False, default=str))
     return rep
@@ -260,6 +319,7 @@ if __name__ == "__main__":
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 2)
     a = ap.parse_args()
     r = run(Path(a.out), a.bars, a.procs)
+    print(json.dumps({"by_sector": r.get("by_sector")}, ensure_ascii=False))
     print(json.dumps({"period": r["period"], "stocks": r["stocks"], "seconds": r["seconds"],
                       "regime": {k: {x: v.get(x) for x in ("n", "win_rate", "expectancy_r")} for k, v in r.get("regime", {}).items()}},
                      ensure_ascii=False))

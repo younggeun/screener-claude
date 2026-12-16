@@ -22,6 +22,11 @@ jobs:
       - name: 이전 결과(gh-pages) 받기
         run: git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
       - name: 백테스트
+        env:  # 한투 키가 있으면 업종 강도별 성적도 계산
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -m screener.backtest --out site --bars ${{ inputs.bars || '1100' }}
       - name: 게시
         run: |

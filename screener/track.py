@@ -120,7 +120,20 @@ def _cands(rep: dict):
                 continue
             yield {"date": rep["date"], "tier": tier, "rank": i + 1, "code": s["code"], "name": s["name"],
                    "kind": s.get("action") or "눌림", "methods": s.get("methods", []),
-                   "setup": s.get("main_setup"), "plan_entry": risk["entry"], "stop": risk["stop"]}
+                   "setup": s.get("main_setup"), "plan_entry": risk["entry"], "stop": risk["stop"],
+                   "sector_tier": (s.get("sector") or {}).get("tier") or "미확인", "flow": flow_kind(s.get("inst"))}
+
+
+SECTOR_TIERS = ("주도", "중립", "약세", "미확인")
+FLOW_KINDS = ("둘 다 순매수", "엇갈림", "둘 다 순매도", "미확인")
+
+
+def flow_kind(inst: dict | None) -> str:
+    """픽 당일 기준 20일 기관·외국인 순매매 방향."""
+    i, f = (inst or {}).get("inst_20d"), (inst or {}).get("foreign_20d")
+    if i is None or f is None:
+        return "미확인"
+    return "둘 다 순매수" if i > 0 and f > 0 else "둘 다 순매도" if i < 0 and f < 0 else "엇갈림"
 
 
 def records(site: Path, prices: dict) -> list[dict]:
@@ -162,8 +175,10 @@ def summarize(recs: list[dict], updated: str) -> dict:
         rs = [x for x in recs if x["tier"] == t]
         groups[t] = {"all": stats(rs),
                      "by_method": {m: stats([x for x in rs if m in x["methods"]]) for m in C.METHODS},
-                     "by_kind": {k: stats([x for x in rs if x["kind"] == k]) for k in ("돌파", "눌림", "대기")}}
-    keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "plan_entry", "stop", "status", "why",
+                     "by_kind": {k: stats([x for x in rs if x["kind"] == k]) for k in ("돌파", "눌림", "대기")},
+                     "by_sector": {k: stats([x for x in rs if x.get("sector_tier", "미확인") == k]) for k in SECTOR_TIERS},
+                     "by_flow": {k: stats([x for x in rs if x.get("flow", "미확인") == k]) for k in FLOW_KINDS}}
+    keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "sector_tier", "flow", "plan_entry", "stop", "status", "why",
             "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days")
     recent = sorted(recs, key=lambda x: (x["date"], x["tier"] == "픽", -x["rank"]), reverse=True)[:150]
     return {"updated": updated, "start": START, "line": LINE, "min_n": MIN_N, "hold": HOLD, "wait": WAIT,
