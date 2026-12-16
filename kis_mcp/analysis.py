@@ -71,3 +71,38 @@ def summarize(df: pd.DataFrame, index: pd.DataFrame | None = None, index_name: s
         rs_hi = bool(len(line.dropna()) >= 252 and line.iloc[-1] >= line.iloc[-252:].max() * 0.999)
         out["vs_index"] = {"index": index_name, "excess_return_pct": rel, "rs_line_at_52w_high": rs_hi}
     return out
+
+
+def streak(s: pd.Series) -> int:
+    """최근부터 같은 부호가 이어진 날 수. 순매수 연속 +N, 순매도 연속 -N, 0이면 0."""
+    s = s.dropna()
+    if s.empty or s.iloc[-1] == 0:
+        return 0
+    sign = 1 if s.iloc[-1] > 0 else -1
+    n = 0
+    for v in reversed(s.tolist()):
+        if v * sign > 0:
+            n += 1
+        else:
+            break
+    return sign * n
+
+
+def flow_summary(inv: pd.DataFrame, prog: pd.DataFrame | None = None) -> dict:
+    """투자자(외국인·기관·개인) + 프로그램 순매수: 연속 일수, 1·5·10·20일 합계(백만원)."""
+    cols = {"foreign": "foreign_amt", "inst": "inst_amt", "retail": "retail_amt"}
+    df = inv[[c for c in cols.values() if c in inv]].copy()
+    if prog is not None and not prog.empty:
+        df = df.join(prog[["program_net_amt"]], how="outer")
+        cols["program"] = "program_net_amt"
+    df = df.sort_index()
+    df = df[(df.fillna(0) != 0).any(axis=1)]  # 장중이라 당일분이 전부 0/빈 값이면 그 줄은 뺀다
+    out = {"last_date": df.index[-1].strftime("%Y-%m-%d") if len(df) else None, "unit": "백만원",
+           "streak_days": {}, "sum": {}}
+    for k, c in cols.items():
+        if c not in df:
+            continue
+        s = df[c]
+        out["streak_days"][k] = streak(s)
+        out["sum"][k] = {f"{n}d": _r(s.iloc[-n:].sum(), 0) for n in (1, 5, 10, 20)}
+    return out

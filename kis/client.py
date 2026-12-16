@@ -257,6 +257,26 @@ class KisClient:
         out = j.get("output", j.get("output1", []))
         return out if isinstance(out, list) else [out]
 
+    def program_daily(self, code: str, day: dt.date | None = None) -> pd.DataFrame:
+        """종목별 프로그램매매 일별 최근 30거래일. 금액은 백만원 (원 단위 응답을 환산)."""
+        df = _frame(self.program_daily_raw(code, day), "stck_bsop_date", {
+            "close": "stck_clpr", "program_net_qty": "whol_smtn_ntby_qty", "program_net_amt": "whol_smtn_ntby_tr_pbmn",
+            "program_buy_amt": "whol_smtn_shnu_tr_pbmn", "program_sell_amt": "whol_smtn_seln_tr_pbmn"},
+            drop_zero_volume=False)
+        for c in ("program_net_amt", "program_buy_amt", "program_sell_amt"):
+            df[c] = (df[c] / 1e6).round(0)
+        return df
+
+    def foreign_inst_rank(self, market: str = "0000", who: str = "1", sort: str = "0", by: str = "1") -> list[dict]:
+        """외국인·기관 순매수/순매도 상위 30 (장중 가집계). 금액 백만원."""
+        rows = self.foreign_inst_rank_raw(market, who, sort, by)
+        keys = {"price": "stck_prpr", "change_pct": "prdy_ctrt", "volume": "acml_vol",
+                "foreign_qty": "frgn_ntby_qty", "inst_qty": "orgn_ntby_qty", "foreign_amt": "frgn_ntby_tr_pbmn",
+                "inst_amt": "orgn_ntby_tr_pbmn", "invtrust_amt": "ivtr_ntby_tr_pbmn", "pension_fund_amt": "fund_ntby_tr_pbmn",
+                "insurance_amt": "insu_ntby_tr_pbmn", "bank_amt": "bank_ntby_tr_pbmn", "corp_amt": "etc_corp_ntby_tr_pbmn"}
+        return [{"rank": i + 1, "code": r.get("mksc_shrn_iscd"), "name": r.get("hts_kor_isnm"),
+                 **{k: _num(r.get(v)) for k, v in keys.items()}} for i, r in enumerate(rows)]
+
     def foreign_inst_rank_raw(self, market: str = "0000", who: str = "1", sort: str = "0", by: str = "1") -> list[dict]:
         """외국인·기관 순매수 상위 종목 (가집계, 장중). market 0000 전체 / 0001 코스피 / 1001 코스닥,
         who 0 외인+기관 / 1 외국인 / 2 기관, sort 0 순매수 상위 / 1 순매도 상위, by 0 수량 / 1 금액."""
