@@ -3,10 +3,11 @@ name: telegram-check
 on:
   workflow_dispatch:
     inputs:
-      summary:
-        description: "최신 스캔으로 저녁 요약 테스트 메시지 보내기"
-        type: boolean
-        default: false
+      mode:
+        description: "check(연결 확인) / summary(저녁 요약 테스트) / weekly(주간 요약 테스트)"
+        type: choice
+        options: [check, summary, weekly]
+        default: check
 permissions:
   contents: read
 jobs:
@@ -24,9 +25,9 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          if [ "${{ inputs.summary }}" = "true" ]; then
+          if [ "${{ inputs.mode }}" != "check" ]; then
             git fetch -q origin gh-pages:gh-pages && git worktree add -q site gh-pages
-            python -m screener.telegram scan --site site --test
+            python -m screener.telegram $([ "${{ inputs.mode }}" = summary ] && echo scan || echo weekly) --site site --test
           else
             python -m screener.telegram check
           fi

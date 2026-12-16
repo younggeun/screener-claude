@@ -61,3 +61,38 @@ def test_flow_candidates_and_cumulative(tmp_path):
                                                 "close": 100.0, "days_in_top": 2}
     assert [r["code"] for r in cum["lists"]["inst_KOSPI"]] == ["A", "B"]
     assert cum["to"] == "2026-12-15"
+
+
+def test_weekly_text_sections():
+    track = {"line": 30, "groups": {"픽": {"all": {"n": 4, "win_rate": 25.0, "small": True}}},
+             "records": [
+                 {"tier": "픽", "code": "A", "name": "에이", "date": "2026-12-15", "status": "승", "win_date": "2026-12-17"},
+                 {"tier": "픽", "code": "B", "name": "비", "date": "2026-12-16", "status": "패", "exit_date": "2026-12-18"},
+                 {"tier": "픽", "code": "C", "name": "씨", "date": "2026-12-18", "status": "진행중"},
+                 {"tier": "픽", "code": "D", "name": "디", "date": "2026-12-08", "status": "패", "exit_date": "2026-12-10"},
+                 {"tier": "관심", "code": "E", "name": "이", "date": "2026-12-16", "status": "승", "win_date": "2026-12-17"}]}
+    flows = {"cum5": {"from": "2026-12-15", "to": "2026-12-19",
+                      "lists": {"foreign_KOSPI": [{"name": "삼성전기", "foreign_amt": 103000.0}]}}}
+    t = brief.weekly_text(["2026-12-15", "2026-12-16", "2026-12-18", "2026-12-19"], track, _sec(), flows, "https://x")
+    assert t.startswith("🤖 Claude 스크리너\n📅 12/15~12/19 주간 요약 (스캔 4일)")
+    assert "이번 주 픽 3종목" in t and "2R 도달 1 · 손절 1" in t
+    assert "에이(12/17)" in t and "비(12/18)" in t and "디" not in t
+    assert "S2 7→2" in t and "삼성전기 +1,030억" in t and "표본 적음" in t
+
+
+def test_missing_alert_skips_when_report_or_holiday(tmp_path, monkeypatch):
+    from screener import telegram as tg
+    sent = []
+    monkeypatch.setattr(tg, "send", lambda text, *a, **k: sent.append(text) or True)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
+    today = tg._kst().date().isoformat()
+    (tmp_path / "reports").mkdir()
+    monkeypatch.setattr(tg, "market_open_today", lambda: False)
+    tg.missing(tmp_path, "why")
+    assert sent == []                                   # 휴장일
+    monkeypatch.setattr(tg, "market_open_today", lambda: True)
+    tg.missing(tmp_path, "실패")
+    assert len(sent) == 1 and "실패" in sent[0] and sent[0].startswith("🤖 Claude 스크리너")
+    (tmp_path / "reports" / f"{today}.json").write_text("{}")
+    tg.missing(tmp_path, "why")
+    assert len(sent) == 1                               # 결과 있으면 안 보냄

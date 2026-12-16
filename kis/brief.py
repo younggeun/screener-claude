@@ -99,3 +99,63 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
         lines += ["", site]
     text = "\n".join(lines)
     return text if len(text) <= 4000 else text[:3990] + "\n…"
+
+
+# ---------------- 금요일 주간 요약 ----------------
+def _md(d: str | None) -> str:
+    return f"{int(d[5:7])}/{int(d[8:10])}" if d else "-"
+
+
+def _eok(v) -> str:
+    return "-" if v is None else f"{v / 100:+,.0f}억"
+
+
+def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: dict | None, site: str = "") -> str:
+    """week: 이번 주 스캔 날짜들(오름차순). track: track.json, sec: 오늘 업종 저장분, flows: 오늘 수급 저장분(cum5)."""
+    lo, hi = week[0], week[-1]
+    inw = lambda d: bool(d) and lo <= d <= hi  # noqa: E731
+    lines = ["🤖 Claude 스크리너", f"📅 {_md(lo)}~{_md(hi)} 주간 요약 (스캔 {len(week)}일)"]
+
+    recs = [x for x in (track or {}).get("records", []) if x.get("tier") == "픽"]
+    new = [x for x in recs if inw(x.get("date"))]
+    wins = [x for x in recs if inw(x.get("win_date"))]
+    stops = [x for x in recs if x.get("status") == "패" and inw(x.get("exit_date"))]
+    expired = [x for x in recs if x.get("status") == "만기" and inw(x.get("exit_date"))]
+    lines += ["", f"📈 이번 주 픽 {len({x['code'] for x in new})}종목"]
+    lines.append(f"2R 도달 {len(wins)} · 손절 {len(stops)} · 20일 만기 {len(expired)}")
+    for tag, xs, key in (("✅ 2R", wins, "win_date"), ("❌ 손절", stops, "exit_date")):
+        if xs:
+            lines.append(f"{tag}: " + ", ".join(f"{x['name']}({_md(x.get(key))})" for x in xs[:8]) + (" …" if len(xs) > 8 else ""))
+    opn = [x for x in recs if x.get("status") == "진행중"]
+    wait = [x for x in recs if x.get("status") == "대기중"]
+    lines.append(f"보유 중 {len(opn)} · 진입 전 {len(wait)}")
+    m = (((track or {}).get("groups") or {}).get("픽") or {}).get("all") or {}
+    if m.get("n"):
+        lines.append(f"누적 실제 승률 {m['win_rate']}% ({m['n']}건{', 표본 적음' if m.get('small') else ''}, 기준 {track.get('line', 30)}%)")
+
+    if sec and sec.get("markets"):
+        lines += ["", "🏭 업종 (이번 주 강도 순위 변화)"]
+        for mk, v in sec["markets"].items():
+            rows = [r for r in v.get("sectors") or [] if r.get("rank")]
+            lead = [r["name"] for r in sorted(rows, key=lambda r: r["rank"]) if r.get("tier") == "주도"][:5]
+            ch = sorted((r for r in rows if r.get("rank_prev")), key=lambda r: r["rank_prev"] - r["rank"], reverse=True)
+            up = [f"{r['name']} {r['rank_prev']}→{r['rank']}" for r in ch if r["rank_prev"] - r["rank"] >= 3][:3]
+            dn = [f"{r['name']} {r['rank_prev']}→{r['rank']}" for r in ch[::-1] if r["rank"] - r["rank_prev"] >= 3][:3]
+            lines.append(f"{MKT.get(mk, mk)} 주도: {', '.join(lead) or '-'}")
+            if up:
+                lines.append(f"  ▲ {', '.join(up)}")
+            if dn:
+                lines.append(f"  ▼ {', '.join(dn)}")
+
+    cum = (flows or {}).get("cum5") or {}
+    if cum.get("lists"):
+        lines += ["", f"💰 5일 누적 순매수 상위 ({_md(cum.get('from'))}~{_md(cum.get('to'))})"]
+        for mk in ("KOSPI", "KOSDAQ"):
+            for w, wn, col in (("foreign", "외국인", "foreign_amt"), ("inst", "기관", "inst_amt")):
+                L = cum["lists"].get(f"{w}_{mk}") or []
+                if L:
+                    lines.append(f"{MKT[mk]} {wn}: " + ", ".join(f"{x['name']} {_eok(x.get(col))}" for x in L[:5]))
+    if site:
+        lines += ["", site]
+    text = "\n".join(lines)
+    return text if len(text) <= 4000 else text[:3990] + "\n…"
