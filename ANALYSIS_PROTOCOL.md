@@ -15,20 +15,35 @@ claude.ai 프로젝트 지침·개인 설정의 기존 "TradingView MCP 우선" 
 | 일·주·월봉 OHLCV | `kis_daily` / `kis_us_daily` | — |
 | 분봉 | `kis_minute` | — |
 | 수급(외국인·기관·개인·프로그램, 연속 일수) | `kis_flow` | — |
-| 오늘 외국인·기관 순매수 상위 | `kis_flow_rank` | — |
-| 지수 KOSPI·KOSDAQ·업종 | `kis_index` | 미국 지수 자체 |
+| 외국인·기관 순매수 상위 (`date`로 지난 날짜) | `kis_flow_rank` | — |
+| 실적·추정 실적(매출·영업이익·EPS·PER·ROE)·투자의견 | `kis_fundamentals` | — |
+| 종목 뉴스 제목 | `kis_news` | 뉴스 본문 |
+| 업종 순위(1일·1주·1개월·3개월, 지수 대비) | `kis_sectors` (`live=True`면 실시간) | — |
+| 지수 KOSPI·KOSDAQ·업종 일봉 | `kis_index` | — |
+| 미국 지수(S&P500·나스닥·다우)·원달러 환율 | `kis_global` | 그 밖의 해외 지수 |
+| 개장일·휴장일 | `kis_market_calendar` | — |
 | Claude판 스캔 픽·관심·빠진 이유·실제 승률 | `screener_today` `screener_stock` `screener_changes` `screener_performance` | — |
 | 기술 등급(technicals rating)·스크리너 컬럼 | 없음 | 트뷰 |
-| 뉴스·경제지표 캘린더 | 없음 | 트뷰 |
+| 경제지표 캘린더 | 없음 | 트뷰 |
 | 차트 이미지·Pine 지표·백테스트 | 없음 | 트뷰 |
 
 ## 분석 순서 (국내 종목)
 1. `screener_stock` — 스캔에 있는지, 픽이면 근거·진입/손절/2R, 빠졌으면 이유
 2. `kis_analyze` — 추세 단계·추세 템플릿·52주 위치·지수 대비·수급 요약
-3. 필요할 때만 `kis_daily`(베이스·피벗 직접 확인), `kis_flow`(수급 상세), `kis_minute`(당일 타점)
-4. 뉴스·이벤트가 판단에 필요하면 그때 트뷰 `get-news`
-5. 결론: 단계, 셋업, 진입·손절·목표, 시장 국면(`screener_today`의 regime) 반영 비중
+3. `kis_sectors` — 종목이 속한 업종이 시장보다 강한지 (주도 업종인지)
+4. `kis_fundamentals` — 실적 성장·추정치 방향·투자의견
+5. 필요할 때만 `kis_daily`(베이스·피벗 직접 확인), `kis_flow`(수급 상세), `kis_minute`(당일 타점), `kis_news`(급등락 이유)
+6. 뉴스 본문·경제 일정이 판단에 필요할 때만 트뷰
+7. 결론: 단계, 셋업, 진입·손절·목표, 시장 국면(`screener_today`의 regime) 반영 비중
+
+## 시장 점검 (장 전·장 후)
+1. `kis_market_calendar` — 오늘 개장 여부, 다음 개장일
+2. `kis_global` — 간밤 미국 지수·환율
+3. `screener_today` — 국면(regime)·픽
+4. `kis_sectors` — 강한 업종·약한 업종, `kis_flow_rank` — 외국인·기관이 사는 종목
 
 ## 주의
-- 한투 일봉은 수정주가. 수급 당일분은 장 마감 후 확정, `kis_flow_rank`는 장중 가집계.
+- 한투 일봉은 수정주가. 수급 당일분은 장 마감 후 확정, `kis_flow_rank`는 장중 가집계이고 장 시작 전엔 비어 있어 전날 저장분을 보여준다.
+- `kis_sectors` 저장 순위는 매일 장 마감 스캔 때 갱신된다. `live=True`는 당일 등락만 있고 장 시작 전엔 0.
+- `kis_fundamentals`의 E 연도는 증권사 추정치. 추정치가 없는 종목(중소형주)은 실적만 나온다.
 - 스캔 결과는 차트 검토 순서를 정하는 참고 자료이며 매수 추천이 아니다.
