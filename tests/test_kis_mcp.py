@@ -138,3 +138,65 @@ def test_screener_tools_read_scan_json(monkeypatch, http):
     r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "screener_today", "arguments": {}})
     out = json.loads(r.json()["result"]["content"][0]["text"])
     assert out["items"][0]["kinds"] == ["돌파"] and out["items"][0]["vs_prev"]["status"] == "신규"
+
+
+SNAP = {"date": "2026-12-16", "lists": {
+    "foreign_buy_KOSPI": [{"rank": 1, "code": "009150", "name": "삼성전기", "foreign_amt": 25758.0}],
+    "foreign_buy_KOSDAQ": [{"rank": 1, "code": "042700", "name": "X", "foreign_amt": 30000.0}],
+    "inst_buy_KOSDAQ": [{"rank": 1, "code": "281740", "name": "레이크머티리얼즈", "inst_amt": 5952.0}]}}
+
+
+def _flow_files(monkeypatch, files):
+    from kis_mcp import screener as scr
+    monkeypatch.setattr(scr, "fetch", lambda path, ttl=300: files[path] if path in files else (_ for _ in ()).throw(ValueError(path)))
+
+
+def test_flow_rank_falls_back_to_snapshot_when_live_empty(monkeypatch, http):
+    FakeClient.foreign_inst_rank = lambda self, *a: []
+    _flow_files(monkeypatch, {"flows/dates.json": ["2026-12-16"], "flows/2026-12-16.json": SNAP})
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_flow_rank", "arguments": {}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["source"].startswith("2026-12-16") and "비어 있음" in out["note"]
+    assert [x["code"] for x in out["items"]] == ["042700", "009150"]  # ALL → 두 시장 금액순
+
+
+def test_flow_rank_by_date_and_live(monkeypatch, http):
+    _flow_files(monkeypatch, {"flows/dates.json": ["2026-12-16"], "flows/2026-12-16.json": SNAP})
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_flow_rank",
+             "arguments": {"who": "inst", "market": "KOSDAQ", "date": "2026-12-16"}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["items"][0]["code"] == "281740" and "note" not in out
+    FakeClient.foreign_inst_rank = lambda self, *a: [{"rank": 1, "code": "000001"}]
+    server._cache.clear()
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_flow_rank", "arguments": {}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["source"].startswith("실시간") and out["items"][0]["code"] == "000001"
+
+
+def test_flow_rank_empty_everywhere_explains(monkeypatch, http):
+    FakeClient.foreign_inst_rank = lambda self, *a: []
+    _flow_files(monkeypatch, {})
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_flow_rank", "arguments": {}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["items"] == [] and "장 시작 전" in out["note"]
+
+
+def test_flowsnap_writes_only_on_scan_day(tmp_path, monkeypatch):
+    import datetime as dt
+    from kis import flowsnap
+    today = dt.datetime.now(flowsnap.KST).date().isoformat()
+    (tmp_path / "dates.json").write_text(json.dumps(["2000-01-01"]))
+    assert flowsnap.main(["--out", str(tmp_path)]) == 0 and not (tmp_path / "flows").exists()
+
+    class C:
+        def __init__(self):
+            pass
+
+        def foreign_inst_rank(self, m, w, s, b):
+            return [{"rank": 1, "code": f"{m}{w}{s}"}]
+    monkeypatch.setattr(flowsnap, "KisClient", C)
+    (tmp_path / "dates.json").write_text(json.dumps([today]))
+    flowsnap.main(["--out", str(tmp_path)])
+    snap = json.loads((tmp_path / "flows" / f"{today}.json").read_text())
+    assert len(snap["lists"]) == 8 and snap["lists"]["inst_sell_KOSDAQ"][0]["code"] == "100121"
+    assert json.loads((tmp_path / "flows" / "dates.json").read_text()) == [today]
