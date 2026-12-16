@@ -89,9 +89,11 @@ def check() -> int:
 SITE_URL = os.environ.get("SITE_URL", "https://younggeun.github.io/screener-claude/")
 
 
-def scan_summary(site: Path, force: bool = False) -> int:
+def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
+    from datetime import timedelta, timezone
+
     from kis.brief import telegram_text
-    from .scan import KST
+    KST = timezone(timedelta(hours=9))
     today = datetime.now(KST).date().isoformat()
     try:
         d = json.loads((site / "dates.json").read_text())[0]
@@ -109,7 +111,8 @@ def scan_summary(site: Path, force: bool = False) -> int:
     if not token():
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
-    ok = send(telegram_text(rep, sec, SITE_URL))
+    text = telegram_text(rep, sec, SITE_URL)
+    ok = send(("[테스트] 저녁 요약은 이런 모양으로 와요\n\n" + text) if test else text)
     print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
     return 0
 
@@ -120,5 +123,6 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["check", "scan"])
     ap.add_argument("--site", default="site")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--test", action="store_true", help="최신 스캔으로 [테스트] 표시를 붙여 보냄")
     a = ap.parse_args()
-    sys.exit(check() if a.cmd == "check" else scan_summary(Path(a.site), a.force))
+    sys.exit(check() if a.cmd == "check" else scan_summary(Path(a.site), a.force or a.test, a.test))
