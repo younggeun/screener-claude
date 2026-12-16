@@ -221,6 +221,7 @@ class TokenGate:
 
     def __init__(self, app, token: str):
         self.app, self.token = app, token.encode()
+        self.safe = token.replace("+", "-").replace("/", "_").rstrip("=").encode()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -230,7 +231,10 @@ class TokenGate:
             return await _plain(send, 200, b"ok")
         ok = False
         if path.startswith("/mcp/"):
-            ok = hmac.compare_digest(path[5:].rstrip("/").encode(), self.token)
+            # Render가 만든 값은 base64라 + / = 가 섞일 수 있음 → 원문과 URL-safe 형태 모두 허용
+            rest = path[5:]
+            ok = any(hmac.compare_digest(v.encode(), self.token) or hmac.compare_digest(v.encode(), self.safe)
+                     for v in (rest, rest.rstrip("/")))
             if ok:
                 scope = dict(scope, path="/mcp", raw_path=b"/mcp")
         elif path.rstrip("/") == "/mcp":

@@ -92,3 +92,15 @@ def test_price_cached(http):
     for _ in range(3):
         rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_price", "arguments": {"code": "005930"}})
     assert FakeClient.calls == 1
+
+
+def test_base64_token_accepted_raw_and_urlsafe(monkeypatch):
+    tok = "Ab+cd/EF" * 5 + "xyz="
+    monkeypatch.setenv("MCP_TOKEN", tok)
+    monkeypatch.setattr(server, "_client", lambda: FakeClient())
+    server.mcp._session_manager = None
+    with TestClient(server.build_app()) as c:
+        safe = tok.replace("+", "-").replace("/", "_").rstrip("=")
+        for url in (f"/mcp/{tok}", f"/mcp/{safe}"):
+            assert rpc(c, url, "tools/list").status_code == 200, url
+        assert rpc(c, "/mcp/" + safe[:-1], "tools/list").status_code == 404
