@@ -23,6 +23,9 @@ def frame(start=100.0, drift=0.002):
 class FakeClient:
     calls = 0
 
+    def program_daily(self, code, day=None):
+        raise server.KisError("program", 500, "X", "skip")
+
     def price(self, code):
         FakeClient.calls += 1
         return {"code": code, "price": 105.0, "market": "KOSDAQ"}
@@ -79,7 +82,8 @@ def test_analyze_with_bearer(http):
     out = json.loads(res["content"][0]["text"])
     assert out["technical"]["trend_template"]["passed"] >= 6
     assert out["technical"]["vs_index"]["index"] == "KOSDAQ"
-    assert out["flows_amt_million_krw"]["foreign_5d"] == 50.0
+    assert out["flows"]["sum"]["foreign"]["5d"] == 50.0
+    assert out["flows"]["streak_days"]["foreign"] == 30 and out["flows"]["streak_days"]["inst"] == -30
 
 
 def test_bad_code_is_tool_error(http):
@@ -104,3 +108,33 @@ def test_base64_token_accepted_raw_and_urlsafe(monkeypatch):
         for url in (f"/mcp/{tok}", f"/mcp/{safe}"):
             assert rpc(c, url, "tools/list").status_code == 200, url
         assert rpc(c, "/mcp/" + safe[:-1], "tools/list").status_code == 404
+
+
+def test_streak_counts_signed_run():
+    from kis_mcp.analysis import streak
+    assert streak(pd.Series([1, -2, 3, 4, 5])) == 3
+    assert streak(pd.Series([5, -1, -1])) == -2
+    assert streak(pd.Series([1, 0])) == 0
+
+
+def test_screener_tools_read_scan_json(monkeypatch, http):
+    from kis_mcp import screener as scr
+    files = {
+        "dates.json": ["2026-12-16", "2026-12-15"],
+        "reports/2026-12-16.json": {"date": "2026-12-16", "regime": {}, "counts": {},
+            "picks": [{"code": "111111", "name": "A", "score": {"total": 60, "grade": "C", "parts": {}},
+                       "setups": [{"kind": "돌파"}], "risk": {"entry": 10, "stop": 9}, "evidence": {"summary": "s", "sections": []}}],
+            "watch": [], "near": [{"code": "222222", "name": "B", "why": "오늘 셋업 없음"}],
+            "diff": {"prev_date": "2026-12-15", "marks": {"111111": {"status": "신규"}},
+                     "dropped": [{"code": "222222", "name": "B", "prev_rank": 1, "reason": "손절선 이탈"}]}},
+        "reports/2026-12-15.json": {"date": "2026-12-15", "picks": [{"code": "222222"}], "watch": [], "near": []},
+        "track.json": {"groups": {}, "records": [{"code": "222222", "status": "패"}]},
+    }
+    monkeypatch.setattr(scr, "fetch", lambda path, ttl=300: files[path] if path in files else (_ for _ in ()).throw(ValueError(path)))
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "screener_stock", "arguments": {"code": "222222"}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["tier"] == "near" and out["dropped_from_picks"]["reason"] == "손절선 이탈"
+    assert out["history"] == [{"date": "2026-12-16", "tier": "near", "rank": 1}, {"date": "2026-12-15", "tier": "picks", "rank": 1}]
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "screener_today", "arguments": {}})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["items"][0]["kinds"] == ["돌파"] and out["items"][0]["vs_prev"]["status"] == "신규"

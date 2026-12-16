@@ -30,7 +30,10 @@ def main() -> int:
     cases = [
         ("kis_price", {"code": "005930"}), ("kis_daily", {"code": "005930", "count": 5}),
         ("kis_index", {"index": "KOSDAQ", "count": 3}), ("kis_investor", {"code": "005930"}),
-        ("kis_minute", {"code": "005930"}), ("kis_analyze", {"code": "005930"}),
+        ("kis_minute", {"code": "005930"}), ("kis_flow", {"code": "005930"}),
+        ("kis_flow_rank", {"who": "inst", "market": "KOSDAQ", "limit": 3}),
+        ("screener_today", {}), ("screener_stock", {"code": "204620"}), ("screener_changes", {}),
+        ("screener_performance", {}), ("kis_analyze", {"code": "005930"}),
         ("kis_analyze", {"code": "247540"}), ("kis_us_price", {"symbol": "AAPL"}),
         ("kis_us_daily", {"symbol": "NVDA", "count": 3}), ("kis_us_analyze", {"symbol": "NVDA"}),
     ]
@@ -42,7 +45,7 @@ def main() -> int:
             t = j["technical"]
             summary = (f"market={j['price'].get('market')} close={t.get('close')} tt={t.get('trend_template', {}).get('passed')}/7 "
                        f"atr%={t.get('atr14_pct')} vs={t.get('vs_index', {}).get('index')} "
-                       f"flows={'flows_amt_million_krw' in j}")
+                       f"flows={(j.get('flows') or {}).get('streak_days')}")
         elif text.startswith("{"):
             summary = "keys=" + ",".join(list(json.loads(text))[:6])
         else:

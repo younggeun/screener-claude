@@ -79,6 +79,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("us-daily"); p.add_argument("symbol"); p.add_argument("--exchange", default="NAS")
     p.add_argument("--count", type=int, default=300); p.add_argument("--period", default="D", choices="DWM")
     sub.add_parser("selftest")
+    sub.add_parser("rawkeys")  # 새 엔드포인트 응답 필드 확인용 (시세 숫자만, 비밀값 없음)
     for s in sub.choices.values():
         s.add_argument("--tail", type=int)
     a = ap.parse_args(argv)
@@ -87,6 +88,20 @@ def main(argv=None) -> int:
         c = KisClient()
         if a.cmd == "selftest":
             return selftest(c)
+        if a.cmd == "rawkeys":
+            yday = dt.date.today() - dt.timedelta(days=1)
+            for name, fn in (("program_daily", lambda: c.program_daily_raw("005930")),
+                             ("program_daily_yday", lambda: c.program_daily_raw("005930", yday)),
+                             ("fi_rank_foreign_buy", lambda: c.foreign_inst_rank_raw("0000", "1", "0", "1")),
+                             ("fi_rank_inst_buy_kosdaq", lambda: c.foreign_inst_rank_raw("1001", "2", "0", "1"))):
+                try:
+                    rows = fn()
+                    print(f"## {name} rows={len(rows)}")
+                    for r in rows[:2]:
+                        print(json.dumps(r, ensure_ascii=False))
+                except KisError as e:
+                    print(f"## {name} ERROR {e.msg_cd} {e.msg1}")
+            return 0
         if a.cmd == "price":
             print(json.dumps(c.price(a.code), ensure_ascii=False))
         elif a.cmd == "us-price":

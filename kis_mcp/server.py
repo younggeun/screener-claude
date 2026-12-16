@@ -16,6 +16,7 @@ import threading
 import time
 
 import anyio
+import requests
 import pandas as pd
 import uvicorn
 from mcp.server.fastmcp import FastMCP
@@ -24,12 +25,14 @@ from mcp.server.transport_security import TransportSecuritySettings
 import kis
 from kis.client import KisError
 
-from .analysis import summarize
+from . import screener as scr
+from .analysis import flow_summary, summarize
 
 INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주문 불가).
 주가·차트 분석은 이 도구를 먼저 쓰고, 여기서 안 되는 것(기술 등급·뉴스·경제지표·차트 이미지·미국 지수 자체)만 TradingView로 보충한다.
 국내 종목은 6자리 코드(삼성전자 005930). 일봉은 수정주가. 수급의 당일분은 장 마감 후 확정.
-분석은 kis_analyze 하나로 대부분(추세 템플릿·이평·ATR·52주·거래량·지수 대비) 충분하다."""
+분석은 kis_analyze 하나로 대부분(추세 템플릿·이평·ATR·52주·거래량·지수 대비) 충분하다.
+Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다."""
 
 mcp = FastMCP("kis", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
               streamable_http_path="/mcp",
@@ -142,6 +145,41 @@ async def kis_investor(code: str) -> str:
 
 
 @mcp.tool()
+async def kis_flow(code: str) -> dict:
+    """국내 종목 수급 상세: 외국인·기관·개인·프로그램 순매수의 연속 일수(+매수/−매도)와 1·5·10·20일 합계(백만원),
+    외국인 보유율, 최근 10거래일 표. 당일분은 장 마감 후 확정."""
+    c = _code(code)
+
+    def work():
+        cl = _client()
+        inv = _cached(300, ("investor", c), lambda: cl.investor(c)).dropna(subset=["foreign_amt"])
+        prog = _cached(300, ("program", c), lambda: cl.program_daily(c))
+        price = _cached(20, ("price", c), lambda: cl.price(c))
+        table = inv[["close", "foreign_amt", "inst_amt", "retail_amt"]].join(prog[["program_net_amt"]], how="left")
+        return {"code": c, "foreign_holding_pct": price.get("foreign_pct"), **flow_summary(inv, prog),
+                "last_10d": _csv(table.iloc[-10:])}
+
+    return await _run(work)
+
+
+FLOW_MKT = {"ALL": "0000", "KOSPI": "0001", "KOSDAQ": "1001"}
+FLOW_WHO = {"both": "0", "foreign": "1", "inst": "2"}
+
+
+@mcp.tool()
+async def kis_flow_rank(who: str = "foreign", side: str = "buy", market: str = "ALL", by: str = "amount", limit: int = 20) -> dict:
+    """외국인·기관 순매수(또는 순매도) 상위 종목 (오늘, 장중 가집계 → 마감 후 확정치와 다를 수 있음).
+    who: foreign / inst / both, side: buy / sell, market: ALL / KOSPI / KOSDAQ, by: amount(금액) / qty(수량). 금액 백만원."""
+    m, w = FLOW_MKT.get(market.upper()), FLOW_WHO.get(who.lower())
+    if m is None or w is None or side not in ("buy", "sell") or by not in ("amount", "qty"):
+        raise ValueError("who: foreign/inst/both, side: buy/sell, market: ALL/KOSPI/KOSDAQ, by: amount/qty")
+    srt, b = ("0" if side == "buy" else "1"), ("1" if by == "amount" else "0")
+    rows = await _run(lambda: _cached(120, ("fi_rank", m, w, srt, b), lambda: _client().foreign_inst_rank(m, w, srt, b)))
+    return {"who": who, "side": side, "market": market.upper(), "by": by, "unit": "백만원",
+            "items": rows[:max(1, min(int(limit), 30))]}
+
+
+@mcp.tool()
 async def kis_minute(code: str, day: str = "") -> str:
     """국내 종목 1분봉 (CSV). day 비우면 당일, YYYY-MM-DD면 그날(최근 1년)."""
     import datetime as dt
@@ -172,11 +210,12 @@ async def kis_analyze(code: str) -> dict:
             idx_name = market_index(price.get("market"))
             out = {"price": price, "technical": summarize(f_df.result(), f_idx[idx_name].result(), idx_name)}
         try:
-            inv = f_inv.result()
-            inv = inv.dropna(subset=["foreign_amt"])
-            out["flows_amt_million_krw"] = {
-                f"{k}_{n}d": float(inv[f"{k}_amt"].iloc[-n:].sum()) for k in ("foreign", "inst", "retail") for n in (5, 20)}
-            out["flows_last_date"] = inv.index[-1].strftime("%Y-%m-%d") if len(inv) else None
+            prog = None
+            try:
+                prog = _cached(300, ("program", c), lambda: cl.program_daily(c))
+            except KisError:
+                pass
+            out["flows"] = flow_summary(f_inv.result().dropna(subset=["foreign_amt"]), prog)
         except KisError as e:
             out["flows_warning"] = f"수급 조회 실패 {e.msg_cd}"
         return out
@@ -213,6 +252,40 @@ async def kis_us_analyze(symbol: str, exchange: str = "NAS") -> dict:
         return {"price": price, "technical": summarize(df)}
 
     return await _run(work)
+
+
+# ---------- 스크리너 결과 (Claude판 국장 스캔) ----------
+async def _srun(fn, *a):
+    try:
+        return await anyio.to_thread.run_sync(lambda: fn(*a))
+    except requests.RequestException as e:
+        raise ValueError(f"스캔 결과를 읽지 못함: {type(e).__name__}") from None
+
+
+@mcp.tool()
+async def screener_today(date: str = "", tier: str = "picks", limit: int = 10) -> dict:
+    """Claude판 국장 스캔 결과 목록. tier: picks(오늘 픽) / watch(관심) / near(다음 순위). date 비우면 최신 (YYYY-MM-DD).
+    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/2R 목표·전날 대비 + 시장 국면."""
+    return await _srun(scr.today, date, tier, limit)
+
+
+@mcp.tool()
+async def screener_stock(code: str, date: str = "") -> dict:
+    """한 종목이 스캔에서 어디(픽·관심·다음 순위)에 있는지, 픽이면 전체 근거·점수 구성, 픽에서 빠졌으면 이유,
+    최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용."""
+    return await _srun(scr.stock, _code(code), date)
+
+
+@mcp.tool()
+async def screener_changes(date: str = "") -> dict:
+    """직전 스캔 대비 바뀐 것: 신규·상향·하향·유지 종목과 픽에서 빠진 종목·이유."""
+    return await _srun(scr.changes, date)
+
+
+@mcp.tool()
+async def screener_performance() -> dict:
+    """실제 승률(픽·관심, 기법·진입 종류별), 진행 중·대기 중 기록, 최근 종료 기록, 세 판 비교."""
+    return await _srun(scr.performance)
 
 
 # ---------- 접속 비밀값 확인 ----------

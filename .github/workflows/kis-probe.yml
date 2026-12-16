@@ -43,7 +43,9 @@ jobs:
       - name: 엔드포인트별 시험 (매핑표 근거)
         if: ${{ env.KIS_APP_KEY != '' }}
         env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
-        run: python -m kis selftest
+        run: |
+          python -m kis selftest
+          python -m kis rawkeys
       - name: 원격 MCP 서버 실데이터 시험
         if: ${{ env.KIS_APP_KEY != '' }}
         env: { KIS_CACHE_DIR: "${{ runner.temp }}/kis" }
