@@ -96,12 +96,24 @@ def _followup(rep: dict, code: str) -> dict | None:
     return next((x for x in ((rep.get("breakout_check") or {}).get("items") or []) if x.get("code") == code), None)
 
 
+def _breakout(p: dict) -> dict | None:
+    """돌파 기준선. 새 리포트는 p['breakout'], 그 전 리포트는 돌파 셋업 피벗(EP 제외) 중 최댓값."""
+    if p.get("breakout"):
+        return p["breakout"]
+    xs = [x for x in p.get("setups") or [] if x.get("kind") == "돌파" and x.get("pivot")
+          and not str(x.get("setup", "")).startswith("EP")]
+    if not xs:
+        return None
+    x = max(xs, key=lambda x: x["pivot"])
+    return {"level": round(x["pivot"]), "setup": x.get("setup"), "method": x.get("method")}
+
+
 def pending_breakouts(rep: dict) -> list[dict]:
     """이 스캔의 돌파 종목(픽·관심) 중 기준선이 있는 것: 다음 거래일 종가로 실패 여부를 본다."""
     out = []
     for tier, key in (("픽", "picks"), ("관심", "watch")):
         for i, p in enumerate(rep.get(key) or []):
-            b = p.get("breakout")
+            b = _breakout(p)
             if b:
                 out.append({"code": p["code"], "name": p.get("name"), "tier": tier, "rank": i + 1, **b})
     return out
@@ -116,7 +128,7 @@ def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: fl
         "kinds": _kinds(p), "methods": p.get("methods"), "setup": p.get("main_setup"), "rs": p.get("rs"),
         "summary": (p.get("evidence") or {}).get("summary") or p.get("summary"),
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
-        "breakout": p.get("breakout"), "breakout_followup": _followup(rep, p["code"]),
+        "breakout": _breakout(p), "breakout_followup": _followup(rep, p["code"]),
         "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
     }
 

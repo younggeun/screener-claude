@@ -37,3 +37,12 @@ def test_today_rows_carry_checks_breakout_and_sizing(monkeypatch):
                                            "level": 92000, "setup": "55일 신고가 돌파", "method": "터틀"}]
     st = scr.stock("448900")
     assert st["breakout_followup"]["status"] == "실패" and st["detail"]["checklist"] == ck
+
+
+def test_breakout_from_setups_for_older_reports():
+    old = {"code": "448900", "name": "한국피아이엠", "setups": [
+        {"kind": "돌파", "setup": "EP 당일", "method": "쿨라메기", "pivot": 98400.0},
+        {"kind": "돌파", "setup": "55일 신고가 돌파", "method": "터틀", "pivot": 92000.0}]}
+    assert scr._breakout(old) == {"level": 92000, "setup": "55일 신고가 돌파", "method": "터틀"}
+    assert scr.pending_breakouts({"picks": [old]})[0]["level"] == 92000
+    assert scr._breakout({"setups": [{"kind": "눌림", "setup": "10일선 눌림", "pivot": 1}]}) is None
