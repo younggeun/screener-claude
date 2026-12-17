@@ -1,0 +1,29 @@
+name: replay-check
+on:
+  push:
+    branches: [claude/kind-planck-nxh4ot]
+    paths: [tools/replay.py, .github/workflows/replay.yml]
+  workflow_dispatch:
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: ohlcv-none
+          restore-keys: ohlcv-
+      - run: |
+          git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
+          ls -la cache
+          git worktree add old 06383dc
+          echo "--- 어제 실제 스캔 코드(06383dc) + 새 캐시"
+          for d in 2026-12-16 2026-12-17; do (cd old && PYTHONPATH=. python -u ../tools/replay.py --cache ../cache/ohlcv-krx.pkl.gz --hist ../site/data/hist.json --until $d) | grep -E "===|픽:|셋업" || true; done
+          echo "--- 지금 코드 + 새 캐시"
+          for d in 2026-12-17; do PYTHONPATH=. python -u tools/replay.py --cache cache/ohlcv-krx.pkl.gz --hist site/data/hist.json --until $d | grep -E "===|픽:|셋업|BELOW_JSON"; done

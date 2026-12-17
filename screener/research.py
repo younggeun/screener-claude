@@ -32,7 +32,8 @@ from . import data, scan
 from .indicators import adr_pct, sma
 
 COST = B.COST
-EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10")
+EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10", "t1", "t3", "r1_5", "r15_5")
+SHORT = ("t1", "t3", "r1_5", "r15_5")   # 단타: 다음날 종가 · 3일 종가 · 1R/5일 · 1.5R/5일 (모두 손절 포함)
 G = B.G
 
 
@@ -82,7 +83,8 @@ def exits(df: pd.DataFrame, ma10: pd.Series, i: int, stop0: float) -> dict | Non
         return got + rest * R(c[i + hold])
 
     out = {"r3": target(3, 20), "r2": target(2, 20), "r3_10": target(3, 10), "be_r3": target(3, 20, True),
-           "half": trail(True), "ma10": trail(False), "stop_pct": round(sp, 2)}
+           "half": trail(True), "ma10": trail(False), "stop_pct": round(sp, 2),
+           "t1": target(99, 1), "t3": target(99, 3), "r1_5": target(1, 5), "r15_5": target(1.5, 5)}
     if any(out[k] is None for k in EXITS):
         return None
     # 겹침 판단용: r3 규칙이 끝난 날 (backtest와 같은 기준)
@@ -104,17 +106,25 @@ def _base(x):
 
 
 STRATS = {
-    "S0 현재": dict(),
+    "S0 1.1 (거르기 없음)": dict(),
     "S1 손절≥3%·고점−15%": dict(min_stop=3, near_high=-15),
     "S2 S1+EP당일·20일선 제외": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림")),
     "S3 S2+10일선은 템플릿7+": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7),
     "S4 S1+돌파만": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",)),
     "S5 S4+거래량≤5배": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",), max_vol=5),
-    "S6 S3+거래량≤5배": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
+    "S6 = 1.3 현재 (S3+거래량≤5배)": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
 }
+# 시장 필터 (지수 기준, 신규 진입만 막음): 200일선 위 / 50일선 상승 / 국면 공격(100%)만
+MKT = {"M1 지수>200일선": ("above200",), "M2 지수 50일선 상승": ("ma50_up",),
+       "M3 국면 공격만": ("attack",), "M4 200일선 위+50일선 상승": ("above200", "ma50_up")}
+for _b in ("S6 = 1.3 현재 (S3+거래량≤5배)", "S5 S4+거래량≤5배"):
+    for _m, _need in MKT.items():
+        STRATS[f"{_b[:2]}+{_m}"] = STRATS[_b] | {"mkt": _need}
 
 
 def pick(setups: list[dict], feat: dict, close: float, rule: dict):
+    if any(not feat.get(k) for k in rule.get("mkt", ())):
+        return None
     if rule.get("near_high") is not None and (feat["from_high"] is None or feat["from_high"] < rule["near_high"]):
         return None
     if rule.get("max_vol") and feat["vol_x"] and feat["vol_x"] > rule["max_vol"]:
@@ -127,10 +137,26 @@ def pick(setups: list[dict], feat: dict, close: float, rule: dict):
             continue
         if rule.get("pull_tt") and _base(x) in PULL and feat["tt"] < rule["pull_tt"]:
             continue
-        rp = scan.risk_plan(x, close, 1.0)
+        rp = scan.risk_plan(x, close, 1.0, rule.get("min_stop", 0.0))
         if rp and rp["stop_pct"] >= rule.get("min_stop", 0):
             ok.append((rp, x))
     return min(ok, key=lambda p: p[0]["stop_pct"]) if ok else None
+
+
+def _plan0(setups: list[dict], close: float):
+    """1.1과 같은 계획: 진입 가능한 셋업 중 손절폭 가장 좁은 것 (손절 하한 없음, 상한 8%)."""
+    plans = [(scan.risk_plan(x, close, 1.0, 0.0), x) for x in setups if x["kind"] in ("돌파", "눌림")]
+    plans = [p for p in plans if p[0]]
+    return min(plans, key=lambda p: p[0]["stop_pct"]) if plans else None
+
+
+# 시장 구간 (KOSPI 기준 대략): 금리인상 하락장이 핵심
+PERIODS = [("2021H2 고점·하락 시작", "2021-07-01", "2021-12-31"),
+           ("2022 금리인상 하락장", "2022-01-01", "2022-10-31"),
+           ("2022-11~2023 반등·박스", "2022-11-01", "2023-12-31"),
+           ("2024", "2024-01-01", "2024-12-31"),
+           ("2025", "2025-01-01", "2025-12-31"),
+           ("2026", "2026-01-01", "2026-12-31")]
 
 
 def walk(code: str) -> list[dict]:
@@ -160,19 +186,25 @@ def walk(code: str) -> list[dict]:
         ctx = {"rs": {code: None if pd.isna(r) else int(r)}, "leaders": {code} if leader.iloc[i] else set(),
                "regimes": {meta["market"]: {"size": 1.0}}, "index": G["index"]}
         try:
-            s = scan.analyse(code, meta, sub, ctx)
+            s = scan.analyse(code, meta, sub, ctx, strict=False)   # 1.1 신호 전부 → 전략별 거르기는 pick()에서
         except Exception:  # noqa: BLE001
             continue
         if not s:
             continue
         size = P["regime"][meta["market"]].get(d, 1.0)
+        mk = G["mkt"][meta["market"]]
         feat = {"code": code, "market": meta["market"], "date": d.strftime("%Y-%m-%d"), "size": size,
                 "rs": None if pd.isna(r) else int(r), "leader": bool(leader.iloc[i]), "ep40": bool(ep40.iloc[i]),
                 "ep_today": bool(ep.iloc[i]), "vol_x": round(float(v.iloc[i] / vol50.iloc[i]), 2) if vol50.iloc[i] else None,
                 "ma20_gap": round(float((c.iloc[i] / ma20.iloc[i] - 1) * 100), 2),
                 "ma50_gap": round(float((c.iloc[i] / ma50.iloc[i] - 1) * 100), 2),
                 "from_high": round(float((c.iloc[i] / hi252.iloc[i] - 1) * 100), 2) if not pd.isna(hi252.iloc[i]) else None,
-                "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"])}
+                "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"]),
+                "above200": bool(mk["above200"].get(d, False)), "ma50_up": bool(mk["ma50_up"].get(d, False)),
+                "attack": size >= 1,
+                "ret5": round(float((c.iloc[i] / c.iloc[i - 5] - 1) * 100), 2),
+                "gap_up": bool(df["open"].iloc[i] > df["high"].iloc[i - 1]),
+                "close_hi": bool(clv.iloc[i] >= 0.8)}
         for name, rule in STRATS.items():
             key = "S:" + name
             if open_until.get(key, -1) >= i:
@@ -190,7 +222,7 @@ def walk(code: str) -> list[dict]:
         for who, setups in groups.items():
             if open_until.get(who, -1) >= i:
                 continue
-            p = B._plan(setups, float(c.iloc[i]), 1.0)
+            p = _plan0(setups, float(c.iloc[i]))
             if not p:
                 continue
             x = exits(df, ma10, i, p[0]["stop"])
@@ -199,6 +231,165 @@ def walk(code: str) -> list[dict]:
             open_until[who] = x.pop("end")
             out.append(feat | {"who": who, "setup": p[1]["setup"].replace(" (EP 후)", ""), "after_ep": "(EP 후)" in p[1]["setup"],
                                "method": p[1]["method"], "kind": p[1]["kind"], **x})
+    return out
+
+
+MIN_D, MIN_V, MIN_R = 80, 40, 0.10
+
+
+def _scan_combos(t, combos, disc, val) -> list[dict]:
+    out = []
+    for name, m in combos.items():
+        d, v = t[disc & m], t[val & m]
+        if len(d) < MIN_D or len(v) < MIN_V:
+            continue
+        for ex in SHORT:
+            dm, vm = float(d[ex].mean()), float(v[ex].mean())
+            if dm >= MIN_R and vm >= MIN_R:
+                out.append({"조건": name, "청산": ex, "발견": {"n": len(d), "R": round(dm, 3), "승률": round(float((d[ex] > 0).mean() * 100), 1)},
+                            "검증": {"n": len(v), "R": round(vm, 3), "승률": round(float((v[ex] > 0).mean() * 100), 1)}})
+    return out
+
+
+def bear_study(rows: list[dict]) -> dict:
+    """지수 200일선 아래 날의 신호만: 특징 조건별 단타 기대값. 발견(~2022) / 검증(2023~) 둘 다 보고, 둘 다 플러스인 것만 후보."""
+    t = pd.DataFrame(rows)
+    t = t[(t["who"] == "전체") & (~t["above200"])].copy()
+    fh = t["from_high"].fillna(-100)
+    conds = {
+        "전체": t["code"].notna(), "RS 90+": t["rs"].fillna(0) >= 90, "RS 95+": t["rs"].fillna(0) >= 95,
+        "주도주": t["leader"], "고점 −10% 안": fh >= -10, "고점 −25% 밖": fh < -25,
+        "돌파": t["kind"] == "돌파", "눌림": t["kind"] == "눌림", "EP 당일": t["ep_today"],
+        "EP 이후": t["after_ep"], "거래량 2배+": t["vol_x"].fillna(0) >= 2, "거래량 5배+": t["vol_x"].fillna(0) >= 5,
+        "손절 3% 미만": t["stop_pct"] < 3, "손절 5% 이상": t["stop_pct"] >= 5,
+        "템플릿 6+": t["tt"] >= 6, "템플릿 3 이하": t["tt"] <= 3,
+        "5일 +10% 이상": t["ret5"] >= 10, "5일 하락": t["ret5"] < 0, "갭상승": t["gap_up"], "종가 고가권": t["close_hi"],
+        "20일선 아래": t["ma20_gap"] < 0, "50일선 위": t["ma50_gap"] > 0, "국면 방어": t["size"] <= 0,
+        "50일선 상승(지수)": t["ma50_up"],
+    }
+    keys = list(conds)
+    combos = {k: conds[k] for k in keys}
+    for a in range(1, len(keys)):
+        for b in range(a + 1, len(keys)):
+            combos[f"{keys[a]} & {keys[b]}"] = conds[keys[a]] & conds[keys[b]]
+    disc, val = t["date"] <= "2022-12-31", t["date"] >= "2023-01-01"
+    out, cands = {"전체": {"발견": None, "검증": None}}, []
+    found = _scan_combos(t, combos, disc, val)
+    # 우연 기준: 같은 기간 안에서 청산 결과를 무작위로 섞어 5번 돌렸을 때 기준을 넘는 조합 수 (진짜가 이보다 확실히 많아야 의미)
+    rng = np.random.default_rng(7)
+    noise = []
+    for _ in range(5):
+        sh = t.copy()
+        for msk in (disc, val):
+            idx = sh.index[msk]
+            sh.loc[idx, list(SHORT)] = sh.loc[idx, list(SHORT)].to_numpy()[rng.permutation(len(idx))]
+        noise.append(len(_scan_combos(sh, combos, disc, val)))
+
+    def st(x):
+        return {"n": int(len(x)), **{k: round(float(x[k].mean()), 3) for k in SHORT + ("r3", "ma10")},
+                "win_t3": round(float((x["t3"] > 0).mean() * 100), 1)} if len(x) else {"n": 0}
+    out["전체"] = {"발견": st(t[disc]), "검증": st(t[val])}
+    found.sort(key=lambda c: -min(c["발견"]["R"], c["검증"]["R"]))
+    out["후보"] = found[:40]
+    out["후보 수"] = len(found)
+    out["우연 기준 후보 수(5회)"] = noise
+    out["n_시험"] = len(combos) * len(SHORT)
+    out["기준"] = f"발견 n≥{MIN_D}·검증 n≥{MIN_V}, 두 기간 모두 R ≥ {MIN_R}"
+    for k in ("RS 90+", "고점 −10% 안", "돌파", "눌림", "EP 당일", "국면 방어", "5일 하락"):
+        out[k] = {"발견": st(t[disc & conds[k]]), "검증": st(t[val & conds[k]])}
+    return out
+
+
+# ---------------- A. 국면별 청산: 신호일 지수가 200일선 위면 추세 추적, 아래면 짧게 ----------------
+EXIT_COMBOS = {"모두 3R": ("r3", "r3"), "모두 10일선": ("ma10", "ma10"), "모두 절반익절": ("half", "half"),
+               "위 10일선 / 아래 2R": ("ma10", "r2"), "위 10일선 / 아래 1R·5일": ("ma10", "r1_5"),
+               "위 10일선 / 아래 3일": ("ma10", "t3"), "위 10일선 / 아래 1.5R·5일": ("ma10", "r15_5"),
+               "위 절반익절 / 아래 2R": ("half", "r2"), "위 10일선 / 아래 진입 안 함": ("ma10", None)}
+
+
+def exit_by_regime(rows: list[dict]) -> dict:
+    """같은 신호(겹침 판단은 3R 기준 그대로)에 청산만 국면별로 바꿨을 때. 구간별 총 R·건당 R."""
+    t = pd.DataFrame(rows)
+    out = {}
+    for strat in ("S6 = 1.3 현재 (S3+거래량≤5배)", "S5 S4+거래량≤5배"):
+        g = t[(t["who"] == "S:" + strat) & (t["size"] > 0)]
+        res = {}
+        for name, (up, dn) in EXIT_COMBOS.items():
+            r = np.where(g["above200"], g[up], g[dn] if dn else np.nan)
+            x = pd.Series(r, index=g.index).dropna()
+            dd = g.loc[x.index, "date"]
+            per = {}
+            for pn, a, b in PERIODS:
+                m = (dd >= a) & (dd <= b)
+                if m.any():
+                    per[pn] = {"n": int(m.sum()), "합": round(float(x[m].sum()), 1), "건당": round(float(x[m].mean()), 3)}
+            eq = x.loc[dd.sort_values().index].cumsum()
+            res[name] = {"n": int(len(x)), "합": round(float(x.sum()), 1), "건당": round(float(x.mean()), 3),
+                         "승률": round(float((x > 0).mean() * 100), 1),
+                         "최대낙폭R": round(float((eq.cummax() - eq).max()), 1), "구간": per}
+        out[strat] = res
+    return out
+
+
+# ---------------- C. 조정장에서 버틴 종목이 바닥 이후 더 오르나 ----------------
+def _troughs(ic: pd.Series, drop: float = 15.0, rise: float = 15.0) -> list[pd.Timestamp]:
+    """지수가 직전 고점 대비 drop% 넘게 빠졌다가, 저점에서 rise% 넘게 오른 저점들."""
+    out, peak, low, low_d = [], ic.iloc[0], ic.iloc[0], ic.index[0]
+    state = "up"
+    for d, v in ic.items():
+        if state == "up":
+            peak = max(peak, v)
+            if v <= peak * (1 - drop / 100):
+                state, low, low_d = "down", v, d
+        else:
+            if v < low:
+                low, low_d = v, d
+            if v >= low * (1 + rise / 100):
+                out.append(low_d)
+                state, peak = "up", v
+    return out
+
+
+def survivors(rows: list[dict], prices: dict, meta: dict, index: dict) -> dict:
+    """저점 T에서: (a) 52주 고점 −15% 안을 지킨 종목, (b) T 전 60거래일 안에 1.3 신호가 난 종목, (c) 나머지.
+    T 이후 63·126거래일 수익률 중앙값·지수 이긴 비율. 거래대금 기준 통과 종목만."""
+    t = pd.DataFrame(rows)
+    sig = t[t["who"] == "S:S6 = 1.3 현재 (S3+거래량≤5배)"][["code", "date"]]
+    out = {}
+    for m, idx in index.items():
+        ic = idx["close"]
+        for T in _troughs(ic):
+            if T < G["test0"]:
+                continue
+            pos = ic.index.get_loc(T)
+            if pos + 63 >= len(ic):
+                continue
+            t60 = ic.index[max(0, pos - 60)].strftime("%Y-%m-%d")
+            s_codes = set(sig[(sig["date"] >= t60) & (sig["date"] <= T.strftime("%Y-%m-%d"))]["code"])
+            res = {"near": [], "signal": [], "rest": []}
+            idx_r = {h: float(ic.iloc[min(pos + h, len(ic) - 1)] / ic.iloc[pos] - 1) * 100 for h in (63, 126)}
+            for code, df in prices.items():
+                if meta[code]["market"] != m or T not in df.index:
+                    continue
+                i = df.index.get_loc(T)
+                if i < 252 or i + 63 >= len(df):
+                    continue
+                c = df["close"]
+                if float((c * df["volume"]).iloc[i - 19:i + 1].mean()) < (C.LIQ_KOSPI if m == "KOSPI" else C.LIQ_KOSDAQ):
+                    continue
+                fh = (c.iloc[i] / df["high"].iloc[i - 251:i + 1].max() - 1) * 100
+                r = {h: float(c.iloc[min(i + h, len(c) - 1)] / c.iloc[i] - 1) * 100 for h in (63, 126) if i + h < len(c)}
+                grp = "signal" if code in s_codes else "near" if fh >= -15 else "rest"
+                res[grp].append(r)
+            summ = {}
+            for g, lst in res.items():
+                if not lst:
+                    continue
+                d = pd.DataFrame(lst)
+                summ[g] = {"n": len(d)} | {f"{h}일 중앙값%": round(float(d[h].median()), 1) for h in d.columns} \
+                    | {f"{h}일 지수 이김%": round(float((d[h] > idx_r[h]).mean() * 100), 1) for h in d.columns} \
+                    | {f"{h}일 +50% 이상%": round(float((d[h] >= 50).mean() * 100), 1) for h in d.columns}
+            out[f"{m} {T.strftime('%Y-%m-%d')}"] = {"지수": {f"{h}일%": round(v, 1) for h, v in idx_r.items()}, **summ}
     return out
 
 
@@ -254,7 +445,9 @@ def summarize(rows: list[dict]) -> dict:
                                               if (g["date"].str[:4] == y).any()},
                             "per_year_r3": {y: round(float(g[g["date"].str[:4] == y]["r3"].mean()), 3) for y in yrs
                                             if (g["date"].str[:4] == y).any()},
-                            "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20}}
+                            "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20},
+                            "by_period": {name: stats(g[(g["date"] >= a) & (g["date"] <= b)])
+                                          for name, a, b in PERIODS if ((g["date"] >= a) & (g["date"] <= b)).any()}}
              for k, g in st.groupby("who")}
     return {
         "strategies": strat,
@@ -293,7 +486,11 @@ def run(bars: int, procs: int) -> tuple[dict, list[dict]]:
                 prices[code] = df
     days = index["KOSPI"].index
     test0 = days[min(B.WARMUP, len(days) - 1)]
-    G.update({"prices": prices, "meta": meta, "index": index, "test0": test0,
+    mkt = {}
+    for m, idx in index.items():
+        ic = idx["close"]; m50 = sma(ic, 50); m200 = sma(ic, 200)
+        mkt[m] = {"above200": (ic > m200).to_dict(), "ma50_up": (m50 > m50.shift(5)).to_dict()}
+    G.update({"prices": prices, "meta": meta, "index": index, "test0": test0, "mkt": mkt,
               "panels": B.panels(prices, meta, index, days[days >= test0])})
     t1 = time.time()
     rows: list[dict] = []
@@ -301,6 +498,9 @@ def run(bars: int, procs: int) -> tuple[dict, list[dict]]:
         for res in pool.imap_unordered(walk, list(prices), chunksize=8):
             rows += res
     rep = summarize(rows)
+    rep["bear"] = bear_study(rows)
+    rep["exit_by_regime"] = exit_by_regime(rows)
+    rep["survivors"] = survivors(rows, prices, meta, index)
     rep["seconds"] = {"fetch": round(t1 - t0), "walk": round(time.time() - t1)}
     rep["stocks"] = len(prices)
     return rep, rows
