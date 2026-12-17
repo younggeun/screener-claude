@@ -9,6 +9,8 @@ import fcntl
 import hashlib
 import json
 import os
+import random
+import sys
 import threading
 import time
 from pathlib import Path
@@ -95,8 +97,9 @@ class KisClient:
             raise KisError("config", None, "BAD_ENV", f"KIS_ENV must be prod|paper (got {self.env!r})")
         self.base = BASE[self.env]
         self.cache_dir = Path(cache_dir or os.environ.get("KIS_CACHE_DIR") or Path.home() / ".cache" / "kis")
-        self._interval = 1.0 / (rate or RATE[self.env])
+        self._base_interval = self._interval = 1.0 / (rate or RATE[self.env])
         self._next = 0.0
+        self.rate_hits = 0                 # 초당 한도 거절(EGW00201) 횟수
         self._rate_lock = threading.Lock()
         self._token: str | None = None
         self._token_exp = 0.0
@@ -169,13 +172,27 @@ class KisClient:
         if t > now:
             time.sleep(t - now)
 
+    def _paced(self, hit: bool) -> None:
+        """한도 거절이 나면 전체 호출 간격을 넓히고(최대 초당 2건), 성공이 이어지면 천천히 원래대로."""
+        with self._rate_lock:
+            if hit:
+                self.rate_hits += 1
+                self._interval = min(0.5, self._interval * 2)
+                self._next = max(self._next, time.monotonic() + self._interval)
+                n = self.rate_hits
+            else:
+                self._interval = max(self._base_interval, self._interval * 0.97)
+                return
+        if n == 1 or n % 50 == 0:
+            print(f"[한투] 초당 한도 거절 누적 {n}회 → 호출 간격 {self._interval:.2f}s", file=sys.stderr, flush=True)
+
     def get(self, path: str, params: dict, tr_cont: str = "") -> tuple[dict, dict]:
         """조회 GET. (응답 JSON, 응답 헤더) 반환. ALLOWED_GET 밖의 경로는 거부."""
         tr_id = ALLOWED_GET.get(path)
         if tr_id is None:
             raise KisError(path, None, "NOT_ALLOWED", "조회 전용 클라이언트: 허용 목록 밖 경로")
         last: KisError | None = None
-        for attempt in range(4):
+        for attempt in range(6):
             self._wait()
             headers = {
                 "content-type": "application/json; charset=utf-8",
@@ -192,11 +209,13 @@ class KisClient:
             self.calls += 1
             j = _json(r)
             if r.status_code == 200 and j.get("rt_cd") == "0":
+                self._paced(False)
                 return j, dict(r.headers)
             last = KisError(path, r.status_code, j.get("msg_cd", j.get("error_code", "")),
                             j.get("msg1", j.get("error_description", "")))
             if last.msg_cd in RATE_LIMIT_MSG:
-                time.sleep(0.5 * (attempt + 1))
+                self._paced(True)
+                time.sleep(0.3 * (attempt + 1) + random.random() * 0.3)
                 continue
             if last.msg_cd in TOKEN_EXPIRED_MSG:
                 continue

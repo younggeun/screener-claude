@@ -300,3 +300,14 @@ def test_windows_refetch_when_window_full(client):
     dates = {r["stck_bsop_date"] for r in rows}
     want = {d.strftime("%Y%m%d") for d in pd.bdate_range("2025-01-01", "2025-12-31")}
     assert want <= dates
+
+
+def test_rate_limit_slows_then_recovers(client, monkeypatch):
+    monkeypatch.setattr("kis.client.time.sleep", lambda s: None)
+    base = client._interval
+    client.session.fail_next = [Resp(500, {"rt_cd": "1", "msg_cd": "EGW00201", "msg1": "초당 거래건수를 초과하였습니다."})] * 4
+    assert client.price("005930")["price"] == 70000          # 4번 거절돼도 6번 안에 성공
+    assert client.rate_hits == 4 and client._interval > base  # 간격이 넓어짐
+    for _ in range(200):
+        client._paced(False)
+    assert client._interval == base                          # 성공이 이어지면 원래대로

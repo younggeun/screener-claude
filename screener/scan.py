@@ -190,12 +190,15 @@ class Laps:
         self.t = now
 
 
-def _kis_calls() -> int:
+def _kis_calls() -> str:
     try:
         import kis
-        return kis.get_client().calls if kis.available() else 0
+        if not kis.available():
+            return "0"
+        c = kis.get_client()
+        return f"{c.calls} (초당 한도 거절 {c.rate_hits})"
     except Exception:  # noqa: BLE001
-        return 0
+        return "0"
 
 
 def run(out: Path, cache: Path, force: bool = False) -> dict:
