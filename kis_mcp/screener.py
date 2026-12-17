@@ -63,7 +63,51 @@ def regime_brief(rep: dict) -> dict:
     return out
 
 
-def pick_row(rep: dict, p: dict, rank: int) -> dict:
+COST_PCT = 0.25   # 왕복 비용 % (거래세·수수료·슬리피지). 스크리너 과거 검증과 같은 값. 정액 수수료는 없음으로 봄
+
+
+def shares(risk: dict | None, budget: float, cost_pct: float = COST_PCT) -> dict | None:
+    """손실 한도 기준 주수 = floor(손실 한도 / 주당 손실), 주당 손실 = |진입 − 손절| + 진입가 × 왕복 비용."""
+    if not budget or budget <= 0 or not risk or not risk.get("entry") or risk.get("stop") is None:
+        return None
+    e, st = float(risk["entry"]), float(risk["stop"])
+    per = abs(e - st) + e * max(cost_pct, 0) / 100
+    if per <= 0:
+        return None
+    n = int(budget // per)
+    return {"shares": n, "per_share_loss": round(per, 1), "max_loss": round(n * per), "amount": round(n * e),
+            "budget": round(budget), "cost_pct": cost_pct,
+            "note": None if n else "손실 한도가 1주 손실보다 작아 0주"}
+
+
+def checks_brief(p: dict) -> dict | None:
+    """조건 체크표 요약: 통과·실패·모름 개수와 실패·모름 조건 이름."""
+    ck = p.get("checklist")
+    if ck:
+        rows = [(g["title"], i) for g in ck["groups"] for i in g["items"]]
+        return {**ck["counts"],
+                "failed": [f"{i['label']} ({i['value']})" for _, i in rows if i["status"] == "fail"],
+                "unknown": [i["label"] for _, i in rows if i["status"] == "unknown"]}
+    c = p.get("check_counts")
+    return dict(c) if c else None
+
+
+def _followup(rep: dict, code: str) -> dict | None:
+    return next((x for x in ((rep.get("breakout_check") or {}).get("items") or []) if x.get("code") == code), None)
+
+
+def pending_breakouts(rep: dict) -> list[dict]:
+    """이 스캔의 돌파 종목(픽·관심) 중 기준선이 있는 것: 다음 거래일 종가로 실패 여부를 본다."""
+    out = []
+    for tier, key in (("픽", "picks"), ("관심", "watch")):
+        for i, p in enumerate(rep.get(key) or []):
+            b = p.get("breakout")
+            if b:
+                out.append({"code": p["code"], "name": p.get("name"), "tier": tier, "rank": i + 1, **b})
+    return out
+
+
+def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: float = COST_PCT) -> dict:
     score = p.get("score")
     return {
         "rank": rank, "code": p["code"], "name": p.get("name"), "market": p.get("market"), "close": p.get("close"),
@@ -72,10 +116,13 @@ def pick_row(rep: dict, p: dict, rank: int) -> dict:
         "kinds": _kinds(p), "methods": p.get("methods"), "setup": p.get("main_setup"), "rs": p.get("rs"),
         "summary": (p.get("evidence") or {}).get("summary") or p.get("summary"),
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
+        "breakout": p.get("breakout"), "breakout_followup": _followup(rep, p["code"]),
+        "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
     }
 
 
-def today(date: str = "", tier: str = "picks", limit: int = 10) -> dict:
+def today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,
+          cost_pct: float = COST_PCT) -> dict:
     rep = report(date)
     tier = {"픽": "picks", "관심": "watch", "다음": "near", "다음 순위": "near"}.get(tier, tier)
     if tier not in ("picks", "watch", "near"):
@@ -87,13 +134,22 @@ def today(date: str = "", tier: str = "picks", limit: int = 10) -> dict:
                                                          "stage", "leader", "from_high_pct", "why")}}
                  for i, x in enumerate(rows[:limit])]
     else:
-        items = [pick_row(rep, x, i + 1) for i, x in enumerate(rows[:limit])]
+        items = [pick_row(rep, x, i + 1, loss_budget, cost_pct) for i, x in enumerate(rows[:limit])]
     return {"date": rep["date"], "generated_at": rep.get("generated_at"), "tier": tier, "total": len(rows),
             "counts": rep.get("counts"), "regime": regime_brief(rep), "items": items,
+            "breakout_check": rep.get("breakout_check"),
+            "sizing_rule": sizing_rule(loss_budget, cost_pct),
             "note": "차트 검토 순서를 정하는 참고 자료. 매수 추천 아님."}
 
 
-def stock(code: str, date: str = "", history: int = 10) -> dict:
+def sizing_rule(loss_budget: float, cost_pct: float) -> str:
+    if not loss_budget or loss_budget <= 0:
+        return "손실 한도(원)를 loss_budget으로 주면 픽마다 주수를 계산해요 (지금은 비어 있음)"
+    return (f"주수 = floor({loss_budget:,.0f}원 / 주당 손실), 주당 손실 = |진입 − 손절| + 진입가 × 왕복 비용 {cost_pct:g}%."
+            " 정액 수수료는 없음으로 봄")
+
+
+def stock(code: str, date: str = "", history: int = 10, loss_budget: float = 0, cost_pct: float = COST_PCT) -> dict:
     """한 종목이 스캔에서 어디에 있는지 + 근거 + 최근 이력 + 실제 승률 기록."""
     rep = report(date)
     out: dict = {"date": rep["date"], "code": code, "tier": None}
@@ -102,16 +158,21 @@ def stock(code: str, date: str = "", history: int = 10) -> dict:
             if x.get("code") == code:
                 out["tier"], out["rank"], out["name"] = tier, i + 1, x.get("name")
                 if tier == "picks":
-                    out["detail"] = {**pick_row(rep, x, i + 1), "evidence": (x.get("evidence") or {}).get("sections"),
+                    out["detail"] = {**pick_row(rep, x, i + 1, loss_budget, cost_pct),
+                                     "checklist": x.get("checklist"),
+                                     "evidence": (x.get("evidence") or {}).get("sections"),
                                      "score_parts": (x.get("score") or {}).get("parts"), "fund": x.get("fund"),
                                      "inst": x.get("inst"), "setups": x.get("setups")}
                 elif tier == "watch":
-                    out["detail"] = pick_row(rep, x, i + 1)
+                    out["detail"] = pick_row(rep, x, i + 1, loss_budget, cost_pct)
                 else:
                     out["detail"] = x
                 break
         if out["tier"]:
             break
+    fu = _followup(rep, code)
+    if fu:
+        out["breakout_followup"] = fu
     dropped = [d for d in ((rep.get("diff") or {}).get("dropped") or []) if d.get("code") == code]
     if dropped:
         out["dropped_from_picks"] = dropped[0]

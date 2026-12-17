@@ -89,6 +89,15 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
     if len(bo) > 12:
         lines.append(f"…외 {len(bo) - 12}종목")
 
+    bc = rep.get("breakout_check") or {}
+    done = [x for x in bc.get("items") or [] if x.get("status") in ("실패", "유지")]
+    if done:
+        fd = bc["from_date"]
+        lines += ["", f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 다음 날 종가 확인: {len(done)}종목 중 실패 {sum(x['status'] == '실패' for x in done)}"]
+        for x in done:
+            mark = "❌ 실패" if x["status"] == "실패" else "✅ 유지"
+            lines.append(f"· {x['name']} {mark} · 종가 {_w(x['next_close'])} / 기준선 {_w(x['level'])} ({x['gap_pct']:+.1f}%)")
+
     ss = sectors(sec)
     if ss:
         lines += ["", "🏭 주도 업종 (1·3개월 강도)"]

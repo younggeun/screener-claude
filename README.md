@@ -44,12 +44,21 @@ python -m screener.scan --out site --force
   - `near[]`: 다음 순위 (관심 밖으로 밀린 셋업 종목 → 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목, 최대 50개). `why`에 픽이 아닌 이유
   - `regime`: KOSPI·KOSDAQ 시장 국면
   - `watch[].kinds`, `near[].kinds`: 진입 종류(돌파·눌림·대기). 픽은 `setups[].kind`
+  - `picks[].checklist`: 조건 체크표. `counts{pass,fail,unknown}`, `groups[]{title, items[]{label, value, status pass·fail·unknown}}`. 기본 필터 · 셋업별 조건 · 추세 템플릿 · 상대강도 · 거래량·변동성 · 실적·수급·업종. unknown(데이터 없음)은 통과로 세지 않음. `watch[].check_counts`는 개수만
+  - `picks[].breakout`, `watch[].breakout`: 돌파 기준선 `{level, setup, method}` = 돌파 셋업 피벗(직전 봉까지 고가) 중 가장 높은 값, EP 제외. 돌파 셋업이 없으면 null
+  - `breakout_check`: 직전 스캔의 돌파 픽·관심이 다음 거래일 확정 종가에서 기준선을 지켰는지. `{from_date, rule, n, failed, items[]{code, name, tier, rank, setup, level, signal_close, next_date, next_close, gap_pct, status 실패·유지·확인 전}}`. 실패 종목이 픽에서 빠지면 `diff.dropped[].reason` 앞에 '돌파 실패'가 붙음 (점수·픽 선정은 그대로)
   - `diff`: 직전 스캔 대비. `prev_date`(없으면 첫 스캔), `marks{code: {status 신규·유지·상향·하향, from, rank_change, kinds_from}}`, `dropped[]`(직전 픽에서 빠진 종목과 이유)
 - `reports/DATE.charts.json`: 종목코드별 최근 120봉 `d,o,h,l,c,v`, 이평선 `ma10/20/50/200`, 표시선 `lines{entry,stop,target_2r,pivot}`, 표시점 `marks[]` (최근 30일치만 보관)
 - `arena.json`, `arena-picks.json`: 세 판 비교
 - `track.json`: 실제 승률. `groups.픽|관심.all/by_method/by_kind` = `{n, wins, win_rate, n20, pos20, avg20, open, waiting, skipped, small, pass}`, `records` 최근 150건
 - `backtest.json`(쉬는 중): 과거 검증. `regime`(방어 국면엔 진입 안 함)·`all` 각각 `전체`와 기법별 `{n, win_rate, pass, avg_win_r, avg_loss_r, expectancy_r, by_year, ...}`
 
+## MCP (`kis_mcp/`)
+- `screener_today(date, tier, limit, loss_budget=0, cost_pct=0.25)`: 픽마다 `checks`(통과·실패·모름 개수와 실패·모름 조건), `breakout`, `breakout_followup`, `sizing`. 날짜를 비우면 `breakout_live`로 오늘 장중 가격의 기준선 위·아래를 미리 보여 줌(확정은 저녁 스캔의 종가)
+- `screener_stock(code, date, loss_budget=0, cost_pct=0.25)`: `detail.checklist` 전체와 `breakout_followup`, `sizing`
+- 주수 = floor(손실 한도 / (|진입 − 손절| + 진입 × 왕복 비용%)). 손실 한도는 기본값 없음(0이면 계산 안 함), 왕복 비용 기본 0.25%(백테스트 가정), 고정 수수료 없음
+
 ## 페이지 (`docs/`)
+- 오늘 픽 위 '주수 계산'에 손실 한도·왕복 비용을 넣으면 카드마다 주수·투입 금액·손절 시 손실이 나옴 (입력값은 그 기기 localStorage에만)
 - `docs/index.html` 한 파일(휴대폰 우선). 차트는 `docs/vendor/lightweight-charts-4.2.3.js`(Apache-2.0, 펼칠 때만 불러옴)
 - `docs/`만 바꿔 main에 올리면 `deploy-page` 워크플로가 스캔 없이 gh-pages에 화면만 올린다

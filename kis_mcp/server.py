@@ -23,7 +23,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 import kis
-from kis.client import KisError
+from kis.client import KST, KisError
 
 from . import screener as scr
 from .analysis import flow_summary, summarize
@@ -448,18 +448,72 @@ async def _srun(fn, *a):
         raise ValueError(f"스캔 결과를 읽지 못함: {type(e).__name__}") from None
 
 
+def _budget(loss_budget: float, cost_pct: float) -> tuple[float, float]:
+    lb = float(loss_budget or 0)
+    if lb < 0:
+        raise ValueError("loss_budget은 0 이상 (원)")
+    cp = float(cost_pct)
+    if not 0 <= cp <= 5:
+        raise ValueError("cost_pct는 0~5 (%)")
+    return lb, cp
+
+
+async def _live_breakouts(rep_date: str) -> dict | None:
+    """최신 스캔의 돌파 종목이 오늘(다음 거래일) 지금 가격으로 기준선 위인지. 장 마감 확정 전이면 '확정 아님'."""
+    import datetime as dt
+    now = dt.datetime.now(KST)
+    if rep_date >= now.date().isoformat():
+        return None                                     # 스캔 당일: 다음 종가는 내일
+    rep = await _srun(scr.report, rep_date)
+    todo = scr.pending_breakouts(rep)
+    if not todo:
+        return None
+    cal = await kis_market_calendar()
+    if not (cal.get("today") or {}).get("open"):
+        return {"note": "오늘 휴장이라 다음 개장일 종가로 확인", "items": []}
+    hm = now.strftime("%H:%M")
+    if hm < "09:00":
+        return {"note": "장 시작 전", "items": []}
+    basis = "장중 · 확정 아님" if hm < "15:30" else "오늘 종가 · 저녁 스캔에서 확정"
+    items = []
+    for b in todo:
+        try:
+            px = await _run(lambda c=b["code"]: _cached(60, ("price", c), lambda: _client().price(c)))
+            price = px.get("price")
+        except Exception as e:  # noqa: BLE001
+            items.append({**b, "error": f"{type(e).__name__}"[:80]})
+            continue
+        items.append({**b, "price": price, "gap_pct": round((price / b["level"] - 1) * 100, 2) if price else None,
+                      "status": None if not price else ("기준선 아래" if price < b["level"] else "기준선 위")})
+    return {"from_date": rep_date, "basis": basis, "time": hm,
+            "rule": "실패 판정은 확정 종가로만. 장중 값은 미리 보기", "items": items}
+
+
 @mcp.tool()
-async def screener_today(date: str = "", tier: str = "picks", limit: int = 10) -> dict:
+async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,
+                         cost_pct: float = 0.25) -> dict:
     """Claude판 국장 스캔 결과 목록. tier: picks(오늘 픽) / watch(관심) / near(다음 순위). date 비우면 최신 (YYYY-MM-DD).
-    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/2R 목표·전날 대비 + 시장 국면."""
-    return await _srun(scr.today, date, tier, limit)
+    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/2R 목표·전날 대비 + 시장 국면.
+    checks: 조건 통과·실패·모름 개수와 실패·모름 조건. breakout: 돌파 기준선. breakout_check: 직전 스캔 돌파 픽이
+    다음 확정 종가에서 기준선을 지켰는지(실패/유지). breakout_live: 최신 스캔 돌파 픽의 오늘 가격 대비 기준선(확정 전 미리 보기).
+    loss_budget(원)을 주면 픽마다 주수(sizing) = floor(손실 한도 / (|진입−손절| + 진입가×cost_pct%))."""
+    lb, cp = _budget(loss_budget, cost_pct)
+    out = await _srun(scr.today, date, tier, limit, lb, cp)
+    if not date and tier in ("picks", "watch", "픽", "관심"):
+        try:
+            out["breakout_live"] = await _live_breakouts(out["date"])
+        except Exception as e:  # noqa: BLE001
+            out["breakout_live"] = {"error": f"{type(e).__name__}"[:80]}
+    return out
 
 
 @mcp.tool()
-async def screener_stock(code: str, date: str = "") -> dict:
-    """한 종목이 스캔에서 어디(픽·관심·다음 순위)에 있는지, 픽이면 전체 근거·점수 구성, 픽에서 빠졌으면 이유,
-    최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용."""
-    return await _srun(scr.stock, _code(code), date)
+async def screener_stock(code: str, date: str = "", loss_budget: float = 0, cost_pct: float = 0.25) -> dict:
+    """한 종목이 스캔에서 어디(픽·관심·다음 순위)에 있는지, 픽이면 전체 근거·조건 체크표(통과·실패·모름)·점수 구성,
+    픽에서 빠졌으면 이유, 돌파 다음 날 종가 확인, 최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용.
+    loss_budget(원)을 주면 주수(sizing)도 계산."""
+    lb, cp = _budget(loss_budget, cost_pct)
+    return await _srun(scr.stock, _code(code), date, 10, lb, cp)
 
 
 @mcp.tool()

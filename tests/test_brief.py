@@ -107,3 +107,11 @@ def test_health_in_brief_and_telegram():
     rg = brief.regime(rep)
     assert rg["KOSPI"]["health"]["good"] == 4 and "hist" not in rg["KOSPI"]["health"]["items"][0]
     assert "체력 코스피 양호 4·약화 1/6" in brief.telegram_text(rep, None)
+
+
+def test_telegram_breakout_followup():
+    rep = _rep() | {"breakout_check": {"from_date": "2026-12-16", "items": [
+        {"name": "한국피아이엠", "status": "실패", "next_close": 91600, "level": 92000, "gap_pct": -0.43},
+        {"name": "가", "status": "확인 전", "next_close": None, "level": 1, "gap_pct": None}]}}
+    t = brief.telegram_text(rep, None)
+    assert "12/16 돌파 다음 날 종가 확인: 1종목 중 실패 1" in t and "한국피아이엠 ❌ 실패 · 종가 91,600 / 기준선 92,000 (-0.4%)" in t

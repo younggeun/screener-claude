@@ -111,7 +111,56 @@ def test_full_run(tmp_path, monkeypatch):
     charts = json.loads((tmp_path / "site" / "reports" / f"{r['date']}.charts.json").read_text())
     ch = charts["000010"]
     assert len(ch["c"]) == 120 and ch["lines"]["stop"] == p["risk"]["stop"]
+    # 조건 체크표: 통과·실패·모름 개수가 행 수와 맞고, 셋업 조건은 실제 숫자로
+    ck = p["checklist"]
+    rows = [i for g in ck["groups"] for i in g["items"]]
+    assert sum(ck["counts"].values()) == len(rows) and all(i["status"] in ("pass", "fail", "unknown") for i in rows)
+    st = next(g for g in ck["groups"] if g["title"].startswith("셋업 · 미너비니"))
+    labels = [i["label"] for i in st["items"]]
+    assert any("직전 봉까지 고가" in x for x in labels) and any(x.startswith("거래량 ≥") for x in labels)
+    assert all(i["status"] == "pass" for i in st["items"]), st
+    assert p["breakout"] and p["breakout"]["level"] == round(next(x["pivot"] for x in p["setups"] if x["kind"] == "돌파"))
     print(json.dumps(ev, ensure_ascii=False, indent=1))
+
+
+def test_checklist_unknown_is_not_pass():
+    from screener import evidence
+    df = vcp_stock(True)
+    x = patterns.minervini_vcp(df, float(df["volume"].rolling(50).mean().iloc[-2]))
+    s = {"market": "KOSDAQ", "risk": {"stop_pct": 5.0}, "turnover_eok": 50.0, "from_high_pct": -2.0,
+         "tt": [True] * 8, "setups": [x], "main_setup": x["setup"], "rs": 90, "rs_line_lead": False,
+         "leader": True, "adr": {5: 2.0, 10: 3.0, 20: 4.0}, "adr_contracting": True, "vdu": 0.5, "updown_vol": 1.3,
+         "fund": {}, "inst": {}, "sector": None}
+    ck = evidence.checklist(df, s, {"state": "방어", "size": 0.0})
+    rows = {i["label"]: i["status"] for g in ck["groups"] for i in g["items"]}
+    assert rows["기관 20일 순매수"] == "unknown" and rows["주도 업종 (업종 지수 순위 상위 1/3)"] == "unknown"
+    assert rows["시장 국면이 신규 진입 허용"] == "fail" and rows["RS선이 주가보다 먼저 신고가"] == "fail"
+    assert ck["counts"]["unknown"] == 6
+
+
+def test_breakout_followup_hanguk_pim():
+    """한국피아이엠(448900): 12-16 종가 102,800으로 직전 55일 고가 92,000 돌파 → 12-17 종가가 92,000 아래면 실패."""
+    from screener import evidence
+    days = pd.to_datetime(["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"])
+    def df(last):
+        c = [84400, 82800, 85500, 102800, last]
+        return pd.DataFrame({"open": c, "high": [92000, 83700, 86900, 106200, 101100], "low": c, "close": c,
+                             "volume": [1] * 5}, index=days)
+    pick = {"code": "448900", "name": "한국피아이엠", "close": 102800, "risk": {"stop": 90528},
+            "setups": [{"kind": "돌파", "setup": "EP 당일", "method": "쿨라메기", "pivot": 102800},
+                       {"kind": "돌파", "setup": "55일 신고가 돌파", "method": "터틀", "pivot": 92000.0}]}
+    assert evidence.breakout_level(pick) == {"level": 92000, "setup": "55일 신고가 돌파", "method": "터틀"}
+    prev = {"date": "2026-12-16", "picks": [pick], "watch": [{"code": "000001", "name": "대기", "kinds": ["눌림"], "risk": {"stop": 1}}], "near": []}
+    r = evidence.breakout_followup(prev, {"448900": df(91600)})
+    it = r["items"][0]
+    assert (it["status"], it["next_close"], it["level"], it["next_date"]) == ("실패", 91600, 92000, "2026-12-17")
+    assert r["failed"] == 1 and r["n"] == 1
+    assert evidence.breakout_followup(prev, {"448900": df(92000)})["items"][0]["status"] == "유지"
+    assert evidence.breakout_followup(prev, {"448900": df(91600).iloc[:-1]})["items"][0]["status"] == "확인 전"
+    assert evidence.breakout_followup(None, {}) is None
+    # 픽에서 빠진 이유에 돌파 실패가 붙는다
+    d = scan.compare(prev, {"picks": [], "watch": [], "near": []}, {"448900": df(91600)}, {"448900"}, {}, {"448900"})
+    assert d["dropped"][0]["reason"].startswith("돌파 실패")
 
 
 def test_near_tier():

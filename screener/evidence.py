@@ -222,3 +222,114 @@ def chart(df: pd.DataFrame, s: dict, bars: int = 120) -> dict:
             marks.append({"date": d["EP 날짜"][5:], "text": "EP"})
     out["marks"] = marks
     return out
+
+
+# ---------------- 조건 체크표 ----------------
+def _st(ok: bool | None) -> str:
+    return "unknown" if ok is None else "pass" if ok else "fail"
+
+
+def _row(label: str, value: str, ok: bool | None) -> dict:
+    return {"label": label, "value": value, "status": _st(ok)}
+
+
+def checklist(df: pd.DataFrame, s: dict, regime: dict) -> dict:
+    """픽이 판정받은 조건을 한 줄씩: 통과(pass) · 실패(fail) · 모름(unknown).
+
+    모름은 데이터가 없어 판정 못 한 것이고 통과로 치지 않는다. 숫자는 스캔이 실제로 쓴 값.
+    """
+    v = df["volume"]; vol50 = float(v.rolling(50).mean().iloc[-2])
+    r = s["risk"]; liq_min = (C.LIQ_KOSPI if s["market"] == "KOSPI" else C.LIQ_KOSDAQ) / 1e8
+    vr = float(v.iloc[-1] / vol50) if vol50 and vol50 == vol50 else None
+    tt_n = sum(bool(x) for x in s["tt"])
+    groups = [{"title": "기본 필터", "items": [
+        _row(f"20일 평균 거래대금 ≥ {liq_min:,.0f}억", f"{s['turnover_eok']:,.0f}억", s["turnover_eok"] >= liq_min),
+        _row(f"52주 고점 {C.NEAR_HIGH_MIN:g}% 이내", _p(s["from_high_pct"]), s["from_high_pct"] >= C.NEAR_HIGH_MIN),
+        _row(f"신호일 거래량 ≤ 50일 평균 × {C.CLIMAX_VOL:g} (과열 아님)", f"{vr:.1f}배" if vr else "미확인",
+             None if vr is None else vr <= C.CLIMAX_VOL),
+        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}%", f"−{r['stop_pct']}%",
+             C.MIN_STOP_PCT <= r["stop_pct"] <= C.MAX_STOP_PCT),
+        _row("시장 국면이 신규 진입 허용", f"{'코스피' if s['market'] == 'KOSPI' else '코스닥'} {regime['state']} · 비중 {int(regime['size'] * 100)}%",
+             regime["size"] > 0),
+    ]}]
+    order = sorted(s["setups"], key=lambda x: x["setup"] != s["main_setup"])
+    for x in order:
+        items = list(x.get("checks") or [])
+        if x["setup"].startswith("10일선 눌림"):
+            items.append(_row(f"트렌드 템플릿 {C.PULLBACK_TT_MIN}/8 이상 (10일선 눌림 조건)", f"{tt_n}/8", tt_n >= C.PULLBACK_TT_MIN))
+        if items:
+            groups.append({"title": f"셋업 · {x['method']} {x['setup']}", "items": items})
+    groups.append({"title": f"추세 템플릿 {tt_n}/8 (미너비니)",
+                   "items": [_row(i["label"], i["value"], i["ok"]) for i in trend_items(df, s["rs"])]})
+    groups.append({"title": "상대강도", "items": [
+        _row(f"RS ≥ {C.RS_MIN}", f"RS {s['rs']}" if s["rs"] is not None else "미확인",
+             None if s["rs"] is None else s["rs"] >= C.RS_MIN),
+        _row("RS선이 주가보다 먼저 신고가", "예" if s["rs_line_lead"] else "아니요", bool(s["rs_line_lead"])),
+        _row(f"주도 모멘텀주 (수익률 상위 {C.LEADER_TOP_PCT}% · ADR20 ≥ {C.LEADER_ADR_MIN:g}%)",
+             f"ADR20 {s['adr'][20]}%", bool(s["leader"])),
+    ]})
+    a = s["adr"]
+    groups.append({"title": "거래량·변동성", "items": [
+        _row(f"거래량 마름 (10일/50일 ≤ {C.VDU_MAX})", f"{s['vdu']:.2f}배", s["vdu"] <= C.VDU_MAX),
+        _row("상승일 거래량 ≥ 하락일 × 1.2 (매집)", f"{s['updown_vol']:.2f}배", s["updown_vol"] >= 1.2),
+        _row("변동폭 수축 (ADR 20 > 10 > 5일)", f"{a[20]}% → {a[10]}% → {a[5]}%", bool(s["adr_contracting"])),
+    ]})
+    f = s.get("fund") or {}; inst = s.get("inst") or {}; sec = s.get("sector") or {}
+
+    def ge(x, th):
+        return None if x is None else x >= th
+
+    def pos(x):
+        return None if x is None else x > 0
+    tier = sec.get("tier")
+    groups.append({"title": "실적·수급·업종 (오닐 C·A·I·L)", "items": [
+        _row(f"분기 EPS 전년 대비 ≥ +{C.CANSLIM_EPS_MIN:g}%", _p(f.get("eps_q_yoy")), ge(f.get("eps_q_yoy"), C.CANSLIM_EPS_MIN)),
+        _row(f"분기 매출 전년 대비 ≥ +{C.CANSLIM_SALES_MIN:g}%", _p(f.get("sales_q_yoy")), ge(f.get("sales_q_yoy"), C.CANSLIM_SALES_MIN)),
+        _row(f"연간 EPS 전년 대비 ≥ +{C.CANSLIM_EPS_MIN:g}%", _p(f.get("eps_a_yoy")), ge(f.get("eps_a_yoy"), C.CANSLIM_EPS_MIN)),
+        _row("기관 20일 순매수", "미확인" if inst.get("inst_20d") is None else f"{inst['inst_20d']:+,.0f}주", pos(inst.get("inst_20d"))),
+        _row("외국인 20일 순매수", "미확인" if inst.get("foreign_20d") is None else f"{inst['foreign_20d']:+,.0f}주", pos(inst.get("foreign_20d"))),
+        _row("주도 업종 (업종 지수 순위 상위 1/3)",
+             "미확인" if not tier else f"{sec.get('name')} {sec.get('rank')}/{sec.get('of')}위 {tier}",
+             None if not tier else tier == "주도"),
+    ]})
+    n = {"pass": 0, "fail": 0, "unknown": 0}
+    for g in groups:
+        for i in g["items"]:
+            n[i["status"]] += 1
+    return {"counts": n, "groups": groups}
+
+
+# ---------------- 돌파 뒤 다음 종가 ----------------
+def breakout_level(s: dict) -> dict | None:
+    """돌파 픽이 넘은 기준선: 돌파 셋업 중 가장 높은 기준선(오늘 봉 뺀 직전 봉까지 고가). EP는 기준선이 없어 뺀다."""
+    xs = [x for x in s.get("setups", []) if x.get("kind") == "돌파" and not x["setup"].startswith("EP")]
+    if not xs:
+        return None
+    x = max(xs, key=lambda x: x["pivot"])
+    return {"level": round(x["pivot"]), "setup": x["setup"], "method": x["method"]}
+
+
+def breakout_followup(prev: dict | None, live: dict) -> dict | None:
+    """직전 스캔의 돌파 픽(픽·관심)이 그다음 확정 종가에서 기준선을 지켰는지. 실패 = 종가가 기준선 아래."""
+    if not prev:
+        return None
+    out = []
+    for tier, key in (("픽", "picks"), ("관심", "watch")):
+        for i, p in enumerate(prev.get(key) or []):
+            b = p.get("breakout") or (breakout_level(p) if p.get("setups") else None)
+            if not b:
+                continue
+            d = live.get(p["code"])
+            after = None if d is None else d[d.index > pd.Timestamp(prev["date"])]
+            row = {"code": p["code"], "name": p["name"], "tier": tier, "rank": i + 1, "setup": b["setup"],
+                   "level": b["level"], "signal_close": round(p.get("close") or 0)}
+            if after is None or after.empty:
+                row |= {"status": "확인 전", "next_date": None, "next_close": None, "gap_pct": None}
+            else:
+                c = float(after["close"].iloc[0])
+                row |= {"next_date": after.index[0].strftime("%Y-%m-%d"), "next_close": round(c),
+                        "gap_pct": round((c / b["level"] - 1) * 100, 2),
+                        "status": "실패" if c < b["level"] else "유지"}
+            out.append(row)
+    return {"from_date": prev["date"], "rule": "돌파 다음 거래일 확정 종가가 돌파 기준선(직전 봉까지 고가) 아래면 실패",
+            "items": out, "failed": sum(x["status"] == "실패" for x in out), "n": len(out)}

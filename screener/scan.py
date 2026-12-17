@@ -243,6 +243,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     for s in cands:
         s["score"] = score(s)
         s["evidence"] = evidence.build(live[s["code"]], s, regimes[s["market"]])
+        try:  # 체크표·돌파 기준선은 보조 정보라 실패해도 스캔은 계속
+            s["checklist"] = evidence.checklist(live[s["code"]], s, regimes[s["market"]])
+            s["breakout"] = evidence.breakout_level(s)
+        except Exception as e:  # noqa: BLE001
+            print(f"[checklist] {s['code']} 건너뜀: {e!r}")
+            s["checklist"], s["breakout"] = None, None
     cands.sort(key=lambda s: s["score"]["total"], reverse=True)
     charts = {s["code"]: evidence.chart(live[s["code"]], s) for s in cands[:C.TOP_N]}
 
@@ -264,7 +270,14 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
                   "거래대금은 종가×거래량 추정치",
                   "차트 데이터는 reports/DATE.charts.json (상위 종목만, 30일 보관)"],
     }
-    report["diff"] = compare(previous(out, date), report, live, liquid, ctx.get("why", {}))
+    prev = previous(out, date)
+    try:
+        report["breakout_check"] = evidence.breakout_followup(prev, live)
+    except Exception as e:  # noqa: BLE001
+        print(f"[breakout_check] 건너뜀: {e!r}")
+        report["breakout_check"] = None
+    failed = {x["code"] for x in ((report["breakout_check"] or {}).get("items") or []) if x["status"] == "실패"}
+    report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
     write(out, report, charts)
     return report
 
@@ -292,7 +305,7 @@ def _tiers(r: dict) -> dict:
     return t
 
 
-def compare(prev: dict | None, rep: dict, live: dict, liquid: set, why: dict) -> dict:
+def compare(prev: dict | None, rep: dict, live: dict, liquid: set, why: dict, failed: set | None = None) -> dict:
     """픽·관심 카드마다 직전 스캔과 무엇이 달라졌는지, 그리고 직전 픽에서 빠진 종목과 이유."""
     if not prev:
         return {"prev_date": None}
@@ -327,6 +340,8 @@ def compare(prev: dict | None, rep: dict, live: dict, liquid: set, why: dict) ->
             reason = "거래대금 기준 미달"
         else:
             reason = "점수 순위 밖"
+        if failed and code in failed:
+            reason = f"돌파 실패 (종가가 기준선 아래) · {reason}"
         dropped.append({"code": code, "name": o["name"], "prev_rank": o["rank"], "reason": reason,
                         "now": now.get(code, {}).get("tier")})
     return {"prev_date": prev["date"], "marks": marks, "dropped": dropped}
@@ -352,7 +367,8 @@ def _slim(s: dict) -> dict:
         {"sector": s.get("sector"), "inst": s.get("inst")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "kinds": kinds(s),
-         "summary": s["evidence"]["summary"]}
+         "summary": s["evidence"]["summary"], "breakout": s.get("breakout"),
+         "check_counts": (s.get("checklist") or {}).get("counts")}
 
 
 def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:

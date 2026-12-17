@@ -20,6 +20,34 @@ def _trigger(today: pd.Series, pivot: float, vol50: float, vol_mult: float = C.B
     return None
 
 
+def ck(label: str, value: str, ok: bool | None) -> dict:
+    """조건 한 줄. status: pass(통과) / fail(실패) / unknown(모름, 통과로 치지 않음)."""
+    return {"label": label, "value": value, "status": "unknown" if ok is None else "pass" if ok else "fail"}
+
+
+def _w(x: float) -> str:
+    return f"{x:,.0f}"
+
+
+def trigger_checks(today: pd.Series, pivot: float, vol_base: float, kind: str,
+                   vol_mult: float = C.BREAKOUT_VOL, vol_name: str = "50일 평균") -> list[dict]:
+    """_trigger가 본 조건을 실제 숫자로. 기준선은 오늘 봉을 뺀 직전 봉까지의 고가."""
+    close = float(today["close"])
+    if kind == "대기":
+        dist = (close / pivot - 1) * 100
+        return [ck("기준선 = 오늘 봉 뺀 직전 봉까지 고가", _w(pivot), True),
+                ck(f"종가가 기준선 {C.PRE_BREAKOUT_MIN:g}~0% 안", f"기준선 대비 {dist:+.1f}%",
+                   C.PRE_BREAKOUT_MIN <= dist <= 0)]
+    th = pivot * (1 + C.BREAKOUT_BUFFER)
+    vr = float(today["volume"] / vol_base) if vol_base else None
+    cl = clv(today)
+    return [ck("기준선 = 오늘 봉 뺀 직전 봉까지 고가", _w(pivot), True),
+            ck(f"확정 종가 > 기준선 +{C.BREAKOUT_BUFFER * 100:g}%", f"종가 {_w(close)} vs {_w(th)}", close > th),
+            ck(f"거래량 ≥ {vol_name} × {vol_mult:g}", f"{vr:.1f}배" if vr else "미확인", None if vr is None else vr >= vol_mult),
+            ck(f"종가가 당일 범위 위쪽 (CLV ≥ {C.BREAKOUT_CLV:g})", f"CLV {cl:.2f}", cl >= C.BREAKOUT_CLV),
+            ck("기준선 +5% 이내 (추격 아님)", f"기준선 대비 {(close / pivot - 1) * 100:+.1f}%", close <= pivot * 1.05)]
+
+
 # ---------------- 미너비니 ----------------
 def trend_template(df: pd.DataFrame, rs: float | None) -> list[bool]:
     """미너비니 트렌드 템플릿 8조건 (프로토콜 4번)."""
@@ -60,8 +88,14 @@ def minervini_vcp(df: pd.DataFrame, vol50: float) -> dict | None:
     kind = _trigger(df.iloc[-1], v["pivot"], vol50)
     if not kind:
         return None
+    cs = v["contractions"]
+    dry = float(df["volume"].iloc[-6:-1].mean() / vol50) if vol50 else None
+    checks = [ck(f"수축 2회 이상, 갈수록 얕게 (첫 ≤{C.MAX_FIRST_DEPTH:g}%, 마지막 ≤{C.MAX_LAST_DEPTH:g}%)",
+                 " → ".join(f"{x:.1f}%" for x in cs), True),
+              ck(f"마지막 5일 거래량 < 50일 평균 × {C.VCP_DRYUP:g}", f"{dry:.2f}배" if dry else "미확인",
+                 None if dry is None else dry < C.VCP_DRYUP)] + trigger_checks(df.iloc[-1], v["pivot"], vol50, kind)
     return {"method": "미너비니", "setup": f"VCP {kind}", "kind": kind, "pivot": v["pivot"],
-            "stop": v["last_low"], "detail": {"수축": v["contractions"], "베이스일수": v["base_days"],
+            "stop": v["last_low"], "checks": checks, "detail": {"수축": v["contractions"], "베이스일수": v["base_days"],
                        "베이스시작": df.index[-1 - v["base_days"]].strftime("%Y-%m-%d")}}
 
 
@@ -99,7 +133,14 @@ def cup_with_handle(df: pd.DataFrame, vol50: float) -> dict | None:
     kind = _trigger(df.iloc[-1], rlip, vol50)
     if not kind:
         return None
-    return {"method": "오닐", "setup": f"컵핸들 {kind}", "kind": kind, "pivot": rlip, "stop": hlow,
+    prior = (lip / float(pre.min()) - 1) * 100
+    checks = [ck(f"컵 전 선행 상승 ≥ {C.CUP_PRIOR_RUN:g}%", f"+{prior:.0f}%", True),
+              ck(f"컵 깊이 {C.CUP_DEPTH[0]:g}~{C.CUP_DEPTH[1]:g}%", f"{depth:.1f}%", True),
+              ck(f"컵 기간 ≥ {C.CUP_MIN_DAYS}일", f"{ri - li}일", True),
+              ck(f"손잡이 깊이 ≤ {C.HANDLE_MAX_DEPTH:g}%, 컵 위쪽 절반", f"{hdepth:.1f}%", True),
+              ck("손잡이 저점이 50일선 위", f"저점 {_w(hlow)} vs 50일선 {_w(float(sma(h['close'], 50).iloc[-1]))}", True)] \
+        + trigger_checks(df.iloc[-1], rlip, vol50, kind)
+    return {"method": "오닐", "setup": f"컵핸들 {kind}", "kind": kind, "pivot": rlip, "stop": hlow, "checks": checks,
             "detail": {"컵깊이": round(depth, 1), "손잡이깊이": round(hdepth, 1), "컵일수": ri - li}}
 
 
@@ -122,7 +163,10 @@ def flat_base(df: pd.DataFrame, vol50: float) -> dict | None:
     kind = _trigger(df.iloc[-1], pivot, vol50)
     if not kind:
         return None
-    return {"method": "오닐", "setup": f"플랫베이스 {kind}", "kind": kind, "pivot": pivot,
+    checks = [ck(f"베이스 전 선행 상승 ≥ {C.PRIOR_RUN_MIN:g}%", f"+{(pivot / pre.min() - 1) * 100:.0f}%", True),
+              ck(f"횡보 ≥ {C.FLAT_MIN_DAYS}일, 고저폭 ≤ {C.FLAT_MAX_DEPTH:g}%", f"{days}일 · {depth:.1f}%", True)] \
+        + trigger_checks(df.iloc[-1], pivot, vol50, kind)
+    return {"method": "오닐", "setup": f"플랫베이스 {kind}", "kind": kind, "pivot": pivot, "checks": checks,
             "stop": float(base["low"].iloc[-10:].min()),  # 베이스 최근 2주 저점
             "detail": {"베이스일수": days, "깊이": round(depth, 1)}}
 
@@ -145,7 +189,10 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
     today = df.iloc[-1]
     if ep == 0:   # 오늘 EP: 다음 날 진입, 손절 = EP 당일 저점
         out.append({"method": "쿨라메기", "setup": "EP 당일", "kind": "돌파", "pivot": float(today["close"]),
-                    "stop": float(today["low"]), "cap_stop": True, "detail": {"상승률": round((today["close"] / df["close"].iloc[-2] - 1) * 100, 1),
+                    "stop": float(today["low"]), "cap_stop": True,
+                    "checks": [ck(f"전일 대비 +{C.EP_GAIN:g}% 이상", f"{(today['close'] / df['close'].iloc[-2] - 1) * 100:+.1f}%", True),
+                               ck(f"거래량 ≥ 50일 평균 × {C.EP_VOL:g}", f"{float(today['volume'] / vol50s.iloc[-2]):.1f}배", True)],
+                    "detail": {"상승률": round((today["close"] / df["close"].iloc[-2] - 1) * 100, 1),
                                "거래량배수": round(float(today["volume"] / vol50s.iloc[-2]), 1)}})
     if not (leader or ep is not None):
         return out
@@ -162,7 +209,13 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
                     detail |= {"EP 날짜": df.index[i].strftime("%Y-%m-%d"),
                                "EP 상승률": round(float(df["close"].iloc[i] / df["close"].iloc[i - 1] - 1) * 100, 1),
                                "EP 거래량배수": round(float(df["volume"].iloc[i] / vol50s.iloc[i - 1]), 1)}
-                out.append({"method": "쿨라메기", "setup": f"{n} 눌림" + (" (EP 후)" if ep else ""), "kind": "눌림",
+                checks = [ck("주도 모멘텀주 또는 최근 EP", "주도주" if leader else f"EP {ep}봉 전", True),
+                          ck("정배열 (10일선 > 20일선)", f"{_w(ma10.iloc[-1])} > {_w(ma20.iloc[-1])}", True),
+                          ck("20일선 5일 전보다 위", f"{_w(ma20.iloc[-6])} → {_w(ma20.iloc[-1])}", True),
+                          ck(f"최근 3일 저가가 {n} +1% 안까지 내려옴", f"3일 최저 {_w(df['low'].iloc[-3:].min())} · {n} {_w(ma)}", True),
+                          ck(f"종가가 {n} 위 0~{C.PULLBACK_MAX_ABOVE_MA:g}%", f"{gap:+.1f}%", True),
+                          ck("종가가 당일 범위 절반 위 (CLV ≥ 0.5)", f"CLV {clv(today):.2f}", True)]
+                out.append({"method": "쿨라메기", "setup": f"{n} 눌림" + (" (EP 후)" if ep else ""), "kind": "눌림", "checks": checks,
                             "pivot": float(today["close"]), "stop": float(min(df["low"].iloc[-3:].min(), ma * 0.98)),
                             "detail": detail})
                 break
@@ -179,7 +232,11 @@ def kullamagi(df: pd.DataFrame, vol50s: pd.Series, leader: bool) -> list[dict]:
             pivot = float(flag["high"].max())
             kind = _trigger(today, pivot, vol50s.iloc[-2])
             if kind:
-                out.append({"method": "쿨라메기", "setup": f"플래그 {kind}", "kind": kind, "pivot": pivot,
+                checks = [ck(f"깃대: {C.HTF_RUN[1]}봉 안 +{C.HTF_RUN[0]:g}% 이상", f"+{run:.0f}%", True),
+                          ck(f"깃발 깊이 ≤ {C.HTF_FLAG_MAX_DEPTH:g}% ({fd}일)", f"{fdepth:.1f}%", True),
+                          ck("깃발 변동폭 < 깃대 변동폭", f"ADR {adr_pct(flag, min(5, fd)):.1f}% < {adr_pct(pole, 10):.1f}%", True)] \
+                    + trigger_checks(today, pivot, float(vol50s.iloc[-2]), kind)
+                out.append({"method": "쿨라메기", "setup": f"플래그 {kind}", "kind": kind, "pivot": pivot, "checks": checks,
                             "stop": float(flag["low"].iloc[-5:].min()),
                             "detail": {"선행상승": round(run, 1), "깃발깊이": round(fdepth, 1), "깃발일수": fd}})
             break
@@ -209,8 +266,14 @@ def weinstein(df: pd.DataFrame, vol20: float, mrs: float | None, mrs_prev: float
     kind = _trigger(today, res, vol20, C.WS_VOL)
     if not kind:
         return None
+    checks = [ck("30주선(150일) 한 달 전보다 꺾이지 않음", f"{(ma150.iloc[-1] / ma150.iloc[-22] - 1) * 100:+.1f}%", True),
+              ck("맨스필드 RS 0 위이거나 오르는 중", f"{mrs * 100:+.1f}%", True),
+              ck(f"베이스 {C.WS_BASE_DAYS}일 고저폭 ≤ {C.WS_BASE_MAX_DEPTH:g}%", f"{depth:.1f}%", True),
+              ck("베이스 저점이 30주선 +10% 안 (1단계 횡보)", f"저점 {_w(blo)}", True),
+              ck("종가가 30주선 위", f"{_w(float(today['close']))} > {_w(float(ma150.iloc[-1]))}", True)] \
+        + trigger_checks(today, res, vol20, kind, C.WS_VOL, "직전 20일 평균")
     return {"method": "와인스타인", "setup": f"2단계 돌파{'' if kind == '돌파' else ' 대기'}", "kind": kind,
-            "pivot": res, "stop": float(base["low"].iloc[-15:].min()),
+            "pivot": res, "stop": float(base["low"].iloc[-15:].min()), "checks": checks,
             "detail": {"베이스일수": C.WS_BASE_DAYS, "깊이": round(depth, 1), "30주선": round(float(ma150.iloc[-1])),
                        "30주선 기울기": round(float(ma150.iloc[-1] / ma150.iloc[-22] - 1) * 100, 1),
                        "맨스필드 RS": round(mrs * 100, 1)}}
@@ -225,5 +288,7 @@ def turtle(df: pd.DataFrame) -> dict | None:
     if today["close"] <= hi:
         return None
     n = float(atr(df, C.TURTLE_ATR).iloc[-1])
-    return {"method": "터틀", "setup": f"{C.TURTLE_DAYS}일 신고가 돌파", "kind": "돌파", "pivot": hi,
+    checks = [ck(f"기준선 = 오늘 봉 뺀 직전 {C.TURTLE_DAYS}일 최고가", _w(hi), True),
+              ck("확정 종가 > 기준선 (거래량은 안 봄)", f"종가 {_w(float(today['close']))}", True)]
+    return {"method": "터틀", "setup": f"{C.TURTLE_DAYS}일 신고가 돌파", "kind": "돌파", "pivot": hi, "checks": checks,
             "stop": float(today["close"] - C.TURTLE_STOP_N * n), "detail": {"55일 고가": round(hi), "N": round(n)}}
