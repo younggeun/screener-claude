@@ -33,7 +33,7 @@ INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주�
 국내 종목은 6자리 코드(삼성전자 005930). 일봉은 수정주가. 수급의 당일분은 장 마감 후 확정.
 "주식분석해줘"(국내 종목)는 kis_report 한 번으로 시작한다: 스캔 위치·시장 국면·kis_analyze·수급·실적·뉴스가 한꺼번에 온다
 (도구를 하나씩 여러 번 부르는 것보다 훨씬 빠르다). 가격 레벨 지도가 필요하면 kis_report(code, bars=300).
-추가 확인만 개별 도구로: kis_daily(일봉은 kis_report가 받아 둔 것을 재사용해 즉시), kis_minute, kis_sectors.
+추가 확인만 개별 도구로: kis_daily(300개까지는 kis_report가 받아 둔 것을 재사용해 즉시), kis_minute, kis_sectors.
 Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
 실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar.
 "오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽)."""
@@ -113,7 +113,7 @@ def _count(n: int, hi: int = 1000) -> int:
 # ---------- 일봉: 과거분은 하루 한 번, 오늘 봉만 새로 ----------
 DAY = 12 * 3600
 PRICE_TTL = 60      # 현재가: 한 번 분석하는 동안(analyze·flow·fundamentals) 다시 안 받게
-HIST_BARS = 500     # 종목 과거 일봉: 분석 순서상 kis_daily 300~500개를 곧 부르므로 한 번에 받아 같이 쓴다
+HIST_BARS = 300     # 종목 과거 일봉: kis_analyze(253개 필요)·kis_report(bars=300)·kis_daily가 같이 쓴다 (한투 4번)
 
 
 def _phase() -> tuple[str, bool]:
@@ -123,7 +123,7 @@ def _phase() -> tuple[str, bool]:
 
 
 def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
-    """종목 일봉 최근 500개 (kis_analyze·kis_daily 공용). 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
+    """종목 일봉 최근 300개 (kis_analyze·kis_report·kis_daily 공용). 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
     d, opened = _phase()
     df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, HIST_BARS))
     if price and price.get("price") and price.get("volume") and len(df) and df.index[-1].strftime("%Y-%m-%d") == d:
@@ -188,7 +188,9 @@ async def kis_daily(code: str, count: int = 120, period: str = "D", adjusted: bo
     c, n, p = _code(code), _count(count), period.upper()
     if p not in ("D", "W", "M"):
         raise ValueError("period는 D / W / M")
-    if p == "D" and adjusted and n <= HIST_BARS:        # kis_analyze가 받아 둔 일봉을 같이 씀 (오늘 봉만 현재가로)
+    d, opened = _phase()
+    shared = ("daily_hist", c, d, opened) in _cache or n > 60     # 몇 개만 볼 땐 300개를 새로 받지 않는다
+    if p == "D" and adjusted and n <= HIST_BARS and shared:     # kis_analyze가 받아 둔 일봉을 같이 씀 (오늘 봉만 현재가로)
         def work():
             cl = _client()
             return _daily_live(cl, c, _cached(PRICE_TTL, ("price", c), lambda: cl.price(c))).iloc[-n:]
@@ -347,7 +349,7 @@ def _minute_today(c: str) -> pd.DataFrame:
 
 @mcp.tool()
 async def kis_analyze(code: str) -> dict:
-    """국내 종목 한 번에 분석: 현재가·밸류 + 일봉(최근 500개, kis_daily와 공유)으로 계산한 이평(10/20/50/150/200)·추세 템플릿·ATR·ADR·52주 위치·
+    """국내 종목 한 번에 분석: 현재가·밸류 + 일봉(최근 300개, kis_daily와 공유)으로 계산한 이평(10/20/50/150/200)·추세 템플릿·ATR·ADR·52주 위치·
     거래량 배수·기간 수익률·소속 지수 대비 초과수익/RS선 + 최근 수급 5·20일 합계."""
     return await _run(_analyze_sync, _code(code))
 
@@ -381,7 +383,7 @@ async def kis_report(code: str, bars: int = 0, news: int = 10) -> dict:
     """국내 종목 분석에 필요한 것을 한 번에 (도구 여러 번 부르는 것보다 빠름 — "주식분석해줘"는 이것부터):
     screener(스캔 위치·근거·빠진 이유 = screener_stock) + regime(시장 국면·비중 = screener_today의 국면)
     + analysis(= kis_analyze) + flow(수급 상세 = kis_flow) + fundamentals(실적·투자의견 = kis_fundamentals)
-    + news(뉴스·공시 제목). bars>0 이면 daily(일봉 CSV, 최대 500개)도 함께 — 가격 레벨 지도가 필요할 때 300.
+    + news(뉴스·공시 제목). bars>0 이면 daily(일봉 CSV, 최대 300개)도 함께 — 가격 레벨 지도가 필요할 때 300.
     한 부분이 실패해도 나머지는 주고 그 부분에 error만 적는다."""
     c, nb, nn = _code(code), max(0, min(int(bars), HIST_BARS)), max(0, min(int(news), 40))
 

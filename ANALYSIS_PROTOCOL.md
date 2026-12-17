@@ -34,7 +34,7 @@ claude.ai 프로젝트 지침·개인 설정의 기존 "TradingView MCP 우선" 
    (예전 순서 screener_stock → kis_analyze → kis_daily → kis_flow → kis_fundamentals → kis_news → screener_today 를 대신함.
    도구를 따로 부를 때마다 왕복 시간이 붙고, 한투가 초당 ~2건만 받아 줘서 한 번에 받는 게 빠르다)
 2. `kis_sectors` — 종목이 속한 업종이 시장보다 강한지 (주도 업종인지)
-3. 필요할 때만 `kis_daily` 500개·주봉(일봉 500개까지는 1번에서 받아 둔 것을 즉시 재사용), `kis_minute`(당일 타점)
+3. 필요할 때만 `kis_daily` 500개·주봉(일봉 300개까지는 1번에서 받아 둔 것이라 다시 부를 필요 없음), `kis_minute`(당일 타점)
 4. 뉴스 본문·경제 일정이 판단에 필요할 때만 트뷰
 5. 결론: 단계, 셋업, 진입·손절·목표, 시장 국면(`regime`) 반영 비중
 
