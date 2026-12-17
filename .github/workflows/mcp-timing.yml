@@ -19,36 +19,17 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt -r kis_mcp/requirements.txt
+      - name: 사이트 복사본 + 과거 일봉 파일 만들기 (야간 스캔이 할 일)
+        run: |
+          mkdir -p "$RUNNER_TEMP/kis" "$RUNNER_TEMP/site"
+          git fetch -q origin gh-pages && git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/site"
+          s=$(date +%s); KIS_CACHE_DIR="$RUNNER_TEMP/kis" python -m kis.histsnap --out "$RUNNER_TEMP/site"; echo "histsnap $(( $(date +%s) - s ))s"
       - name: MCP 도구 측정
         run: |
-          mkdir -p "$RUNNER_TEMP/kis"
+          (cd "$RUNNER_TEMP/site" && python -m http.server 8001 > /dev/null 2>&1 &)
           export MCP_TOKEN=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
-          (KIS_CACHE_DIR="$RUNNER_TEMP/kis" PORT=10000 PYTHONUNBUFFERED=1 python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &)
+          (SCREENER_BASE=http://127.0.0.1:8001 KIS_CACHE_DIR="$RUNNER_TEMP/kis" PORT=10000 PYTHONUNBUFFERED=1 python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
           echo "----- 처음 호출"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
           echo "----- 두 번째 호출 (캐시)"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
           echo "----- 서버 로그 (한도 거절)"; grep -E "한투\]|EGW|Error" "$RUNNER_TEMP/server.log" | head -20 || true
-      - name: 이 앱키의 실제 초당 한도 (같은 토큰 재사용, 새 발급 없음)
-        run: |
-          KIS_CACHE_DIR="$RUNNER_TEMP/kis" python -u - <<'PY'
-          import time
-          from concurrent.futures import ThreadPoolExecutor
-          from kis.client import KisClient
-          def probe(name, rate, threads, n):
-              c = KisClient(rate=rate)
-              hits = []
-              def paced(hit, c=c):
-                  if hit: hits.append(1)          # 간격 자동 조절 끄고 거절만 센다
-              c._paced = paced
-              t = time.time()
-              with ThreadPoolExecutor(threads) as ex:
-                  list(ex.map(lambda _: c.price("005930"), range(n)))
-              dtm = time.time() - t
-              print(f"{name}: 설정 {rate}/s 동시 {threads} · {n}건 {dtm:.1f}s · 거절 {len(hits)}회 · 보낸 {c.calls/dtm:.1f}건/s", flush=True)
-              time.sleep(3)
-          probe("A 순차 최대", 50, 1, 20)
-          probe("B 순차 3/s", 3, 1, 15)
-          probe("C 동시4 3/s", 3, 4, 15)
-          probe("D 순차 2/s", 2, 1, 10)
-          probe("E 동시4 최대", 50, 4, 20)
-          PY

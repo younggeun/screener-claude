@@ -22,7 +22,7 @@ BASE = {
     "prod": "https://openapi.koreainvestment.com:9443",
     "paper": "https://openapivts.koreainvestment.com:29443",
 }
-RATE = {"prod": 15.0, "paper": 2.0}   # 초당 호출 (공식 한도보다 낮게: 실전 18 → 15)
+RATE = {"prod": 2.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건이지만 이 앱키는 실측 초당 ~2건만 받음 (2026-12 측정). KIS_RATE로 바꿀 수 있음
 KST = dt.timezone(dt.timedelta(hours=9))
 TOKEN_PATH = "/oauth2/tokenP"
 
@@ -97,7 +97,7 @@ class KisClient:
             raise KisError("config", None, "BAD_ENV", f"KIS_ENV must be prod|paper (got {self.env!r})")
         self.base = BASE[self.env]
         self.cache_dir = Path(cache_dir or os.environ.get("KIS_CACHE_DIR") or Path.home() / ".cache" / "kis")
-        self._base_interval = self._interval = 1.0 / (rate or RATE[self.env])
+        self._base_interval = self._interval = 1.0 / (rate or float(os.environ.get("KIS_RATE") or 0) or RATE[self.env])
         self._next = 0.0
         self.rate_hits = 0                 # 초당 한도 거절(EGW00201) 횟수
         self._rate_lock = threading.Lock()
@@ -177,7 +177,7 @@ class KisClient:
         with self._rate_lock:
             if hit:
                 self.rate_hits += 1
-                self._interval = min(0.5, self._interval * 2)
+                self._interval = min(max(1.0, self._base_interval), self._interval * 2)
                 self._next = max(self._next, time.monotonic() + self._interval)
                 n = self.rate_hits
             else:
@@ -257,55 +257,29 @@ class KisClient:
         return out
 
     def daily(self, code: str, count: int = 300, period: str = "D", adjusted: bool = True,
-              start: dt.date | None = None, end: dt.date | None = None, parallel: bool = False) -> pd.DataFrame:
+              start: dt.date | None = None, end: dt.date | None = None) -> pd.DataFrame:
         """일·주·월봉 OHLCV. 한 번에 100봉 → 과거로 이어 받는다. index=date, open/high/low/close/volume/value."""
         end = end or dt.datetime.now(KST).date()
         days_per_bar = {"D": 1.6, "W": 7.5, "M": 32}[period]
         start = start or end - dt.timedelta(days=int(count * days_per_bar) + 10)
-        fetch = self._windows if parallel and period == "D" else self._paged
-        rows = fetch("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
             "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end, page_size=100)
         df = _frame(rows, "stck_bsop_date", {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr",
                                              "close": "stck_clpr", "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
 
-    def index_daily(self, index: str = "KOSPI", count: int = 300, period: str = "D", parallel: bool = False) -> pd.DataFrame:
+    def index_daily(self, index: str = "KOSPI", count: int = 300, period: str = "D") -> pd.DataFrame:
         """지수 일봉. index = KOSPI / KOSDAQ / KOSPI200 또는 업종코드 4자리."""
         iscd = INDEX_CODE.get(index.upper(), index)
         end = dt.datetime.now(KST).date()
         start = end - dt.timedelta(days=int(count * {"D": 1.6, "W": 7.5, "M": 32}[period]) + 10)
-        fetch = self._windows if parallel and period == "D" else self._paged
-        rows = fetch("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
             "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end, page_size=50)
         df = _frame(rows, "stck_bsop_date", {"open": "bstp_nmix_oprc", "high": "bstp_nmix_hgpr",
                                              "low": "bstp_nmix_lwpr", "close": "bstp_nmix_prpr",
                                              "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
-
-    def _windows(self, path: str, params: dict, start: dt.date, end: dt.date, page_size: int) -> list[dict]:
-        """기간을 날짜 구간으로 미리 나눠 동시에 받는다 (대화형 도구용: 차례로 받는 것보다 빠름).
-
-        구간 길이는 한 페이지(page_size봉)보다 영업일이 적게 들어가게 잡는다 (달력일 × 0.6).
-        혹시 어떤 구간이 꽉 차서 왔으면(잘렸을 수 있음) 그 구간만 예전처럼 이어 받는다."""
-        from concurrent.futures import ThreadPoolExecutor
-        span = max(7, int(page_size * 1.3))          # 100봉 → 130일(영업일 ~90), 50봉 → 65일(~45)
-        wins, hi = [], end
-        while hi >= start:
-            lo = max(start, hi - dt.timedelta(days=span - 1))
-            wins.append((lo, hi))
-            hi = lo - dt.timedelta(days=1)
-
-        def one(w):
-            lo, hi = w
-            j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": lo.strftime("%Y%m%d"),
-                                   "FID_INPUT_DATE_2": hi.strftime("%Y%m%d")})
-            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
-            if len(got) >= page_size:                  # 잘렸을 수 있음 → 이 구간만 이어 받기
-                return self._paged(path, params, lo, hi, page_size=page_size)
-            return got
-        with ThreadPoolExecutor(min(4, len(wins))) as ex:
-            return [r for part in ex.map(one, wins) for r in part]
 
     def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60,
                page_size: int = 0) -> list[dict]:
@@ -455,8 +429,9 @@ class KisClient:
             rows += got
             earliest = min(b["stck_bsop_date"] for b in got)
             nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
-            if earliest <= start.strftime("%Y%m%d") or nxt >= cursor:
-                break
+            near = (start + dt.timedelta(days=12)).strftime("%Y%m%d")
+            if earliest <= start.strftime("%Y%m%d") or nxt >= cursor or (len(got) < 100 and earliest <= near):
+                break                              # 한 페이지(100)보다 적게 왔고 시작일 근처면 끝 — 빈 페이지 한 번 더 안 부름
             cursor = nxt
         df = _frame(rows, "stck_bsop_date", {"open": "ovrs_nmix_oprc", "high": "ovrs_nmix_hgpr", "low": "ovrs_nmix_lwpr",
                                              "close": "ovrs_nmix_prpr", "volume": "acml_vol"}, drop_zero_volume=False)

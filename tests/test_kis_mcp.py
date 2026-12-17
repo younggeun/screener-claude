@@ -30,10 +30,10 @@ class FakeClient:
         FakeClient.calls += 1
         return {"code": code, "price": 105.0, "market": "KOSDAQ"}
 
-    def daily(self, code, count=300, period="D", adjusted=True, parallel=False):
+    def daily(self, code, count=300, period="D", adjusted=True):
         return frame().iloc[-count:]
 
-    def index_daily(self, index, count=300, period="D", parallel=False):
+    def index_daily(self, index, count=300, period="D"):
         return frame(2500, 0.0005).iloc[-count:]
 
     def investor(self, code):
@@ -45,6 +45,7 @@ class FakeClient:
 def http(monkeypatch):
     monkeypatch.setenv("MCP_TOKEN", TOKEN)
     monkeypatch.setattr(server, "_client", lambda: FakeClient())
+    monkeypatch.setattr(server, "_site_hist", lambda kind, key: None)   # 테스트는 사이트에 안 나감
     server._cache.clear()
     server.mcp._session_manager = None  # 테스트마다 새 세션 매니저
     with TestClient(server.build_app()) as c:

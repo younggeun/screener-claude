@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import stat
 
@@ -255,11 +256,11 @@ def test_mcp_daily_live_and_index_live(monkeypatch):
     calls = {"daily": 0, "index": []}
 
     class C:
-        def daily(self, c, n, parallel=False):
+        def daily(self, c, n):
             calls["daily"] += 1
             return base.copy()
 
-        def index_daily(self, m, n, parallel=False):
+        def index_daily(self, m, n):
             calls["index"].append(n)
             return base.iloc[-n:].assign(close=9.0) if n < 300 else base.copy()
     cl = C()
@@ -270,9 +271,37 @@ def test_mcp_daily_live_and_index_live(monkeypatch):
     if a.index[-1].strftime("%Y-%m-%d") == d:
         assert a["close"].iloc[-1] == 3.0 and a["volume"].iloc[-1] == 99.0
     assert b["close"].iloc[-1] == 1.5                           # 캐시 원본은 안 바뀜
+
+    # 사이트 과거분이 없으면: 최근 10개 + 한투 300개 (그날 캐시)
+    monkeypatch.setattr(S, "_site_hist", lambda kind, key: None)
     i1 = S._index_live(cl, "KOSPI")
     S._index_live(cl, "KOSPI")
-    assert calls["index"] == [300, 5] and len(i1) == 300 and (i1["close"].iloc[-5:] == 9.0).all()
+    assert calls["index"] == [10, 300] and len(i1) == 300 and (i1["close"].iloc[-10:] == 9.0).all()
+
+    # 사이트 과거분(어제까지)이 있으면: 최근 10개 한 번만 받는다
+    S._cache.clear(); calls["index"].clear()
+    site = base.iloc[:-1][["open", "high", "low", "close", "volume"]]
+    monkeypatch.setattr(S, "_site_hist", lambda kind, key: site)
+    i2 = S._index_live(cl, "KOSDAQ")
+    assert calls["index"] == [10] and len(i2) == 300 and i2.index.is_unique
+    assert (i2["close"].iloc[-10:] == 9.0).all() and i2["close"].iloc[-11] == 1.5
+
+
+def test_stitch_refuses_gap():
+    from kis_mcp import server as S
+    hist = pd.DataFrame({"close": [1.0, 2.0]}, index=pd.to_datetime(["2026-01-02", "2026-01-05"]))
+    recent = pd.DataFrame({"close": [3.0]}, index=pd.to_datetime(["2026-01-07"]))
+    assert S._stitch(hist, recent, 300) is None                 # 1/6이 비면 이어 붙이지 않음
+    recent = pd.DataFrame({"close": [2.5, 3.0]}, index=pd.to_datetime(["2026-01-05", "2026-01-06"]))
+    assert S._stitch(hist, recent, 300)["close"].tolist() == [1.0, 2.5, 3.0]
+
+
+def test_histsnap_roundtrip():
+    from kis.histsnap import pack, unpack
+    df = pd.DataFrame({"open": [1.0, 2.0], "high": 3.0, "low": 0.5, "close": [1.23456, 2.0], "volume": 5.0},
+                      index=pd.to_datetime(["2026-01-02", "2026-01-05"]))
+    back = unpack(json.loads(json.dumps(pack(df))))
+    assert back["close"].round(4).tolist() == [1.2346, 2.0] and list(back.index) == list(df.index)
 
 
 def test_mcp_minute_windows_fixed_grid():
@@ -280,26 +309,6 @@ def test_mcp_minute_windows_fixed_grid():
     assert S._minute_windows("1005") == ["090000", "093000", "100000", "100500"]
     w = S._minute_windows("1645")
     assert w[0] == "090000" and w[-1] == "153000" and len(w) == 14
-
-
-@pytest.mark.parametrize("count", [10, 120, 300])
-def test_daily_parallel_windows_match_sequential(client, count):
-    seq = client.daily("005930", count)
-    n_seq = len(client.session.gets)
-    par = client.daily("005930", count, parallel=True)
-    pd.testing.assert_frame_equal(seq, par)
-    assert len(client.session.gets) - n_seq <= max(n_seq, 6)   # 구간 수 ≈ 순차 페이지 수 (+잘림 대비 여유)
-
-
-def test_windows_refetch_when_window_full(client):
-    # 구간 하나가 page_size만큼 꽉 차면 그 구간만 순차로 다시 받아 잘림을 막는다
-    rows = client._windows("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice",
-                           {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "005930",
-                            "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"},
-                           dt.date(2025, 1, 1), dt.date(2025, 12, 31), page_size=20)
-    dates = {r["stck_bsop_date"] for r in rows}
-    want = {d.strftime("%Y%m%d") for d in pd.bdate_range("2025-01-01", "2025-12-31")}
-    assert want <= dates
 
 
 def test_rate_limit_slows_then_recovers(client, monkeypatch):

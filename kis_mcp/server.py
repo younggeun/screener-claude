@@ -121,7 +121,7 @@ def _phase() -> tuple[str, bool]:
 def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
     """종목 일봉 300개. 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
     d, opened = _phase()
-    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, 300, parallel=True))
+    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, 300))
     if price and price.get("price") and price.get("volume") and len(df) and df.index[-1].strftime("%Y-%m-%d") == d:
         df = df.copy()
         for col, k in (("open", "open"), ("high", "high"), ("low", "low"), ("close", "price"), ("volume", "volume"),
@@ -131,12 +131,43 @@ def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
     return df
 
 
+def _site_hist(kind: str, key: str) -> pd.DataFrame | None:
+    """야간 스캔이 사이트에 둔 과거 일봉 (data/hist.json: 지수·미국 지수·환율). 없거나 못 받으면 None."""
+    try:
+        from kis.histsnap import unpack
+        return unpack(scr.fetch("data/hist.json", ttl=1800)[kind][key])
+    except Exception:  # noqa: BLE001 — 없으면 한투에서 직접 받는다
+        return None
+
+
+def _stitch(hist: pd.DataFrame | None, recent: pd.DataFrame, n: int) -> pd.DataFrame | None:
+    """사이트 과거분 + 방금 받은 최근분. 둘 사이에 빈 날이 있으면 None (그땐 한투에서 전부 받음)."""
+    if hist is None or not len(hist) or not len(recent) or recent.index[0] > hist.index[-1]:
+        return None
+    recent = recent[[c for c in hist.columns if c in recent.columns]]
+    return pd.concat([hist[hist.index < recent.index[0]], recent]).iloc[-n:]
+
+
 def _index_live(cl, m: str) -> pd.DataFrame:
-    """지수 일봉 300개. 과거분은 그날 한 번, 최근 며칠만 1분마다 새로 (한 번 호출)."""
-    d, opened = _phase()
-    hist = _cached(DAY, ("index_hist", m, d, opened), lambda: cl.index_daily(m, 300, parallel=True))
-    recent = _cached(60, ("index_recent", m), lambda: cl.index_daily(m, 5))
-    return pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-300:]
+    """지수 일봉 300개. 과거분은 사이트(야간 스캔)에서, 최근 열흘만 1분마다 한투에서 (한 번 호출).
+    사이트 것이 없거나 끊겨 있으면 한투에서 300개를 받아 그날 하루 캐시."""
+    recent = _cached(60, ("index_recent", m), lambda: cl.index_daily(m, 10))
+    df = _stitch(_site_hist("index", m), recent, 300)
+    if df is None:
+        d, opened = _phase()
+        hist = _cached(DAY, ("index_hist", m, d, opened), lambda: cl.index_daily(m, 300))
+        df = pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-300:]
+    return df
+
+
+def _global_live(cl, sym: str) -> pd.DataFrame:
+    """미국 지수·환율 일봉 260개. _index_live와 같은 방식 (최근분 10분 캐시, 과거분은 사이트 또는 하루 캐시)."""
+    recent = _cached(600, ("global_recent", sym), lambda: cl.global_daily(sym, 10))
+    df = _stitch(_site_hist("global", sym), recent, 260)
+    if df is None:
+        hist = _cached(DAY, ("global_hist", sym, _phase()[0]), lambda: cl.global_daily(sym, 260))
+        df = pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-260:]
+    return df
 
 
 # ---------- 도구 ----------
@@ -446,9 +477,9 @@ async def kis_global(symbol: str = "", count: int = 0) -> dict:
         cl = _client()
         out = []
 
-        def get(sym):   # 미국 지수는 하루 한 번 바뀌고 환율도 일봉이라 30분 캐시
+        def get(sym):
             try:
-                return _cached(1800, ("global", sym, 260), lambda: cl.global_daily(sym, 260))
+                return _global_live(cl, sym)
             except KisError as e:
                 return e
         with ThreadPoolExecutor(5) as ex:                    # 5개를 동시에
