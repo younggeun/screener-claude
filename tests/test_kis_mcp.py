@@ -30,10 +30,10 @@ class FakeClient:
         FakeClient.calls += 1
         return {"code": code, "price": 105.0, "market": "KOSDAQ"}
 
-    def daily(self, code, count=300, period="D", adjusted=True):
+    def daily(self, code, count=300, period="D", adjusted=True, parallel=False):
         return frame().iloc[-count:]
 
-    def index_daily(self, index, count=300, period="D"):
+    def index_daily(self, index, count=300, period="D", parallel=False):
         return frame(2500, 0.0005).iloc[-count:]
 
     def investor(self, code):

@@ -108,6 +108,37 @@ def _count(n: int, hi: int = 1000) -> int:
     return max(1, min(int(n), hi))
 
 
+# ---------- 일봉: 과거분은 하루 한 번, 오늘 봉만 새로 ----------
+DAY = 12 * 3600
+
+
+def _phase() -> tuple[str, bool]:
+    """(오늘 날짜, 장 시작 후인지). 장 시작 전에 받은 과거분은 장이 열리면 다시 받는다."""
+    now = pd.Timestamp.now(tz=KST)
+    return now.strftime("%Y-%m-%d"), now.strftime("%H%M") >= "0900"
+
+
+def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
+    """종목 일봉 300개. 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
+    d, opened = _phase()
+    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, 300, parallel=True))
+    if price and price.get("price") and price.get("volume") and len(df) and df.index[-1].strftime("%Y-%m-%d") == d:
+        df = df.copy()
+        for col, k in (("open", "open"), ("high", "high"), ("low", "low"), ("close", "price"), ("volume", "volume"),
+                       ("value", "value")):
+            if col in df and price.get(k) is not None:
+                df.iloc[-1, df.columns.get_loc(col)] = price[k]
+    return df
+
+
+def _index_live(cl, m: str) -> pd.DataFrame:
+    """지수 일봉 300개. 과거분은 그날 한 번, 최근 며칠만 1분마다 새로 (한 번 호출)."""
+    d, opened = _phase()
+    hist = _cached(DAY, ("index_hist", m, d, opened), lambda: cl.index_daily(m, 300, parallel=True))
+    recent = _cached(60, ("index_recent", m), lambda: cl.index_daily(m, 5))
+    return pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-300:]
+
+
 # ---------- 도구 ----------
 @mcp.tool()
 async def kis_price(code: str) -> dict:
@@ -234,8 +265,39 @@ async def kis_minute(code: str, day: str = "") -> str:
         d = dt.date.fromisoformat(day)
         df = await _run(lambda: _cached(3600, ("minute", c, day), lambda: _client().minute_day(c, d, pages=4)))
     else:
-        df = await _run(lambda: _cached(30, ("minute", c), lambda: _client().minute_today(c)))
+        df = await _run(lambda: _minute_today(c))
     return _csv(df, "%Y-%m-%d %H:%M")
+
+
+GRID = [f"{h:02d}{m:02d}00" for h in range(9, 16) for m in (0, 30) if "0900" <= f"{h:02d}{m:02d}" <= "1530"]
+
+
+def _minute_windows(now_hm: str) -> list[str]:
+    """당일 1분봉 창의 끝 시각들. 고정 30분 눈금(09:00, 09:30 … 15:30) 중 지난 것 + 지금 시각.
+    한 창 = 그 시각까지 30봉. 눈금이 고정이라 지난 창은 그날 내내 캐시로 다시 쓴다."""
+    now = min(now_hm, "1530") + "00"
+    out = [g for g in GRID if g <= now]
+    if now not in out:
+        out.append(now)
+    return out
+
+
+def _minute_today(c: str) -> pd.DataFrame:
+    """당일 1분봉: 창들을 동시에 받는다. 끝난 창은 그날 내내 캐시, 지금 창만 30초."""
+    from kis.client import _minute_frame
+    cl = _client()
+    now = pd.Timestamp.now(tz=KST)
+    d, hm = now.strftime("%Y%m%d"), now.strftime("%H%M")
+    if hm < "0900":
+        return _minute_frame([])
+    done = (now - pd.Timedelta(minutes=1)).strftime("%H%M00")
+
+    def one(h):
+        ttl = DAY if h <= done else 30
+        return _cached(ttl, ("minute_win", c, d, h), lambda: cl.minute_window(c, h))
+    with ThreadPoolExecutor(4) as ex:
+        rows = [r for part in ex.map(one, _minute_windows(hm)) for r in part if r.get("stck_bsop_date") == d]
+    return _minute_frame(rows)
 
 
 @mcp.tool()
@@ -248,19 +310,20 @@ async def kis_analyze(code: str) -> dict:
         cl = _client()
         with ThreadPoolExecutor(4) as ex:  # 호출 제한은 클라이언트가 공유해서 지킴
             f_price = ex.submit(_cached, 20, ("price", c), lambda: cl.price(c))
-            f_df = ex.submit(_cached, 300, ("daily", c, 300, "D", True), lambda: cl.daily(c, 300))
+            f_df = ex.submit(_daily_live, cl, c, None)          # 과거분 (하루 한 번)
             f_inv = ex.submit(_cached, 300, ("investor", c), lambda: cl.investor(c))
-            f_idx = {m: ex.submit(_cached, 300, ("index", m, 300, "D"), lambda m=m: cl.index_daily(m, 300))
-                     for m in ("KOSPI", "KOSDAQ")}
+            f_prog = ex.submit(_cached, 300, ("program", c), lambda: cl.program_daily(c))
             price = f_price.result()
-            idx_name = market_index(price.get("market"))
-            out = {"price": price, "technical": summarize(f_df.result(), f_idx[idx_name].result(), idx_name)}
+            idx_name = market_index(price.get("market"))       # 필요한 지수 하나만
+            f_idx = ex.submit(_index_live, cl, idx_name)
+            f_df.result()
+            df = _daily_live(cl, c, price)                       # 오늘 봉은 현재가로
+            out = {"price": price, "technical": summarize(df, f_idx.result(), idx_name)}
         try:
-            prog = None
             try:
-                prog = _cached(300, ("program", c), lambda: cl.program_daily(c))
+                prog = f_prog.result()
             except KisError:
-                pass
+                prog = None
             out["flows"] = flow_summary(f_inv.result().dropna(subset=["foreign_amt"]), prog)
         except KisError as e:
             out["flows_warning"] = f"수급 조회 실패 {e.msg_cd}"
@@ -382,11 +445,18 @@ async def kis_global(symbol: str = "", count: int = 0) -> dict:
     def work():
         cl = _client()
         out = []
-        for sym, name in GLOBAL.items():
+
+        def get(sym):   # 미국 지수는 하루 한 번 바뀌고 환율도 일봉이라 30분 캐시
             try:
-                df = _cached(600, ("global", sym, 260), lambda sym=sym: cl.global_daily(sym, 260))
+                return _cached(1800, ("global", sym, 260), lambda: cl.global_daily(sym, 260))
             except KisError as e:
-                out.append({"symbol": sym, "name": name, "error": e.msg_cd})
+                return e
+        with ThreadPoolExecutor(5) as ex:                    # 5개를 동시에
+            got = dict(zip(GLOBAL, ex.map(get, GLOBAL)))
+        for sym, name in GLOBAL.items():
+            df = got[sym]
+            if isinstance(df, KisError):
+                out.append({"symbol": sym, "name": name, "error": df.msg_cd})
                 continue
             c = df["close"]
             def r(n):

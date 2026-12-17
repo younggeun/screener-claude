@@ -1,0 +1,31 @@
+# 측정 전용: MCP 도구 응답 시간 (Render와 같은 Docker 빌드, 처음·두 번째 호출). 토큰 1회 발급.
+name: mcp-timing
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kind-planck-nxh4ot]
+    paths: [.github/workflows/mcp-timing.yml, kis_mcp/**, kis/client.py]
+concurrency: { group: nightly-scan, cancel-in-progress: false }   # 실제 스캔과 겹치지 않게
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+      KIS_ENV: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: MCP 도구 측정
+        run: |
+          mkdir -p "$RUNNER_TEMP/kis"
+          docker build -q -t kis-mcp .
+          export MCP_TOKEN=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
+          docker run -d --name kmcp --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/kis:/cache" -e KIS_CACHE_DIR=/cache -p 10000:10000 -e PORT=10000 -e MCP_TOKEN -e KIS_APP_KEY -e KIS_APP_SECRET -e KIS_ENV kis-mcp
+          for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
+          echo "----- 처음 호출"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
+          echo "----- 두 번째 호출 (캐시)"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
+          docker logs kmcp 2>&1 | grep -iE "error|EGW" | head -20 || true

@@ -238,33 +238,64 @@ class KisClient:
         return out
 
     def daily(self, code: str, count: int = 300, period: str = "D", adjusted: bool = True,
-              start: dt.date | None = None, end: dt.date | None = None) -> pd.DataFrame:
+              start: dt.date | None = None, end: dt.date | None = None, parallel: bool = False) -> pd.DataFrame:
         """일·주·월봉 OHLCV. 한 번에 100봉 → 과거로 이어 받는다. index=date, open/high/low/close/volume/value."""
         end = end or dt.datetime.now(KST).date()
         days_per_bar = {"D": 1.6, "W": 7.5, "M": 32}[period]
         start = start or end - dt.timedelta(days=int(count * days_per_bar) + 10)
-        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
+        fetch = self._windows if parallel and period == "D" else self._paged
+        rows = fetch("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
-            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end)
+            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end, page_size=100)
         df = _frame(rows, "stck_bsop_date", {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr",
                                              "close": "stck_clpr", "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
 
-    def index_daily(self, index: str = "KOSPI", count: int = 300, period: str = "D") -> pd.DataFrame:
+    def index_daily(self, index: str = "KOSPI", count: int = 300, period: str = "D", parallel: bool = False) -> pd.DataFrame:
         """지수 일봉. index = KOSPI / KOSDAQ / KOSPI200 또는 업종코드 4자리."""
         iscd = INDEX_CODE.get(index.upper(), index)
         end = dt.datetime.now(KST).date()
         start = end - dt.timedelta(days=int(count * {"D": 1.6, "W": 7.5, "M": 32}[period]) + 10)
-        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
-            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end)
+        fetch = self._windows if parallel and period == "D" else self._paged
+        rows = fetch("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end, page_size=50)
         df = _frame(rows, "stck_bsop_date", {"open": "bstp_nmix_oprc", "high": "bstp_nmix_hgpr",
                                              "low": "bstp_nmix_lwpr", "close": "bstp_nmix_prpr",
                                              "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
 
-    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60) -> list[dict]:
-        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로만 판단."""
+    def _windows(self, path: str, params: dict, start: dt.date, end: dt.date, page_size: int) -> list[dict]:
+        """기간을 날짜 구간으로 미리 나눠 동시에 받는다 (대화형 도구용: 차례로 받는 것보다 빠름).
+
+        구간 길이는 한 페이지(page_size봉)보다 영업일이 적게 들어가게 잡는다 (달력일 × 0.6).
+        혹시 어떤 구간이 꽉 차서 왔으면(잘렸을 수 있음) 그 구간만 예전처럼 이어 받는다."""
+        from concurrent.futures import ThreadPoolExecutor
+        span = max(7, int(page_size * 1.3))          # 100봉 → 130일(영업일 ~90), 50봉 → 65일(~45)
+        wins, hi = [], end
+        while hi >= start:
+            lo = max(start, hi - dt.timedelta(days=span - 1))
+            wins.append((lo, hi))
+            hi = lo - dt.timedelta(days=1)
+
+        def one(w):
+            lo, hi = w
+            j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": lo.strftime("%Y%m%d"),
+                                   "FID_INPUT_DATE_2": hi.strftime("%Y%m%d")})
+            got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
+            if len(got) >= page_size:                  # 잘렸을 수 있음 → 이 구간만 이어 받기
+                return self._paged(path, params, lo, hi, page_size=page_size)
+            return got
+        with ThreadPoolExecutor(min(4, len(wins))) as ex:
+            return [r for part in ex.map(one, wins) for r in part]
+
+    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60,
+               page_size: int = 0) -> list[dict]:
+        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로 판단.
+
+        page_size를 주면: 한 페이지가 그보다 적게 왔고 가장 이른 날짜가 시작일 근처(연휴 감안 12일 안)면
+        더 받을 게 없으니 멈춘다 (예전엔 빈 페이지를 한 번 더 불러 확인했다)."""
         rows, cursor, s = [], end, start.strftime("%Y%m%d")
+        near = (start + dt.timedelta(days=12)).strftime("%Y%m%d")
         for _ in range(max_pages):
             j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": s, "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d")})
             got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
@@ -273,7 +304,7 @@ class KisClient:
             rows += got
             earliest = min(b["stck_bsop_date"] for b in got)
             nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
-            if earliest <= s or nxt >= cursor:
+            if earliest <= s or nxt >= cursor or (page_size and len(got) < page_size and earliest <= near):
                 break
             cursor = nxt
         return rows
@@ -428,6 +459,13 @@ class KisClient:
                 break
             hour = (dt.datetime.strptime(first, "%H%M%S") - dt.timedelta(minutes=1)).strftime("%H%M%S")
         return _minute_frame(rows)
+
+    def minute_window(self, code: str, hour: str) -> list[dict]:
+        """당일 1분봉 한 페이지: hour(HHMMSS)까지 최근 30봉 원본 행. 여러 창을 동시에 받을 때 쓴다."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice", {
+            "FID_ETC_CLS_CODE": "", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+            "FID_INPUT_HOUR_1": hour, "FID_PW_DATA_INCU_YN": "Y"})
+        return [b for b in j.get("output2", []) if b.get("stck_cntg_hour")]
 
     def minute_day(self, code: str, day: dt.date, until: str = "153000", pages: int = 4) -> pd.DataFrame:
         """과거 특정일 1분봉 (실전 전용, 최근 1년). 한 번에 120봉."""

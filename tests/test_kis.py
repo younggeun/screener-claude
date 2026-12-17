@@ -234,3 +234,69 @@ def test_quick_today_dropped_when_daily_disagrees(monkeypatch, tmp_path):
     assert not data._quick_matches_daily({"000001": bar}, days[-1])
     monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: bar)
     assert data._quick_matches_daily({"000001": bar}, days[-1])
+
+
+@pytest.mark.parametrize("count", [5, 10, 100, 300])
+def test_daily_stops_without_extra_empty_page(client, count):
+    df = client.daily("005930", count)
+    assert len(df) == count
+    n = len(client.session.gets)
+    pages = -(-int(count * 1.6 + 10) * 5 // 7 // 100)   # 범위 안 영업일 / 100 (올림)
+    assert n <= max(1, pages) + 1, n                     # 예전엔 마지막에 빈 페이지를 한 번 더 불렀다
+    assert n <= 4
+
+
+def test_mcp_daily_live_and_index_live(monkeypatch):
+    from kis_mcp import server as S
+    S._cache.clear()
+    d, _ = S._phase()
+    idx = pd.to_datetime(pd.bdate_range(end=d, periods=300))
+    base = pd.DataFrame({"open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0, "value": 1.0}, index=idx)
+    calls = {"daily": 0, "index": []}
+
+    class C:
+        def daily(self, c, n, parallel=False):
+            calls["daily"] += 1
+            return base.copy()
+
+        def index_daily(self, m, n, parallel=False):
+            calls["index"].append(n)
+            return base.iloc[-n:].assign(close=9.0) if n < 300 else base.copy()
+    cl = C()
+    px = {"price": 3.0, "open": 1.1, "high": 3.2, "low": 1.0, "volume": 99.0, "value": 5.0}
+    a = S._daily_live(cl, "005930", px)
+    b = S._daily_live(cl, "005930", None)
+    assert calls["daily"] == 1                                  # 과거분은 한 번만
+    if a.index[-1].strftime("%Y-%m-%d") == d:
+        assert a["close"].iloc[-1] == 3.0 and a["volume"].iloc[-1] == 99.0
+    assert b["close"].iloc[-1] == 1.5                           # 캐시 원본은 안 바뀜
+    i1 = S._index_live(cl, "KOSPI")
+    S._index_live(cl, "KOSPI")
+    assert calls["index"] == [300, 5] and len(i1) == 300 and (i1["close"].iloc[-5:] == 9.0).all()
+
+
+def test_mcp_minute_windows_fixed_grid():
+    from kis_mcp import server as S
+    assert S._minute_windows("1005") == ["090000", "093000", "100000", "100500"]
+    w = S._minute_windows("1645")
+    assert w[0] == "090000" and w[-1] == "153000" and len(w) == 14
+
+
+@pytest.mark.parametrize("count", [10, 120, 300])
+def test_daily_parallel_windows_match_sequential(client, count):
+    seq = client.daily("005930", count)
+    n_seq = len(client.session.gets)
+    par = client.daily("005930", count, parallel=True)
+    pd.testing.assert_frame_equal(seq, par)
+    assert len(client.session.gets) - n_seq <= max(n_seq, 6)   # 구간 수 ≈ 순차 페이지 수 (+잘림 대비 여유)
+
+
+def test_windows_refetch_when_window_full(client):
+    # 구간 하나가 page_size만큼 꽉 차면 그 구간만 순차로 다시 받아 잘림을 막는다
+    rows = client._windows("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice",
+                           {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "005930",
+                            "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"},
+                           dt.date(2025, 1, 1), dt.date(2025, 12, 31), page_size=20)
+    dates = {r["stck_bsop_date"] for r in rows}
+    want = {d.strftime("%Y%m%d") for d in pd.bdate_range("2025-01-01", "2025-12-31")}
+    assert want <= dates
