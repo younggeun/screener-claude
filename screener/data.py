@@ -204,10 +204,36 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
             continue
         bar = pd.DataFrame([{k: float(r[k]) for k in ("open", "high", "low", "close", "volume")}], index=[today])
         out[c] = _merge(base, bar)
+    if not _quick_matches_daily(out, today):
+        print("[quick] 멀티 시세가 종목별 일봉과 달라 쓰지 않음 → 종목별로 받음")
+        return {}
     with _served_lock:
         SERVED["한투 묶음"] += len(out)
     print(f"[quick] 멀티 시세로 오늘 봉만 붙임 {len(out)}/{len(want)} (호출 {-(-len(want) // 30)}번)")
     return out
+
+
+QUICK_CHECK = 5   # 묶음으로 붙인 봉 중 몇 종목을 종목별 일봉과 대조할지
+
+
+def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp) -> bool:
+    """묶음 봉 몇 개를 종목별 일봉과 대조. 종가·고가·저가가 0.1% 넘게 다르면 묶음 전체를 버린다."""
+    if not out:
+        return True
+    step = max(1, len(out) // QUICK_CHECK)
+    for c in list(out)[::step][:QUICK_CHECK]:
+        try:
+            d = _ohlcv_kis(c, 2)
+        except Exception as e:  # noqa: BLE001
+            print(f"[quick] 대조용 일봉 실패 {c}: {e}")
+            return False
+        if d.empty or d.index[-1] != today:
+            return False
+        q, r = out[c].iloc[-1], d.iloc[-1]
+        if any(abs(q[f] / r[f] - 1) > 0.001 for f in ("close", "high", "low")):
+            print(f"[quick] 대조 불일치 {c}: 묶음 {q[['close', 'high', 'low']].tolist()} / 일봉 {r[['close', 'high', 'low']].tolist()}")
+            return False
+    return True
 
 
 def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None) -> tuple[dict[str, pd.DataFrame], list[str]]:

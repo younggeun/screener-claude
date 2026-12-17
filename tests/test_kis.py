@@ -214,9 +214,23 @@ def test_quick_today_appends_bar_and_skips_adjusted(monkeypatch, tmp_path):
     monkeypatch.setattr(kis_pkg, "get_client", lambda: Fake())
     slow = []
     monkeypatch.setattr(data, "ohlcv", lambda code, n=0: slow.append(code) or frame(1))
+    today_bar = pd.DataFrame({"open": [101.0], "high": [105.0], "low": [99.0], "close": [104.0], "volume": [5000.0]}, index=[days[-1]])
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: today_bar)
     data.SERVED.clear()
     out, failed = data.load_all(list(cache), tmp_path / "c.pkl.gz", days)
     assert calls == [["000001", "000002"]]          # 하루 넘게 빈 000003은 묶음 대상 아님
     assert out["000001"].index[-1] == days[-1] and out["000001"]["close"].iloc[-1] == 104
     assert "000002" in slow and "000003" in slow     # 전일 종가 불일치(수정주가 변경) → 종목별로
     assert "000001" not in slow and data.SERVED["한투 묶음"] == 1 and not failed
+
+
+def test_quick_today_dropped_when_daily_disagrees(monkeypatch, tmp_path):
+    import pandas as pd
+    from screener import data
+    days = pd.bdate_range("2026-01-05", periods=3)
+    bar = pd.DataFrame({"open": [1.0], "high": [2.0], "low": [1.0], "close": [2.0], "volume": [1.0]}, index=[days[-1]])
+    other = bar.assign(close=2.1)
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: other)
+    assert not data._quick_matches_daily({"000001": bar}, days[-1])
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: bar)
+    assert data._quick_matches_daily({"000001": bar}, days[-1])
