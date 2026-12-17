@@ -1,6 +1,10 @@
-"""시세 수집. 1순위 네이버 차트 API, 실패하면 한투(KIS) Open API(키가 있을 때), 종목 목록은 FinanceDataReader → 네이버 모바일 API 순서.
+"""시세 수집. 한투(KIS) 키가 있으면 일봉·지수를 한투에서 먼저 받고, 실패하거나 키가 없으면 네이버 차트 API.
+종목 목록은 FinanceDataReader → 네이버 모바일 API 순서.
 
-SCREENER_SOURCE=kis 면 일봉·지수를 한투에서 먼저 받고 실패 시 네이버로 (시험·전환용).
+왜 한투가 먼저인가: 네이버 일봉은 넥스트레이드(NXT) 시간외 거래가 섞여 종가가 KRX 공식 종가(15:30)와
+대부분 날짜에서 다르고(평균 0.9%, 최대 약 4%), 고가·저가도 더 벌어진다. 한투 일봉(시장 구분 J)은 KRX 기준이다.
+SCREENER_SOURCE=naver 면 예전처럼 네이버를 먼저 쓴다 (비교·비상용).
+어느 출처로 받았는지는 SERVED 에 센다 (리포트에 표시).
 
 이 모듈만 바꾸면 데이터 출처를 갈아끼울 수 있다.
 일봉은 cache/ 에 저장해 다음 날엔 최근 10개 봉만 받아 붙인다 (실행 시간·요청 수 절약).
@@ -11,7 +15,9 @@ import gzip
 import os
 import pickle
 import re
+import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -91,21 +97,40 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------- 일봉 ----------
+SERVED: Counter = Counter()          # 출처별 일봉 응답 수 ("한투" / "네이버")
+_served_lock = threading.Lock()
+
+
+def source_note() -> str:
+    """이번 실행에서 일봉을 어디서 받았는지 한 줄 요약."""
+    k, n = SERVED.get("한투", 0), SERVED.get("네이버", 0)
+    if k and not n:
+        return "한투 일봉(KRX 종가·수정주가)"
+    if n and not k:
+        return "네이버 일봉(수정주가, 시간외 섞임)"
+    if k and n:
+        return f"한투 일봉(KRX 종가·수정주가), {n}건은 네이버 대체"
+    return "일봉 없음"
+
+
 def ohlcv(symbol: str, count: int = config.CANDLES) -> pd.DataFrame:
-    """일봉. symbol = 종목코드 또는 KOSPI / KOSDAQ. 수정주가 기준. 네이버 ↔ 한투 백업."""
-    kis_first = os.environ.get("SCREENER_SOURCE", "").lower() == "kis"
-    sources = (_ohlcv_kis, _ohlcv_naver) if kis_first else (_ohlcv_naver, _ohlcv_kis)
+    """일봉. symbol = 종목코드 또는 KOSPI / KOSDAQ. 수정주가 기준. 한투(키 있을 때) → 네이버."""
+    naver_first = os.environ.get("SCREENER_SOURCE", "").lower() == "naver"
+    kis_src, naver_src = ("한투", _ohlcv_kis), ("네이버", _ohlcv_naver)
+    sources = (naver_src, kis_src) if naver_first else (kis_src, naver_src)
     errors = []
-    for fn in sources:
-        if fn is _ohlcv_kis and not _kis_ready():
+    for name, fn in sources:
+        if name == "한투" and not _kis_ready():
             continue
         try:
             df = fn(symbol, count)
             if not df.empty:
+                with _served_lock:
+                    SERVED[name] += 1
                 return df
-            errors.append(f"{fn.__name__}: empty")
+            errors.append(f"{name}: empty")
         except Exception as e:  # noqa: BLE001
-            errors.append(f"{fn.__name__}: {e}")
+            errors.append(f"{name}: {e}")
     if errors and all(e.endswith("empty") for e in errors):
         return pd.DataFrame(columns=["open", "high", "low", "close", "volume"])
     raise RuntimeError(f"{symbol} 일봉 실패: " + " / ".join(errors))

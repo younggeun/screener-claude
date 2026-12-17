@@ -5,7 +5,8 @@
 
 - 매 거래일 16:45 KST GitHub Actions 실행 (`.github/workflows/scan.yml`), 결과는 같은 저장소 gh-pages 브랜치 → GitHub Pages
 - 공개 저장소면 Actions 시간 무제한, 토큰·Secret 불필요
-- 데이터: 네이버 일봉(수정주가), 종목 목록 FinanceDataReader → 네이버, 실적·수급은 후보 종목만 네이버 금융
+- 데이터: 한투(KIS) 일봉(KRX 종가·수정주가, 키 없거나 실패하면 네이버 일봉), 종목 목록 FinanceDataReader → 네이버, 실적·수급은 후보 종목만 네이버 금융
+  - 네이버 일봉은 넥스트레이드 시간외 거래가 섞여 종가가 KRX 공식 종가와 대부분 날짜에서 다르다 (평균 0.9%, 최대 약 4%). 그래서 2026-12-17부터 한투를 먼저 쓴다. 리포트 `price_source`에 출처별 건수
 - 일봉은 Actions 캐시에 두고 매일 최근 10봉만 받는다. 결과는 하루 수십 KB라 저장소가 커지지 않는다.
 
 ## 세 판 비교 (`screener/arena.py`)
@@ -32,7 +33,7 @@
 ```
 pip install -r requirements.txt pytest
 python -m pytest -q tests          # 가상 데이터 검증 (네트워크 불필요)
-python -m screener.scan --out site --force
+python -m screener.scan --out site --force   # 한투 키(KIS_APP_KEY/SECRET) 없으면 네이버 일봉
 ```
 규칙 수치는 `screener/config.py` 에만 있다. 바꾸면 `STRATEGY_VERSION` 을 올린다.
 

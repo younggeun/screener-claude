@@ -1,4 +1,4 @@
-"""야간 스캔 진입점.  python -m screener.scan --out site --cache cache/ohlcv.pkl.gz
+"""야간 스캔 진입점.  python -m screener.scan --out site --cache cache/ohlcv-krx.pkl.gz
 
 결과는 작게 만든다 (하루 JSON 수십 KB). 전 종목 원본은 저장하지 않는다.
 """
@@ -178,6 +178,7 @@ class Holiday(Exception):
 
 def run(out: Path, cache: Path, force: bool = False) -> dict:
     t0 = time.time()
+    data.SERVED.clear()
     index = {m: data.ohlcv(m, C.CANDLES) for m in ("KOSPI", "KOSDAQ")}
     session = index["KOSPI"].index[-1]
     if not force and session.date() != datetime.now(KST).date():
@@ -250,7 +251,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     date = session.strftime("%Y-%m-%d")
     report = {
         "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
-        "strategy_version": C.STRATEGY_VERSION, "source": "네이버 일봉(수정주가) · 실적·수급 네이버 모바일 증권(실패 시 한투) · 업종 강도 한투 업종 지수",
+        "strategy_version": C.STRATEGY_VERSION, "source": data.source_note() + " · 실적·수급 네이버 모바일 증권(실패 시 한투) · 업종 강도 한투 업종 지수",
+        "price_source": dict(data.SERVED),
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
@@ -385,7 +387,7 @@ def write(out: Path, report: dict, charts: dict | None = None) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site")
-    ap.add_argument("--cache", default="cache/ohlcv.pkl.gz")
+    ap.add_argument("--cache", default="cache/ohlcv-krx.pkl.gz")
     ap.add_argument("--force", action="store_true", help="휴장일 확인 생략")
     a = ap.parse_args()
     try:
