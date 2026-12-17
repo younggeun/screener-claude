@@ -127,6 +127,42 @@ def test_screener_falls_back_to_kis(monkeypatch, client):
     assert len(df) == 120 and df["close"].iloc[-1] == 105
 
 
+def test_screener_uses_kis_first_when_keys(monkeypatch, client):
+    """키가 있으면 네이버(시간외 섞인 종가)를 부르지 않고 한투(KRX 종가)에서 받는다."""
+    called = []
+    monkeypatch.setattr(data, "_ohlcv_naver", lambda s, n: called.append(s))
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.setattr(kis, "get_client", lambda: client)
+    monkeypatch.delenv("SCREENER_SOURCE", raising=False)
+    data.SERVED.clear()
+    df = data.ohlcv("005930", 120)
+    assert len(df) == 120 and called == []
+    assert data.SERVED == {"한투": 1} and data.source_note().startswith("한투")
+
+
+def test_screener_kis_fails_then_naver(monkeypatch):
+    naver = pd.DataFrame({"open": [1.0], "high": [1.0], "low": [1.0], "close": [1.0], "volume": [1.0]},
+                         index=pd.to_datetime(["2026-12-16"]))
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda s, n: (_ for _ in ()).throw(RuntimeError("kis down")))
+    monkeypatch.setattr(data, "_ohlcv_naver", lambda s, n: naver)
+    data.SERVED.clear()
+    assert data.ohlcv("005930", 1) is naver
+    assert data.SERVED == {"네이버": 1} and "시간외" in data.source_note()
+
+
+def test_screener_source_naver_override(monkeypatch):
+    order = []
+    df = pd.DataFrame({"open": [1.0], "high": [1.0], "low": [1.0], "close": [1.0], "volume": [1.0]},
+                      index=pd.to_datetime(["2026-12-16"]))
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda s, n: order.append("kis") or df)
+    monkeypatch.setattr(data, "_ohlcv_naver", lambda s, n: order.append("naver") or df)
+    monkeypatch.setenv("SCREENER_SOURCE", "naver")
+    data.ohlcv("005930", 1)
+    assert order == ["naver"]
+
+
 def test_screener_without_keys_keeps_naver_error(monkeypatch):
     monkeypatch.setattr(data, "_ohlcv_naver", lambda s, n: (_ for _ in ()).throw(RuntimeError("naver down")))
     monkeypatch.setattr(data, "_kis_ready", lambda: False)
