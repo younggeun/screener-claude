@@ -49,12 +49,13 @@ def _is_common_stock(code: str, name: str) -> bool:
 
 
 def universe() -> pd.DataFrame:
-    """columns: code, name, market"""
+    """columns: code, name, market, mcap_eok (시가총액 억원, 못 구하면 None)"""
     try:
         import FinanceDataReader as fdr
         df = fdr.StockListing("KRX")
         df = df.rename(columns={"Code": "code", "Name": "name", "Market": "market"})
-        df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market"]]
+        df["mcap_eok"] = (pd.to_numeric(df["Marcap"], errors="coerce") / 1e8).round(0) if "Marcap" in df else None
+        df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market", "mcap_eok"]]
         if len(df) > 1500:
             return _clean(df)
     except Exception as e:  # noqa: BLE001
@@ -67,11 +68,20 @@ def universe() -> pd.DataFrame:
             stocks = j.get("stocks", [])
             for s in stocks:
                 if s.get("stockEndType", "stock") == "stock":
-                    rows.append({"code": s["itemCode"], "name": s["stockName"], "market": market})
+                    rows.append({"code": s["itemCode"], "name": s["stockName"], "market": market,
+                                 "mcap_eok": _num(s.get("marketValue"))})
             if len(stocks) < 100:
                 break
             page += 1
     return _clean(pd.DataFrame(rows))
+
+
+def _num(x) -> float | None:
+    """네이버 '1,234,567'(억원) 같은 문자열 → 숫자."""
+    try:
+        return float(str(x).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
 
 
 def _clean(df: pd.DataFrame) -> pd.DataFrame:

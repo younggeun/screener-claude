@@ -140,6 +140,7 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
         "code": code, "name": meta["name"], "market": meta["market"],
         "close": float(c.iloc[-1]), "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100),
         "turnover_eok": round(float((c * v).iloc[-20:].mean()) / 1e8, 1),
+        "value_eok": round(float(c.iloc[-1] * v.iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok"),
         "rs": rs, "rs_line_lead": bool(rs_line.iloc[-5:].max() >= rs_line.iloc[-252:].max() * 0.999
                                        and c.iloc[-1] < df["high"].iloc[-252:].max() * 0.98),
         "tt": tt, "stage": patterns.stage(df), "leader": leader,
@@ -167,7 +168,8 @@ def near(code: str, meta: dict, df: pd.DataFrame, ctx: dict, why: str) -> dict |
             "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100), "rs": rs, "tt": int(sum(tt)),
             "leader": code in ctx["leaders"], "stage": patterns.stage(df),
             "from_high_pct": safe((c.iloc[-1] / df["high"].iloc[-252:].max() - 1) * 100),
-            "ma50_pct": safe((c.iloc[-1] / sma(c, 50).iloc[-1] - 1) * 100), "why": why}
+            "ma50_pct": safe((c.iloc[-1] / sma(c, 50).iloc[-1] - 1) * 100), "why": why,
+            "value_eok": round(float(c.iloc[-1] * df["volume"].iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok")}
 
 
 class Holiday(Exception):
@@ -181,7 +183,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     if not force and session.date() != datetime.now(KST).date():
         raise Holiday(f"오늘 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
     uni = data.universe()
-    meta = {r.code: {"name": r.name, "market": r.market} for r in uni.itertuples()}
+    meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
+            for r in uni.itertuples()}
     prices, failed = data.load_all(list(meta), cache)
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
@@ -335,8 +338,17 @@ def kinds(s: dict) -> list[str]:
     return [k for k in ("돌파", "눌림", "대기") if k in ks]
 
 
+def _mcap(x) -> float | None:
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return None if x != x or x <= 0 else x
+
+
 def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
+        {k: s.get(k) for k in ("change_pct", "value_eok", "mcap_eok", "from_high_pct")} | \
         {"sector": s.get("sector"), "inst": s.get("inst")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "kinds": kinds(s),
@@ -349,7 +361,7 @@ def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
             "change_pct": s["change_pct"], "rs": s["rs"], "tt": int(sum(s["tt"])), "leader": s["leader"],
             "stage": s["stage"], "from_high_pct": s["from_high_pct"], "why": "관심 밖 순위",
             "setup": s["main_setup"], "methods": s["methods"], "kinds": kinds(s), "score": s["score"]["total"],
-            "grade": s["score"]["grade"]} for s in rest]
+            "grade": s["score"]["grade"], "value_eok": s.get("value_eok"), "mcap_eok": s.get("mcap_eok")} for s in rest]
     nears.sort(key=lambda x: (x["tt"], x["leader"], x["rs"]), reverse=True)
     return (out + nears)[:C.NEAR_N]
 

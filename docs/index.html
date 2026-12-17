@@ -212,6 +212,11 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 
 /* 수급 */
 .fctl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sortbar{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
+.sortbar::-webkit-scrollbar{display:none}
+.sortbar .lb{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.sortbar button{flex:none;border:1px solid var(--rule);background:var(--surface);color:var(--mute);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.sortbar button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .fctl .seg{flex:1 1 auto}
 .frow{grid-template-columns:22px 1fr auto}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
@@ -371,7 +376,7 @@ const kbadges=ks=>ks.map(k=>`<span class="kd k-${k}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
 const kleg=()=>`<div class="kleg">${KORDER.map(k=>`<span><span class="kd k-${k}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
-let R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='rank',fp='day';
+let ord='score',R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='rank',fp='day';
 
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
@@ -441,9 +446,9 @@ function pickCard(p,i){
   const ms=mainSetupLine(p);const chg=p.change_pct;
   return `<article class="pick" id="p-${p.code}">
   <div class="ph"><div class="rank">${i+1}</div>
-   <div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}</div>${difChips(p,kindsOf(p))}</div>
+   <div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
    <div class="score g-${p.score.grade}"><b>${f(p.score.total,1)}</b><span>${p.score.grade}등급</span></div>
-   <div class="price">종가 <b>${f(p.close)}</b> <span class="${chg>0?'up':chg<0?'dn':''}">${pct(chg)}</span> <span class="mute">· 거래대금 ${f(p.turnover_eok)}억</span></div>
+   <div class="price">종가 <b>${f(p.close)}</b> <span class="${chg>0?'up':chg<0?'dn':''}">${pct(chg)}</span> <span class="mute">· ${p.value_eok!=null?`거래대금 ${big(p.value_eok)} (20일 평균 ${big(p.turnover_eok)})`:`20일 평균 거래대금 ${f(p.turnover_eok)}억`}</span></div>
   </div>
   <div class="tags">${kbadges(kindsOf(p))}${mtags(p.methods)}</div>
   <p class="setup"><b>${esc(p.main_setup)}</b></p>
@@ -463,8 +468,19 @@ const PMAX={'추세(트렌드 템플릿)':20,'RS':20,'셋업':20,'거래량·변
 function scoreParts(p,s){return `<section class="sec"><h3>${esc(s.title)}</h3><div class="parts">${s.items.map(i=>{
    const v=p.score.parts[i.label],mx=PMAX[i.label]||20,how=i.value.split(' · ').slice(1).join(' · ');
    return `<div class="part"><span>${esc(i.label)}</span><span><b class="${v<0?'dn':''}">${v>0&&i.label==='업종(L)'?'+':''}${f(v,1)}</b> <span class="mute">/ ${i.label==='업종(L)'?'±':''}${mx}</span></span><div class="pb"><i style="width:${Math.min(100,(v||0)/mx*100)}%"></i></div>${how?`<div class="how">${esc(how)}</div>`:''}</div>`}).join('')}</div></section>`}
+const ORD={score:'점수',mcap:'시가총액',value:'거래대금',chg:'등락률',rs:'RS',high:'신고가 근접',stop:'손절폭 작은'};
+const big=v=>v==null?'-':v>=10000?f(v/10000,v>=100000?0:1)+'조':f(v,0)+'억';
+function sortBar(noStop){const ks=Object.keys(ORD).filter(k=>!(noStop&&k==='stop'));if(!ks.includes(ord))ord='score';
+  return `<div class="sortbar" role="group" aria-label="정렬"><span class="lb">정렬</span>${ks.map(k=>`<button data-ord="${k}" aria-pressed="${k===ord}">${ORD[k]}${k==='stop'?'':' 순'}</button>`).join('')}</div>`}
+function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.change_pct,rs:p=>p.rs,high:p=>p.from_high_pct,
+    stop:p=>p.stop_pct??p.risk?.stop_pct}[ord];
+  const a=L.map((p,i)=>({p,i}));if(!v)return a;
+  const dir=ord==='stop'?1:-1;
+  return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
+const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
+const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 바꿔 봤어요. 왼쪽 숫자는 원래 점수 순위예요. 값이 없는 종목은 맨 아래에 둬요.</p>`;
 function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나 손절폭이 8%를 넘는 자리뿐이었어요. 관심 탭에서 대기 종목을 볼 수 있어요.');
-  return `${since()}${kleg()}<div class="list picks">${R.picks.map(pickCard).join('')}</div>`}
+  return `${since()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
@@ -527,7 +543,7 @@ async function drawChart(det){
 
 /* ---------- 관심 ---------- */
 function watch(){if(!R.watch.length)return empty('관심 종목이 없어요','');
-  return `${kleg()}<div class="list">${R.watch.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}</div>${difChips(p,kindsOf(p))}</div>
+  return `${kleg()}${sortBar()}${sortNote()}<div class="list">${sorted(R.watch).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
    <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
    <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
    <div class="tags">${kbadges(kindsOf(p))}${mtags(p.methods)}</div></div>`).join('')}</div>`}
@@ -536,7 +552,7 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
 function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
   if(!R.near.length)return empty('다음 순위 종목이 없어요','');
   return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
-  ${kleg()}<div class="list">${R.near.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs} · 추세 템플릿 ${p.tt}/8</div></div>
+  ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(R.near).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
    ${(p.leader||(p.methods||[]).length)?`<div class="tags">${kbadges(p.kinds||[])}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
@@ -701,6 +717,7 @@ function render(){
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{fm=b.dataset.fm;render()});
   document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{sm=b.dataset.sm;render()});
   document.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{sk=b.dataset.sk;render()});
+  document.querySelectorAll('[data-ord]').forEach(b=>b.onclick=()=>{ord=b.dataset.ord;render()});
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
   document.querySelectorAll('.seg [data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));render();b.scrollIntoView({block:'nearest',inline:'nearest'});
