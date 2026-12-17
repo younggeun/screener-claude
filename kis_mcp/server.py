@@ -648,7 +648,7 @@ async def _live_breakouts(rep_date: str) -> dict | None:
 async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,
                          cost_pct: float = 0.25) -> dict:
     """Claude판 국장 스캔 결과 목록. tier: picks(오늘 픽) / watch(관심) / near(다음 순위). date 비우면 최신 (YYYY-MM-DD).
-    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/2R 목표·전날 대비 + 시장 국면.
+    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/청산(10일선, 2R·3R은 참고)·하락장 경고·전날 대비 + 시장 국면.
     checks: 조건 통과·실패·모름 개수와 실패·모름 조건. breakout: 돌파 기준선. breakout_check: 직전 스캔 돌파 픽이
     다음 확정 종가에서 기준선을 지켰는지(실패/유지). breakout_live: 최신 스캔 돌파 픽의 오늘 가격 대비 기준선(확정 전 미리 보기).
     loss_budget(원)을 주면 픽마다 주수(sizing) = floor(손실 한도 / (|진입−손절| + 진입가×cost_pct%))."""

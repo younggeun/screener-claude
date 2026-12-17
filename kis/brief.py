@@ -33,6 +33,7 @@ def _row(p: dict, tier: str, rank: int) -> dict:
             "score": sc.get("total") if isinstance(sc, dict) else sc,
             "grade": sc.get("grade") if isinstance(sc, dict) else p.get("grade"),
             "entry": r.get("entry"), "stop": r.get("stop"), "stop_pct": r.get("stop_pct"), "target_2r": r.get("target_2r"),
+            "exit_ma10": p.get("exit_ma10"), "bear": bool(p.get("bear_market")),
             "sector": (p.get("sector") or {}).get("name"), "sector_tier": (p.get("sector") or {}).get("tier")}
 
 
@@ -108,13 +109,16 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
 
     pk = picks(rep)
     lines += ["", f"⭐ 오늘 픽 {len(pk)}"]
+    if any(p.get("bear") for p in pk):
+        lines.append("⚠️ 지수 200일선 아래 (하락장): 진입은 하되 손절 엄수")
     if not pk:
         lines.append("없음 (조건 통과 종목 없음)")
     for p in pk:
         tag = "·".join(p["kinds"]) or "-"
         st = f" · {p['sector']} {p['sector_tier']}" if p.get("sector_tier") else ""
         lines.append(f"{p['rank']}. {p['name']} {p['score']}점 {p['grade']} · {tag}{st}"
-                     f"\n   진입 {_w(p['entry'])} 손절 {_w(p['stop'])} 2R {_w(p['target_2r'])}")
+                     f"\n   진입 {_w(p['entry'])} 손절 {_w(p['stop'])} · 청산 10일선 {_w(p['exit_ma10'])} 아래"
+                     + (" · ⚠️하락장" if p.get("bear") else ""))
     if site:
         lines += ["", site]
     text = "\n".join(lines)

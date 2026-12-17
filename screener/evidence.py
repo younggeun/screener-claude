@@ -139,9 +139,12 @@ def plan_items(s: dict, regime: dict) -> list[dict]:
     return [
         {"label": "진입", "value": how, "ok": None},
         {"label": "손절", "value": f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)", "ok": None},
-        {"label": "목표", "value": f"2R {_w(r['target_2r'])} · 3R {_w(r['target_3r'])}", "ok": None},
-        {"label": "청산 참고", "value": "과거 검증(2023~2026)에서는 고정 목표보다 '종가가 10일선 아래면 다음 날 시가에 판다'가 "
-                                     "기대값이 높았어요 (+0.20R 대 +0.08R). 2R에서 절반 익절 후 10일선 추적도 방법이에요.", "ok": None},
+        {"label": "청산", "value": f"종가가 10일선(오늘 {_w(s['exit_ma10'])}) 아래면 다음 날 시가에 청산. 고정 목표 없이 추세를 따라가요"
+                                  if s.get("exit_ma10") else "종가가 10일선 아래면 다음 날 시가에 청산", "ok": None},
+        {"label": "참고", "value": f"2R {_w(r['target_2r'])} · 3R {_w(r['target_3r'])} (목표가 아니라 손익비 눈금. 닿아도 팔지 않아요. "
+                                  "과거 검증 2021-07~2026-12: 10일선 청산 +98R, 3R 목표 −189R, 2R 절반 익절 −33R)", "ok": None},
+    ] + ([{"label": "하락장 경고", "value": "지수가 200일선 아래예요. 과거 하락장(2021 하반기~2022)에서 이 신호들은 건당 −0.2~−0.4R이었어요. "
+                                         "진입은 하되 손절을 꼭 지키세요", "ok": False}] if s.get("bear_market") else []) + [
         {"label": "비중", "value": f"{r['position_pct']}% (기본 10% × 시장 '{regime['state']}' {int(regime['size'] * 100)}%), "
                                   f"계좌 위험 {r['account_risk_pct']}%", "ok": None},
     ]

@@ -48,7 +48,12 @@ def _kinds(p: dict) -> list[str]:
 
 def _risk(p: dict) -> dict:
     r = p.get("risk") or {}
-    return {k: r.get(k) for k in ("entry", "stop", "stop_pct", "target_2r", "target_3r", "position_pct")}
+    out = {k: r.get(k) for k in ("entry", "stop", "stop_pct", "target_2r", "target_3r", "position_pct")}
+    if p.get("exit_ma10") is not None:   # 청산 = 종가가 10일선 아래면 다음 날 시가. 2R·3R은 참고 눈금
+        out["exit"] = f"종가가 10일선({p['exit_ma10']:,}) 아래면 다음 날 시가 청산 · 2R·3R은 참고"
+    if p.get("bear_market"):
+        out["warning"] = "하락장 진입: 지수가 200일선 아래 (과거 하락장 건당 −0.2~−0.4R)"
+    return out
 
 
 def _mark(rep: dict, code: str) -> dict | None:
@@ -58,7 +63,7 @@ def _mark(rep: dict, code: str) -> dict | None:
 def regime_brief(rep: dict) -> dict:
     out = {}
     for m, g in (rep.get("regime") or {}).items():
-        out[m] = {k: g.get(k) for k in ("state", "size", "close", "ma50", "breadth_pct", "ftd", "reasons")}
+        out[m] = {k: g.get(k) for k in ("state", "size", "close", "ma50", "ma200", "below200", "breadth_pct", "ftd", "reasons")}
         out[m]["distribution_days"] = len(g.get("distribution_days") or [])
     return out
 
