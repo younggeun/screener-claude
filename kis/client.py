@@ -27,6 +27,7 @@ TOKEN_PATH = "/oauth2/tokenP"
 # 허용하는 조회 경로 → tr_id. 여기에 없는 경로는 호출하지 않는다 (주문·잔고 API 차단).
 ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/inquire-price": "FHKST01010100",
+    "/uapi/domestic-stock/v1/quotations/intstock-multprice": "FHKST11300006",
     "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice": "FHKST03010100",
     "/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice": "FHKST03010200",
     "/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice": "FHKST03010230",
@@ -43,6 +44,8 @@ ALLOWED_GET = {
     "/uapi/overseas-price/v1/quotations/price": "HHDFS00000300",
     "/uapi/overseas-price/v1/quotations/dailyprice": "HHDFS76240000",
 }
+MULTI_KEYS = {"open": "inter2_oprc", "high": "inter2_hgpr", "low": "inter2_lwpr", "close": "inter2_prpr",
+              "volume": "acml_vol", "value": "acml_tr_pbmn", "prev_close": "inter2_prdy_clpr"}
 INDEX_CODE = {"KOSPI": "0001", "KOSDAQ": "1001", "KOSPI200": "2001"}
 RATE_LIMIT_MSG = {"EGW00201"}         # 초당 거래건수 초과
 TOKEN_EXPIRED_MSG = {"EGW00123", "EGW00121"}
@@ -215,6 +218,23 @@ class KisClient:
                 "w52_high": "w52_hgpr", "w52_low": "w52_lwpr", "foreign_pct": "hts_frgn_ehrt"}
         out = {k: _num(o.get(v)) for k, v in keys.items()}
         out["code"], out["sector"], out["market"] = code, o.get("bstp_kor_isnm"), o.get("rprs_mrkt_kor_name")
+        return out
+
+    def multi_price(self, codes: list[str]) -> dict[str, dict]:
+        """여러 종목 오늘 시세를 30개씩 묶어 조회 (관심종목 멀티 시세). 장 마감 뒤면 오늘 일봉과 같다.
+        → {code: {open, high, low, close, volume, value, prev_close}}"""
+        out = {}
+        for i in range(0, len(codes), 30):
+            chunk = codes[i:i + 30]
+            params = {}
+            for n, c in enumerate(chunk, 1):
+                params[f"FID_COND_MRKT_DIV_CODE_{n}"] = "J"
+                params[f"FID_INPUT_ISCD_{n}"] = c
+            j, _ = self.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", params)
+            for o in j.get("output") or []:
+                code = o.get("inter_shrn_iscd")
+                if code:
+                    out[code] = {k: _num(o.get(v)) for k, v in MULTI_KEYS.items()}
         return out
 
     def daily(self, code: str, count: int = 300, period: str = "D", adjusted: bool = True,

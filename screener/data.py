@@ -104,6 +104,7 @@ _served_lock = threading.Lock()
 def source_note() -> str:
     """이번 실행에서 일봉을 어디서 받았는지 한 줄 요약."""
     k, n = SERVED.get("한투", 0), SERVED.get("네이버", 0)
+    k += SERVED.get("한투 묶음", 0)
     if k and not n:
         return "한투 일봉(KRX 종가·수정주가)"
     if n and not k:
@@ -174,14 +175,53 @@ def _merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     return df.iloc[-(config.CANDLES + 20):]
 
 
-def load_all(codes: list[str], cache_path: Path) -> tuple[dict[str, pd.DataFrame], list[str]]:
-    """전 종목 일봉. 캐시에 있으면 최근 10봉만 받아 붙인다.
+def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None) -> dict[str, pd.DataFrame]:
+    """빠른 길: 캐시가 바로 전 거래일까지 있는 종목은 한투 멀티 시세(30종목/호출)로 오늘 봉만 붙인다.
+
+    전일 종가가 캐시 마지막 종가와 0.1% 넘게 다르면(분할·권리락 등 수정주가 변경) 붙이지 않고
+    느린 길(종목별 일봉)로 넘긴다. 키가 없거나 SCREENER_SOURCE=naver 면 쓰지 않는다.
+    """
+    if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver":
+        return {}
+    today, prev = days[-1], days[-2]
+    want = [c for c in codes if (o := cache.get(c)) is not None and len(o) >= config.MIN_CANDLES
+            and o.index[-1] in (prev, today)]
+    if not want:
+        return {}
+    try:
+        import kis
+        q = kis.get_client().multi_price(want)
+    except Exception as e:  # noqa: BLE001
+        print(f"[quick] 한투 멀티 시세 실패 → 종목별로 받음: {e}")
+        return {}
+    out = {}
+    for c in want:
+        r, old = q.get(c), cache[c]
+        if not r or not r.get("volume") or None in (r["open"], r["high"], r["low"], r["close"], r["prev_close"]):
+            continue
+        base = old[old.index < today]
+        if base.empty or abs(base["close"].iloc[-1] / r["prev_close"] - 1) >= 0.001:
+            continue
+        bar = pd.DataFrame([{k: float(r[k]) for k in ("open", "high", "low", "close", "volume")}], index=[today])
+        out[c] = _merge(base, bar)
+    with _served_lock:
+        SERVED["한투 묶음"] += len(out)
+    print(f"[quick] 멀티 시세로 오늘 봉만 붙임 {len(out)}/{len(want)} (호출 {-(-len(want) // 30)}번)")
+    return out
+
+
+def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None) -> tuple[dict[str, pd.DataFrame], list[str]]:
+    """전 종목 일봉. 캐시가 어제까지 있으면 멀티 시세로 오늘 봉만(quick_today), 아니면 최근 10봉만 받아 붙인다.
 
     액면분할 등으로 캐시 마지막 봉과 새 데이터가 어긋나면 전체를 다시 받는다.
+    days = 지수 거래일 (마지막이 오늘 세션). 없으면 빠른 길을 쓰지 않는다.
     """
     cache = load_cache(cache_path)
+    quick = quick_today(cache, codes, days)
 
     def job(code: str):
+        if code in quick:
+            return code, quick[code], None
         old = cache.get(code)
         try:
             if old is not None and len(old) >= config.MIN_CANDLES:

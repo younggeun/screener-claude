@@ -184,3 +184,39 @@ def test_token_rate_limit_waits_once_then_succeeds(client, monkeypatch):
     client.session.post = post
     assert client.token() == "T"
     assert len(posts) == 2 and slept and 55 < max(slept) <= 61.5
+
+
+def test_quick_today_appends_bar_and_skips_adjusted(monkeypatch, tmp_path):
+    import numpy as np
+    import pandas as pd
+    import kis as kis_pkg
+    from screener import config, data
+
+    days = pd.bdate_range("2025-06-02", periods=config.MIN_CANDLES + 5)
+    hist = days[:-1]
+
+    def frame(c):
+        x = pd.Series(np.full(len(hist), float(c)), index=hist)
+        return pd.DataFrame({"open": x, "high": x, "low": x, "close": x, "volume": 1000.0})
+
+    cache = {"000001": frame(100), "000002": frame(200), "000003": frame(300).iloc[:-3]}
+    data.save_cache(cache, tmp_path / "c.pkl.gz")
+    calls = []
+
+    class Fake:
+        def multi_price(self, codes):
+            calls.append(list(codes))
+            return {"000001": {"open": 101, "high": 105, "low": 99, "close": 104, "volume": 5000, "value": 1, "prev_close": 100},
+                    "000002": {"open": 100, "high": 101, "low": 99, "close": 100, "volume": 9000, "value": 1, "prev_close": 100}}
+
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.delenv("SCREENER_SOURCE", raising=False)
+    monkeypatch.setattr(kis_pkg, "get_client", lambda: Fake())
+    slow = []
+    monkeypatch.setattr(data, "ohlcv", lambda code, n=0: slow.append(code) or frame(1))
+    data.SERVED.clear()
+    out, failed = data.load_all(list(cache), tmp_path / "c.pkl.gz", days)
+    assert calls == [["000001", "000002"]]          # 하루 넘게 빈 000003은 묶음 대상 아님
+    assert out["000001"].index[-1] == days[-1] and out["000001"]["close"].iloc[-1] == 104
+    assert "000002" in slow and "000003" in slow     # 전일 종가 불일치(수정주가 변경) → 종목별로
+    assert "000001" not in slow and data.SERVED["한투 묶음"] == 1 and not failed

@@ -186,7 +186,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     uni = data.universe()
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
             for r in uni.itertuples()}
-    prices, failed = data.load_all(list(meta), cache)
+    prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index)
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
         prices.update(retry)
