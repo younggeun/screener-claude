@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from kis.histsnap import unpack
 from screener import data, scan
 
 
@@ -25,7 +24,8 @@ def main() -> None:
     cut = pd.Timestamp(a.until)
     prices = {k: d[d.index <= cut] for k, d in data.load_cache(Path(a.cache)).items()}
     hist = json.loads(Path(a.hist).read_text())["index"]
-    index = {m: unpack(hist[m]) for m in hist}
+    index = {m: pd.DataFrame({c: hist[m][c] for c in ("open", "high", "low", "close", "volume")},
+                             index=pd.to_datetime(hist[m]["date"]), dtype=float) for m in hist}
     index = {m: d[d.index <= cut][["open", "high", "low", "close", "volume"]] for m, d in index.items()}
 
     data.ohlcv = lambda s, n=300: index[s].iloc[-n:]
@@ -39,8 +39,8 @@ def main() -> None:
     cache = tmp / "cache" / "x.pkl.gz"
     cache.parent.mkdir()
     r = scan.run(out, cache, force=True)
-    print(f"=== {a.until} 재현: 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
-    print("    픽:", [(s["name"], s["methods"]) for s in r["picks"]])
+    print(f"=== {a.until} 재현 ({scan.C.STRATEGY_VERSION}): 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
+    print("    픽:", [(s.get("name"), s.get("methods")) for s in r["picks"]])
     shutil.rmtree(tmp, ignore_errors=True)
 
 
