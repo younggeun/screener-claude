@@ -32,7 +32,8 @@ from . import data, scan
 from .indicators import adr_pct, sma
 
 COST = B.COST
-EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10")
+EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10", "t1", "t3", "r1_5", "r15_5")
+SHORT = ("t1", "t3", "r1_5", "r15_5")   # 단타: 다음날 종가 · 3일 종가 · 1R/5일 · 1.5R/5일 (모두 손절 포함)
 G = B.G
 
 
@@ -82,7 +83,8 @@ def exits(df: pd.DataFrame, ma10: pd.Series, i: int, stop0: float) -> dict | Non
         return got + rest * R(c[i + hold])
 
     out = {"r3": target(3, 20), "r2": target(2, 20), "r3_10": target(3, 10), "be_r3": target(3, 20, True),
-           "half": trail(True), "ma10": trail(False), "stop_pct": round(sp, 2)}
+           "half": trail(True), "ma10": trail(False), "stop_pct": round(sp, 2),
+           "t1": target(99, 1), "t3": target(99, 3), "r1_5": target(1, 5), "r15_5": target(1.5, 5)}
     if any(out[k] is None for k in EXITS):
         return None
     # 겹침 판단용: r3 규칙이 끝난 날 (backtest와 같은 기준)
@@ -199,7 +201,10 @@ def walk(code: str) -> list[dict]:
                 "from_high": round(float((c.iloc[i] / hi252.iloc[i] - 1) * 100), 2) if not pd.isna(hi252.iloc[i]) else None,
                 "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"]),
                 "above200": bool(mk["above200"].get(d, False)), "ma50_up": bool(mk["ma50_up"].get(d, False)),
-                "attack": size >= 1}
+                "attack": size >= 1,
+                "ret5": round(float((c.iloc[i] / c.iloc[i - 5] - 1) * 100), 2),
+                "gap_up": bool(df["open"].iloc[i] > df["high"].iloc[i - 1]),
+                "close_hi": bool(clv.iloc[i] >= 0.8)}
         for name, rule in STRATS.items():
             key = "S:" + name
             if open_until.get(key, -1) >= i:
@@ -226,6 +231,72 @@ def walk(code: str) -> list[dict]:
             open_until[who] = x.pop("end")
             out.append(feat | {"who": who, "setup": p[1]["setup"].replace(" (EP 후)", ""), "after_ep": "(EP 후)" in p[1]["setup"],
                                "method": p[1]["method"], "kind": p[1]["kind"], **x})
+    return out
+
+
+MIN_D, MIN_V, MIN_R = 80, 40, 0.10
+
+
+def _scan_combos(t, combos, disc, val) -> list[dict]:
+    out = []
+    for name, m in combos.items():
+        d, v = t[disc & m], t[val & m]
+        if len(d) < MIN_D or len(v) < MIN_V:
+            continue
+        for ex in SHORT:
+            dm, vm = float(d[ex].mean()), float(v[ex].mean())
+            if dm >= MIN_R and vm >= MIN_R:
+                out.append({"조건": name, "청산": ex, "발견": {"n": len(d), "R": round(dm, 3), "승률": round(float((d[ex] > 0).mean() * 100), 1)},
+                            "검증": {"n": len(v), "R": round(vm, 3), "승률": round(float((v[ex] > 0).mean() * 100), 1)}})
+    return out
+
+
+def bear_study(rows: list[dict]) -> dict:
+    """지수 200일선 아래 날의 신호만: 특징 조건별 단타 기대값. 발견(~2022) / 검증(2023~) 둘 다 보고, 둘 다 플러스인 것만 후보."""
+    t = pd.DataFrame(rows)
+    t = t[(t["who"] == "전체") & (~t["above200"])].copy()
+    fh = t["from_high"].fillna(-100)
+    conds = {
+        "전체": t["code"].notna(), "RS 90+": t["rs"].fillna(0) >= 90, "RS 95+": t["rs"].fillna(0) >= 95,
+        "주도주": t["leader"], "고점 −10% 안": fh >= -10, "고점 −25% 밖": fh < -25,
+        "돌파": t["kind"] == "돌파", "눌림": t["kind"] == "눌림", "EP 당일": t["ep_today"],
+        "EP 이후": t["after_ep"], "거래량 2배+": t["vol_x"].fillna(0) >= 2, "거래량 5배+": t["vol_x"].fillna(0) >= 5,
+        "손절 3% 미만": t["stop_pct"] < 3, "손절 5% 이상": t["stop_pct"] >= 5,
+        "템플릿 6+": t["tt"] >= 6, "템플릿 3 이하": t["tt"] <= 3,
+        "5일 +10% 이상": t["ret5"] >= 10, "5일 하락": t["ret5"] < 0, "갭상승": t["gap_up"], "종가 고가권": t["close_hi"],
+        "20일선 아래": t["ma20_gap"] < 0, "50일선 위": t["ma50_gap"] > 0, "국면 방어": t["size"] <= 0,
+        "50일선 상승(지수)": t["ma50_up"],
+    }
+    keys = list(conds)
+    combos = {k: conds[k] for k in keys}
+    for a in range(1, len(keys)):
+        for b in range(a + 1, len(keys)):
+            combos[f"{keys[a]} & {keys[b]}"] = conds[keys[a]] & conds[keys[b]]
+    disc, val = t["date"] <= "2022-12-31", t["date"] >= "2023-01-01"
+    out, cands = {"전체": {"발견": None, "검증": None}}, []
+    found = _scan_combos(t, combos, disc, val)
+    # 우연 기준: 같은 기간 안에서 청산 결과를 무작위로 섞어 5번 돌렸을 때 기준을 넘는 조합 수 (진짜가 이보다 확실히 많아야 의미)
+    rng = np.random.default_rng(7)
+    noise = []
+    for _ in range(5):
+        sh = t.copy()
+        for msk in (disc, val):
+            idx = sh.index[msk]
+            sh.loc[idx, list(SHORT)] = sh.loc[idx, list(SHORT)].to_numpy()[rng.permutation(len(idx))]
+        noise.append(len(_scan_combos(sh, combos, disc, val)))
+
+    def st(x):
+        return {"n": int(len(x)), **{k: round(float(x[k].mean()), 3) for k in SHORT + ("r3", "ma10")},
+                "win_t3": round(float((x["t3"] > 0).mean() * 100), 1)} if len(x) else {"n": 0}
+    out["전체"] = {"발견": st(t[disc]), "검증": st(t[val])}
+    found.sort(key=lambda c: -min(c["발견"]["R"], c["검증"]["R"]))
+    out["후보"] = found[:40]
+    out["후보 수"] = len(found)
+    out["우연 기준 후보 수(5회)"] = noise
+    out["n_시험"] = len(combos) * len(SHORT)
+    out["기준"] = f"발견 n≥{MIN_D}·검증 n≥{MIN_V}, 두 기간 모두 R ≥ {MIN_R}"
+    for k in ("RS 90+", "고점 −10% 안", "돌파", "눌림", "EP 당일", "국면 방어", "5일 하락"):
+        out[k] = {"발견": st(t[disc & conds[k]]), "검증": st(t[val & conds[k]])}
     return out
 
 
@@ -334,6 +405,7 @@ def run(bars: int, procs: int) -> tuple[dict, list[dict]]:
         for res in pool.imap_unordered(walk, list(prices), chunksize=8):
             rows += res
     rep = summarize(rows)
+    rep["bear"] = bear_study(rows)
     rep["seconds"] = {"fetch": round(t1 - t0), "walk": round(time.time() - t1)}
     rep["stocks"] = len(prices)
     return rep, rows
