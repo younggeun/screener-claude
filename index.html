@@ -477,7 +477,9 @@ function checklist(p){const ck=p.checklist;if(!ck)return'';
 const fup=code=>((R.breakout_check||{}).items||[]).find(x=>x.code===code);
 function brkChip(p){const x=fup(p.code);if(!x||x.status==='확인 전')return'';
   return x.status==='실패'?`<span class="bk fail">${md(R.breakout_check.from_date)} 돌파 실패</span>`:`<span class="bk hold">${md(R.breakout_check.from_date)} 돌파 유지</span>`}
-function brkLine(p){const b=p.breakout;if(!b||!kindsOf(p).includes('돌파'))return'';
+function brkOf(p){if(p.breakout)return p.breakout;const xs=(p.setups||[]).filter(x=>x.kind==='돌파'&&x.pivot&&!String(x.setup||'').startsWith('EP'));
+  if(!xs.length)return null;const x=xs.reduce((a,b)=>b.pivot>a.pivot?b:a);return{level:Math.round(x.pivot),setup:x.setup,method:x.method}}
+function brkLine(p){const b=brkOf(p);if(!b||!kindsOf(p).includes('돌파'))return'';
   return `<p class="brkl">돌파 기준선 <b>${f(b.level)}</b> (${esc(b.setup)}) · 다음 거래일 종가가 이 아래면 실패로 봐요</p>`}
 function bcheck(){const c=R.breakout_check;if(!c||!c.n)return'';
   const sum=c.failed?`실패 ${c.failed} / ${c.n}`:`${c.n}종목 모두 ${c.items.every(x=>x.status==='확인 전')?'확인 전':'유지'}`;
