@@ -148,6 +148,7 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .dif.new{background:var(--up-wash);color:var(--up)}.dif.upg{background:var(--r-atk-wash);color:var(--r-atk)}.dif.dng{background:var(--dn-wash);color:var(--dn)}
 .since{background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px;font-size:13.5px}
 .since b{font-size:14px}
+.nearbox .lead{margin:10px 0}
 .exit{margin:8px 0 0;font-size:13px}.exit b{font-weight:700}
 .ticks .ref{opacity:.7}
 .bear{margin:8px 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);font-size:13px;font-weight:600}
@@ -586,7 +587,7 @@ const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[
 function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 다음 순위 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
 /* 1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목. 매수 대상 아님 (점수·주수·손절 없음, 텔레그램·승률 채점 제외) */
-let belowOpen=false;
+let belowOpen=(()=>{try{return localStorage.getItem('below')==='1'}catch(e){return false}})();
 const nearN=()=>R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)).length;
 function belowView(){const B=R.below;if(!B||!B.length)return'';
   return `<div class="below-sep" role="separator"><span>여기부터 매수 대상 아님</span></div>
@@ -616,7 +617,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below')belowOpen=e.target.open;if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below'){belowOpen=e.target.open;try{localStorage.setItem('below',belowOpen?'1':'0')}catch(x){}}if(e.target.id==='nearbox'){nearOpen=e.target.open;try{localStorage.setItem('nearbox',nearOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -666,7 +667,8 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
 /* ---------- 다음 순위 ---------- */
 function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
   const bl=new Set((R.below||[]).map(p=>p.code)),N=R.near.filter(p=>!bl.has(p.code));
-  return (N.length?nearList(N):empty('다음 순위 종목이 없어요',''))+belowView()}
+  return (N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}</details>`:empty('다음 순위 종목이 없어요',''))+belowView()}
+let nearOpen=(()=>{try{return localStorage.getItem('nearbox')==='1'}catch(e){return false}})();
 function nearList(N){
   return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
   ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
