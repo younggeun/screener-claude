@@ -95,6 +95,44 @@ def exits(df: pd.DataFrame, ma10: pd.Series, i: int, stop0: float) -> dict | Non
     return out
 
 
+# ---------------- 후보 규칙 묶음 (셋업 단위로 거른 뒤 손절폭이 가장 좁은 것) ----------------
+PULL = ("10일선 눌림", "20일선 눌림")
+
+
+def _base(x):
+    return x["setup"].replace(" (EP 후)", "")
+
+
+STRATS = {
+    "S0 현재": dict(),
+    "S1 손절≥3%·고점−15%": dict(min_stop=3, near_high=-15),
+    "S2 S1+EP당일·20일선 제외": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림")),
+    "S3 S2+10일선은 템플릿7+": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7),
+    "S4 S1+돌파만": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",)),
+    "S5 S4+거래량≤5배": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",), max_vol=5),
+    "S6 S3+거래량≤5배": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
+}
+
+
+def pick(setups: list[dict], feat: dict, close: float, rule: dict):
+    if rule.get("near_high") is not None and (feat["from_high"] is None or feat["from_high"] < rule["near_high"]):
+        return None
+    if rule.get("max_vol") and feat["vol_x"] and feat["vol_x"] > rule["max_vol"]:
+        return None
+    ok = []
+    for x in setups:
+        if x["kind"] not in rule.get("kinds", ("돌파", "눌림")):
+            continue
+        if _base(x) in rule.get("drop", ()):
+            continue
+        if rule.get("pull_tt") and _base(x) in PULL and feat["tt"] < rule["pull_tt"]:
+            continue
+        rp = scan.risk_plan(x, close, 1.0)
+        if rp and rp["stop_pct"] >= rule.get("min_stop", 0):
+            ok.append((rp, x))
+    return min(ok, key=lambda p: p[0]["stop_pct"]) if ok else None
+
+
 def walk(code: str) -> list[dict]:
     df = G["prices"][code]; meta = G["meta"][code]; P = G["panels"]
     c, v = df["close"], df["volume"]
@@ -135,6 +173,19 @@ def walk(code: str) -> list[dict]:
                 "ma50_gap": round(float((c.iloc[i] / ma50.iloc[i] - 1) * 100), 2),
                 "from_high": round(float((c.iloc[i] / hi252.iloc[i] - 1) * 100), 2) if not pd.isna(hi252.iloc[i]) else None,
                 "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"])}
+        for name, rule in STRATS.items():
+            key = "S:" + name
+            if open_until.get(key, -1) >= i:
+                continue
+            p = pick(s["setups"], feat, float(c.iloc[i]), rule)
+            if not p:
+                continue
+            x = exits(df, ma10, i, p[0]["stop"])
+            if not x or x.get("cancel"):
+                continue
+            open_until[key] = x.pop("end")
+            out.append(feat | {"who": key, "setup": _base(p[1]), "after_ep": "(EP 후)" in p[1]["setup"],
+                               "method": p[1]["method"], "kind": p[1]["kind"], **x})
         groups = {"전체": s["setups"]} | {m: [x for x in s["setups"] if x["method"] == m] for m in s["methods"]}
         for who, setups in groups.items():
             if open_until.get(who, -1) >= i:
@@ -169,6 +220,9 @@ def table(t: pd.DataFrame, by, min_n: int = 30) -> dict:
 
 def summarize(rows: list[dict]) -> dict:
     t = pd.DataFrame(rows)
+    st = t[t["who"].str.startswith("S:") & (t["size"] > 0)].copy()
+    st["who"] = st["who"].str[2:]
+    t = t[~t["who"].str.startswith("S:")]
     on = t[t["size"] > 0]                       # 국면 반영 (방어 국면 신규 진입 없음)
     all_ = on[on["who"] == "전체"]
     km = on[on["who"] == "쿨라메기"]
@@ -194,7 +248,16 @@ def summarize(rows: list[dict]) -> dict:
         "RS 90+ & 고점 −10%": all_[(all_["rs"] >= 90) & (all_["from_high"] >= -10)],
         "템플릿 7+ & 고점 −10%": all_[(all_["tt"] >= 7) & (all_["from_high"] >= -10)],
     }
+    yrs = sorted(st["date"].str[:4].unique())
+    strat = {k: stats(g) | {"per_year_n": {y: int((g["date"].str[:4] == y).sum()) for y in yrs},
+                            "per_year_ma10": {y: round(float(g[g["date"].str[:4] == y]["ma10"].mean()), 3) for y in yrs
+                                              if (g["date"].str[:4] == y).any()},
+                            "per_year_r3": {y: round(float(g[g["date"].str[:4] == y]["r3"].mean()), 3) for y in yrs
+                                            if (g["date"].str[:4] == y).any()},
+                            "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20}}
+             for k, g in st.groupby("who")}
     return {
+        "strategies": strat,
         "n_rows": int(len(t)), "period": [t["date"].min(), t["date"].max()],
         "exits": EXITS,
         "by_method": table(on, "who"),
