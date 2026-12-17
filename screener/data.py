@@ -114,9 +114,27 @@ def source_note() -> str:
     return "일봉 없음"
 
 
+KIS_BUDGET_MIN = float(os.environ.get("SCREENER_KIS_BUDGET_MIN") or 40)  # 종목 일봉을 한투로 받는 최대 시간
+_kis_deadline: float | None = None
+_budget_note = threading.Event()
+
+
+def _kis_over_budget(symbol: str) -> bool:
+    """종목 일봉 단계가 한투 시간 예산을 넘겼나. 넘기면 남은 종목은 네이버로 (지수는 예외).
+
+    한투 앱키는 초당 ~2건이라 캐시가 없는 날(첫날·캐시 유실)은 전 종목 300봉(종목당 3번)에 90분을 넘긴다.
+    예산을 넘긴 종목은 네이버 일봉으로 채워 스캔은 끝내고, 다음 날 한투 대조에서 어긋나면 한투로 다시 받는다."""
+    if _kis_deadline is None or symbol in ("KOSPI", "KOSDAQ") or time.monotonic() < _kis_deadline:
+        return False
+    if not _budget_note.is_set():
+        _budget_note.set()
+        print(f"[한투] 종목 일봉 시간 예산 {KIS_BUDGET_MIN:.0f}분 초과 → 남은 종목은 네이버로", flush=True)
+    return True
+
+
 def ohlcv(symbol: str, count: int = config.CANDLES) -> pd.DataFrame:
     """일봉. symbol = 종목코드 또는 KOSPI / KOSDAQ. 수정주가 기준. 한투(키 있을 때) → 네이버."""
-    naver_first = os.environ.get("SCREENER_SOURCE", "").lower() == "naver"
+    naver_first = os.environ.get("SCREENER_SOURCE", "").lower() == "naver" or _kis_over_budget(symbol)
     kis_src, naver_src = ("한투", _ohlcv_kis), ("네이버", _ohlcv_naver)
     sources = (naver_src, kis_src) if naver_first else (kis_src, naver_src)
     errors = []
@@ -187,6 +205,7 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
     want = [c for c in codes if (o := cache.get(c)) is not None and len(o) >= config.MIN_CANDLES
             and o.index[-1] in (prev, today)]
     if not want:
+        print(f"[quick] 어제까지 있는 캐시 종목 없음 (기준 {prev.date()}) → 종목별로 받음", flush=True)
         return {}
     try:
         import kis
@@ -242,7 +261,11 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
     액면분할 등으로 캐시 마지막 봉과 새 데이터가 어긋나면 전체를 다시 받는다.
     days = 지수 거래일 (마지막이 오늘 세션). 없으면 빠른 길을 쓰지 않는다.
     """
+    global _kis_deadline
+    if _kis_deadline is None:
+        _kis_deadline = time.monotonic() + KIS_BUDGET_MIN * 60
     cache = load_cache(cache_path)
+    print(f"[일봉] 캐시 {len(cache)}종목 · 대상 {len(codes)}종목", flush=True)
     quick = quick_today(cache, codes, days)
 
     def job(code: str):
