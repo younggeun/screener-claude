@@ -135,7 +135,17 @@ def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: fl
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
         "breakout": _breakout(p), "breakout_followup": _followup(rep, p["code"]),
         "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
+        "squeeze": _squeeze(p),
     }
+
+
+def _squeeze(p: dict) -> str | None:
+    """이평 수렴(5·10·20·50일선 폭 ≤3%). 수렴 후 돌파는 과거 승률이 더 높았던 자리 (하락장에선 예외)."""
+    sq = p.get("squeeze")
+    if not sq:
+        return None
+    what = "이평 수렴 후 돌파" if sq.get("breakout") else "이평 수렴 중 (돌파 전)"
+    return f"{what} · 5·10·20·50일선 폭 {sq['spread']}%{' (강한 수렴)' if sq.get('strong') else ''}"
 
 
 def today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,

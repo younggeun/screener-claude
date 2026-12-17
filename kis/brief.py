@@ -34,6 +34,7 @@ def _row(p: dict, tier: str, rank: int) -> dict:
             "grade": sc.get("grade") if isinstance(sc, dict) else p.get("grade"),
             "entry": r.get("entry"), "stop": r.get("stop"), "stop_pct": r.get("stop_pct"), "target_2r": r.get("target_2r"),
             "exit_ma10": p.get("exit_ma10"), "bear": bool(p.get("bear_market")),
+            "squeeze": p.get("squeeze"),
             "sector": (p.get("sector") or {}).get("name"), "sector_tier": (p.get("sector") or {}).get("tier")}
 
 
@@ -116,7 +117,9 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
     for p in pk:
         tag = "·".join(p["kinds"]) or "-"
         st = f" · {p['sector']} {p['sector_tier']}" if p.get("sector_tier") else ""
-        lines.append(f"{p['rank']}. {p['name']} {p['score']}점 {p['grade']} · {tag}{st}"
+        sq = p.get("squeeze")
+        sq = f" · 🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%" if sq else ""
+        lines.append(f"{p['rank']}. {p['name']} {p['score']}점 {p['grade']} · {tag}{st}{sq}"
                      f"\n   진입 {_w(p['entry'])} 손절 {_w(p['stop'])} · 청산 10일선 {_w(p['exit_ma10'])} 아래"
                      + (" · ⚠️하락장" if p.get("bear") else ""))
     if site:

@@ -119,6 +119,9 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 @media(max-width:520px){.tabs .seg{overflow-x:auto;scrollbar-width:none}.tabs .seg::-webkit-scrollbar{display:none}.tabs .seg button{flex:1 0 auto;font-size:13px;padding:8px 9px}.seg button .n{margin-left:2px}}
 .lead{font-size:13.5px;color:var(--mute);margin:2px 2px 12px;line-height:1.5}
 .tag.t-lead{background:var(--wash);color:var(--ink)}
+.tag.t-sq{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);border:1px dashed color-mix(in srgb,var(--ink) 35%,transparent)}
+.tag.t-sq.brk{border-style:solid;font-weight:700}
+.sq{margin:6px 0;font-size:13px}
 
 /* 종목 카드 */
 .list{display:grid;gap:10px;padding-bottom:8px}
@@ -540,6 +543,11 @@ function ladder(p){const r=p.risk;if(!r||r.entry==null)return'';
 /* 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 눈금일 뿐, 닿아도 팔지 않음) */
 function exitLine(p){if(p.exit_ma10==null)return'';
   return `<p class="exit"><b>청산</b> 종가가 10일선 아래면 다음 날 시가 · 오늘 10일선 <b>${f(p.exit_ma10)}</b><span class="mute"> · 2R·3R은 참고 눈금, 닿아도 팔지 않아요</span></p>`}
+/* 이평 수렴: 5·10·20·50일선 폭 ≤3%. 수렴 후 돌파 = 어제 수렴 + 오늘 20일 고가 돌파 */
+function sqTag(p){const q=p.squeeze;if(!q)return'';
+  return `<span class="tag t-sq${q.breakout?' brk':''}" title="5·10·20·50일선 폭 ${q.spread}% (종가 대비)">${q.breakout?'수렴 후 돌파':'이평 수렴'} ${p1(q.spread)}%</span>`}
+function sqLine(p){const q=p.squeeze;if(!q)return'';
+  return `<p class="sq">${q.breakout?'◎ <b>이평 수렴 후 돌파</b>':'◎ <b>이평 수렴 중</b> (아직 돌파 전)'} · 5·10·20·50일선 폭 ${p1(q.spread)}%${q.strong?' · 강한 수렴':''}<span class="mute"> · 과거 20일 돌파 중 수렴 ≤2%는 승률 38~45%(전체 31~35%), 손절폭도 좁았어요. 하락장 구간은 예외</span></p>`}
 function bearChip(p){return p.bear_market?'<p class="bear">⚠︎ 하락장 진입 · 지수가 200일선 아래라 비중을 절반으로 줄였어요(현금도 포지션). 과거 하락장에서 이 신호들은 건당 −0.2~−0.4R이었어요. 손절 꼭 지키기</p>':''}
 function sizeLine(p){const r=p.risk||{};const reg=R.regime[p.market];
   if(r.position_pct===0)return `<p class="size zero">${p.market==='KOSPI'?'코스피':'코스닥'}가 ${reg?.state||''} 국면이라 신규 비중 0%예요.</p>`;
@@ -552,8 +560,8 @@ function pickCard(p,i){
    <div class="score g-${p.score.grade}"><b>${f(p.score.total,1)}</b><span>${p.score.grade}등급</span></div>
    <div class="price">종가 <b>${f(p.close)}</b> <span class="${chg>0?'up':chg<0?'dn':''}">${pct(chg)}</span> <span class="mute">· ${p.value_eok!=null?`거래대금 ${big(p.value_eok)} (20일 평균 ${big(p.turnover_eok)})`:`20일 평균 거래대금 ${f(p.turnover_eok)}억`}</span></div>
   </div>
-  <div class="tags">${kbadges(kindsOf(p))}${mtags(p.methods)}</div>
-  ${brkChip(p)}${bearChip(p)}
+  <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>
+  ${brkChip(p)}${bearChip(p)}${sqLine(p)}
   <p class="setup"><b>${esc(p.main_setup)}</b></p>
   ${ms?`<p class="why">${esc(ms.value)}</p>`:''}
   ${brkLine(p)}
@@ -662,7 +670,7 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
   return `${kleg()}${sortBar()}${sortNote()}<div class="list">${sorted(R.watch).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
    <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
    <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
-   <div class="tags">${kbadges(kindsOf(p))}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`).join('')}</div>`}
+   <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`).join('')}</div>`}
 
 /* ---------- 다음 순위 ---------- */
 function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
@@ -674,7 +682,7 @@ function nearList(N){
   ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
-   ${(p.leader||(p.methods||[]).length)?`<div class="tags">${kbadges(p.kinds||[])}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
+   ${(p.leader||(p.methods||[]).length||p.squeeze)?`<div class="tags">${kbadges(p.kinds||[])}${sqTag(p)}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
 
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
