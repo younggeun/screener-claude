@@ -13,6 +13,7 @@ import pandas as pd
 
 from . import config as C
 from . import data
+from .indicators import swing_lows
 
 START = "2026-12-15"     # 이 날짜 픽부터 센다
 HOLD = 20                # 최대 보유 거래일
@@ -32,6 +33,8 @@ RULES = [
     " 같은 날 손절가와 2R이 함께 닿으면 손절로 쳐요.",
     "10일선 청산 손익(지금 카드의 청산 규칙): 같은 진입·손절로, 종가가 10일선 아래면 다음 날 시가에 판 손익을 R로 세요"
     " (최대 40거래일, 손절가에 닿으면 손절). 2R 승률과 따로 매겨요.",
+    "CHoCH 청산 손익(비교용): 같은 진입·손절로, 진입 전 마지막 스윙 저점(좌우 5봉 최저)을 기준으로 잡고 새 스윙 저점이 생기면 올려요."
+    " 종가가 기준 아래면 다음 날 시가에 판 손익이에요 (최대 40거래일). '절반씩'은 10일선과 CHoCH에 절반씩 나눠 판 평균이에요.",
     "20일 플러스 비율: 손절을 지키며 20거래일을 들고 있었을 때 수익이 난 비율이에요 (손절에 걸리면 마이너스).",
     "같은 종목이 며칠 연달아 픽에 오르면, 앞의 기록이 끝나기 전까지는 한 번으로 셉니다.",
     "여러 기법에 걸린 종목은 기법별 승률에 각각 들어가요. 수수료·세금은 빼지 않았어요.",
@@ -73,6 +76,13 @@ def follow(df: pd.DataFrame | None, date: str, kind: str, plan_entry: float, sto
     t2, t3 = entry + 2 * r, entry + 3 * r
     out = {"entry_date": day(i0), "entry": round(entry), "t2": round(t2), "t3": round(t3)}
     out |= exit10(df, after, i0, entry, stop)
+    out |= exit_choch(df, after, i0, entry, stop)
+    if "r10" in out and "rch" in out:                  # 절반 10일선 + 절반 CHoCH
+        out["rmix"] = round((out["r10"] + out["rch"]) / 2, 2)
+    elif "r10" in out or "rch" in out:
+        a, b = out.get("r10", out.get("r10_now")), out.get("rch", out.get("rch_now"))
+        if a is not None and b is not None:
+            out["rmix_now"] = round((a + b) / 2, 2)
 
     # 2) 손절·2R·3R·20일
     won, hit3, stop_i, stop_px = None, False, None, None
@@ -140,6 +150,39 @@ def exit10(df: pd.DataFrame, after: pd.DataFrame, i0: int, entry: float, stop: f
     return {"r10_now": round((float(after["close"].iloc[-1]) - entry) / r, 2)}
 
 
+def exit_choch(df: pd.DataFrame, after: pd.DataFrame, i0: int, entry: float, stop: float, k: int = 5) -> dict:
+    """CHoCH 5봉 청산 (비교용): 기준 = 진입 전 확정된 마지막 스윙 저점, 이후 새 스윙 저점이 확정되면 올림(내리지 않음).
+    종가가 기준 아래면 다음 날 시가. 손절가에 닿으면 손절. 결과 R (rch) 또는 진행 중 R (rch_now)."""
+    off = len(df) - len(after)
+    piv = swing_lows(df["low"].to_numpy(float), k)
+    p0 = off + i0
+    ref, pi = None, 0
+    while pi < len(piv) and piv[pi][2] <= p0 - 1:
+        ref, pi = piv[pi][1], pi + 1
+    r = entry - stop
+    for kk in range(HOLD10):
+        i = i0 + kk
+        if i >= len(after):
+            break
+        b = after.iloc[i]
+        o, lo, c = float(b["open"]), float(b["low"]), float(b["close"])
+        px = o if (kk > 0 and o <= stop) else stop if lo <= stop else None
+        if px is not None:
+            return {"rch": round((px - entry) / r, 2), "exitch_date": after.index[i].strftime("%Y-%m-%d"), "exitch_why": "손절"}
+        if ref is not None and ref > stop and c < ref:
+            if i + 1 >= len(after):
+                return {"rch_now": round((c - entry) / r, 2), "exitch_why": "내일 시가 청산", "choch": round(ref)}
+            px = float(after["open"].iloc[i + 1])
+            return {"rch": round((px - entry) / r, 2), "exitch_date": after.index[i + 1].strftime("%Y-%m-%d"), "exitch_why": "스윙 저점 이탈"}
+        while pi < len(piv) and piv[pi][2] <= off + i:
+            ref = piv[pi][1] if ref is None else max(ref, piv[pi][1])
+            pi += 1
+    if len(after) - i0 >= HOLD10:
+        px = float(after["close"].iloc[i0 + HOLD10 - 1])
+        return {"rch": round((px - entry) / r, 2), "exitch_date": after.index[i0 + HOLD10 - 1].strftime("%Y-%m-%d"), "exitch_why": "40일"}
+    return {"rch_now": round((float(after["close"].iloc[-1]) - entry) / r, 2), "choch": round(ref) if ref else None}
+
+
 def _cands(rep: dict):
     for tier, rows in (("픽", rep.get("picks", [])), ("관심", rep.get("watch", []))):
         for i, s in enumerate(rows):
@@ -197,6 +240,12 @@ def stats(rs: list[dict]) -> dict:
             "avg_r10": round(sum(r10) / len(r10), 2) if r10 else None,
             "win10": round(100 * sum(v > 0 for v in r10) / len(r10), 1) if r10 else None,
             "open10": sum(1 for x in rs if "r10_now" in x)}
+    for key, f in (("ch", "rch"), ("mix", "rmix")):
+        v = [x[f] for x in rs if f in x]
+        out |= {f"n_{key}": len(v), f"sum_{key}": round(sum(v), 2) if v else None,
+                f"avg_{key}": round(sum(v) / len(v), 2) if v else None,
+                f"win_{key}": round(100 * sum(z > 0 for z in v) / len(v), 1) if v else None,
+                f"open_{key}": sum(1 for x in rs if f"{f}_now" in x)}
     out["small"] = out["n"] < MIN_N
     out["pass"] = None if not done else out["win_rate"] >= LINE
     return out
@@ -213,7 +262,8 @@ def summarize(recs: list[dict], updated: str) -> dict:
                      "by_flow": {k: stats([x for x in rs if x.get("flow", "미확인") == k]) for k in FLOW_KINDS}}
     keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "sector_tier", "flow", "plan_entry", "stop", "status", "why",
             "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days",
-            "r10", "r10_now", "exit10_date", "exit10_why")
+            "r10", "r10_now", "exit10_date", "exit10_why", "rch", "rch_now", "exitch_date", "exitch_why", "choch",
+            "rmix", "rmix_now")
     recent = sorted(recs, key=lambda x: (x["date"], x["tier"] == "픽", -x["rank"]), reverse=True)[:150]
     return {"updated": updated, "start": START, "line": LINE, "min_n": MIN_N, "hold": HOLD, "wait": WAIT,
             "rules": RULES, "groups": groups,
