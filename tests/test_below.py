@@ -75,3 +75,12 @@ def test_track_exit10_scores_r():
     assert "r10" in res and res["exit10_why"] == "10일선 이탈" and -1 < res["r10"] < 0 and res["status"] == "패"   # 10일선에서 먼저 나와 손절(−1R)보다 덜 잃음
     st = track.stats([res | {"status": res["status"]}])
     assert st["n10"] == 1 and st["sum_r10"] == res["r10"]
+
+
+def test_regime_halves_size_below_200ma():
+    from screener.regime import regime
+    idx = pd.bdate_range("2025-01-01", periods=300)
+    c = np.r_[np.linspace(100, 160, 200), np.linspace(160, 110, 80), np.linspace(110, 125, 20)]
+    df = pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e6}, index=idx)
+    g = regime(df, 50.0)
+    assert g["below200"] and g["size"] in (0.0, 0.25, 0.5 * 0.5) and any("200일선 아래" in r for r in g["reasons"]) == (g["size"] > 0)

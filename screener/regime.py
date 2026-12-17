@@ -53,7 +53,12 @@ def regime(idx: pd.DataFrame, breadth: float | None) -> dict:
     else:
         state = "주의"
         reasons.append("추세 혼조")
-    return {"state": state, "size": C.REGIME_SIZE[state], "close": round(last, 2),
+    size = C.REGIME_SIZE[state]
+    below200 = bool(last < ma200.iloc[-1])
+    if below200 and size > 0:
+        size *= C.BEAR_SIZE_MULT
+        reasons.append(f"지수 200일선 아래 → 신규 비중 ×{C.BEAR_SIZE_MULT:g} (현금 비중 확대)")
+    return {"state": state, "size": size, "below200": below200, "close": round(last, 2),
             "ma20": round(float(ma20.iloc[-1]), 2), "ma50": round(float(ma50.iloc[-1]), 2),
             "ma200": round(float(ma200.iloc[-1]), 2), "ma50_rising": bool(ma50_up),
             "distribution_days": dist, "ftd": ftd, "breadth_pct": breadth, "reasons": reasons}
