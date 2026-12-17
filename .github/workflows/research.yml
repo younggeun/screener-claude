@@ -21,4 +21,4 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
       - name: 연구 백테스트
-        run: python -m screener.research --bars ${{ inputs.bars || '1100' }} --out "$RUNNER_TEMP/research.json"
+        run: python -m screener.research --bars ${{ inputs.bars || '1650' }} --out "$RUNNER_TEMP/research.json"
