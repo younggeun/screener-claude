@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import stat
 
@@ -234,3 +235,88 @@ def test_quick_today_dropped_when_daily_disagrees(monkeypatch, tmp_path):
     assert not data._quick_matches_daily({"000001": bar}, days[-1])
     monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: bar)
     assert data._quick_matches_daily({"000001": bar}, days[-1])
+
+
+@pytest.mark.parametrize("count", [5, 10, 100, 300])
+def test_daily_stops_without_extra_empty_page(client, count):
+    df = client.daily("005930", count)
+    assert len(df) == count
+    n = len(client.session.gets)
+    pages = -(-int(count * 1.6 + 10) * 5 // 7 // 100)   # 범위 안 영업일 / 100 (올림)
+    assert n <= max(1, pages) + 1, n                     # 예전엔 마지막에 빈 페이지를 한 번 더 불렀다
+    assert n <= 4
+
+
+def test_mcp_daily_live_and_index_live(monkeypatch):
+    from kis_mcp import server as S
+    S._cache.clear()
+    d, _ = S._phase()
+    idx = pd.to_datetime(pd.bdate_range(end=d, periods=300))
+    base = pd.DataFrame({"open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0, "value": 1.0}, index=idx)
+    calls = {"daily": 0, "index": []}
+
+    class C:
+        def daily(self, c, n):
+            calls["daily"] += 1
+            return base.copy()
+
+        def index_daily(self, m, n):
+            calls["index"].append(n)
+            return base.iloc[-n:].assign(close=9.0) if n < 300 else base.copy()
+    cl = C()
+    px = {"price": 3.0, "open": 1.1, "high": 3.2, "low": 1.0, "volume": 99.0, "value": 5.0}
+    a = S._daily_live(cl, "005930", px)
+    b = S._daily_live(cl, "005930", None)
+    assert calls["daily"] == 1                                  # 과거분은 한 번만
+    if a.index[-1].strftime("%Y-%m-%d") == d:
+        assert a["close"].iloc[-1] == 3.0 and a["volume"].iloc[-1] == 99.0
+    assert b["close"].iloc[-1] == 1.5                           # 캐시 원본은 안 바뀜
+
+    # 사이트 과거분이 없으면: 최근 10개 + 한투 300개 (그날 캐시)
+    monkeypatch.setattr(S, "_site_hist", lambda kind, key: None)
+    i1 = S._index_live(cl, "KOSPI")
+    S._index_live(cl, "KOSPI")
+    assert calls["index"] == [10, 300] and len(i1) == 300 and (i1["close"].iloc[-10:] == 9.0).all()
+
+    # 사이트 과거분(어제까지)이 있으면: 최근 10개 한 번만 받는다
+    S._cache.clear(); calls["index"].clear()
+    site = base.iloc[:-1][["open", "high", "low", "close", "volume"]]
+    monkeypatch.setattr(S, "_site_hist", lambda kind, key: site)
+    i2 = S._index_live(cl, "KOSDAQ")
+    assert calls["index"] == [10] and len(i2) == 300 and i2.index.is_unique
+    assert (i2["close"].iloc[-10:] == 9.0).all() and i2["close"].iloc[-11] == 1.5
+
+
+def test_stitch_refuses_gap():
+    from kis_mcp import server as S
+    hist = pd.DataFrame({"close": [1.0, 2.0]}, index=pd.to_datetime(["2026-01-02", "2026-01-05"]))
+    recent = pd.DataFrame({"close": [3.0]}, index=pd.to_datetime(["2026-01-07"]))
+    assert S._stitch(hist, recent, 300) is None                 # 1/6이 비면 이어 붙이지 않음
+    recent = pd.DataFrame({"close": [2.5, 3.0]}, index=pd.to_datetime(["2026-01-05", "2026-01-06"]))
+    assert S._stitch(hist, recent, 300)["close"].tolist() == [1.0, 2.5, 3.0]
+
+
+def test_histsnap_roundtrip():
+    from kis.histsnap import pack, unpack
+    df = pd.DataFrame({"open": [1.0, 2.0], "high": 3.0, "low": 0.5, "close": [1.23456, 2.0], "volume": 5.0},
+                      index=pd.to_datetime(["2026-01-02", "2026-01-05"]))
+    back = unpack(json.loads(json.dumps(pack(df))))
+    assert back["close"].round(4).tolist() == [1.2346, 2.0] and list(back.index) == list(df.index)
+
+
+def test_mcp_minute_windows_fixed_grid():
+    from kis_mcp import server as S
+    assert S._minute_windows("1005") == ["090000", "093000", "100000", "100500"]
+    w = S._minute_windows("1645")
+    assert w[0] == "090000" and w[-1] == "153000" and len(w) == 14
+
+
+def test_rate_limit_slows_then_recovers(client, monkeypatch):
+    monkeypatch.setattr("kis.client.time.sleep", lambda s: None)
+    base = client._interval
+    client.session.fail_next = [Resp(500, {"rt_cd": "1", "msg_cd": "EGW00201", "msg1": "초당 거래건수를 초과하였습니다."})] * 4
+    assert client.price("005930")["price"] == 70000          # 4번 거절돼도 6번 안에 성공
+    assert client.rate_hits == 4 and client._interval > base  # 간격이 넓어짐
+    for _ in range(200):
+        client._paced(False)
+    assert client._interval == base                          # 성공이 이어지면 원래대로

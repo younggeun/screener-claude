@@ -31,7 +31,9 @@ from .analysis import flow_summary, summarize
 INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주문 불가).
 주가·차트 분석은 이 도구를 먼저 쓰고, 여기서 안 되는 것(기술 등급·뉴스·경제지표·차트 이미지·미국 지수 자체)만 TradingView로 보충한다.
 국내 종목은 6자리 코드(삼성전자 005930). 일봉은 수정주가. 수급의 당일분은 장 마감 후 확정.
-분석은 kis_analyze 하나로 대부분(추세 템플릿·이평·ATR·52주·거래량·지수 대비) 충분하다.
+"주식분석해줘"(국내 종목)는 kis_report 한 번으로 시작한다: 스캔 위치·시장 국면·kis_analyze·수급·실적·뉴스가 한꺼번에 온다
+(도구를 하나씩 여러 번 부르는 것보다 훨씬 빠르다). 가격 레벨 지도가 필요하면 kis_report(code, bars=300).
+추가 확인만 개별 도구로: kis_daily(300개까지는 kis_report가 받아 둔 것을 재사용해 즉시), kis_minute, kis_sectors.
 Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
 실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar.
 "오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽)."""
@@ -108,12 +110,76 @@ def _count(n: int, hi: int = 1000) -> int:
     return max(1, min(int(n), hi))
 
 
+# ---------- 일봉: 과거분은 하루 한 번, 오늘 봉만 새로 ----------
+DAY = 12 * 3600
+PRICE_TTL = 60      # 현재가: 한 번 분석하는 동안(analyze·flow·fundamentals) 다시 안 받게
+HIST_BARS = 300     # 종목 과거 일봉: kis_analyze(253개 필요)·kis_report(bars=300)·kis_daily가 같이 쓴다 (한투 4번)
+
+
+def _phase() -> tuple[str, bool]:
+    """(오늘 날짜, 장 시작 후인지). 장 시작 전에 받은 과거분은 장이 열리면 다시 받는다."""
+    now = pd.Timestamp.now(tz=KST)
+    return now.strftime("%Y-%m-%d"), now.strftime("%H%M") >= "0900"
+
+
+def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
+    """종목 일봉 최근 300개 (kis_analyze·kis_report·kis_daily 공용). 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
+    d, opened = _phase()
+    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, HIST_BARS))
+    if price and price.get("price") and price.get("volume") and len(df) and df.index[-1].strftime("%Y-%m-%d") == d:
+        df = df.copy()
+        for col, k in (("open", "open"), ("high", "high"), ("low", "low"), ("close", "price"), ("volume", "volume"),
+                       ("value", "value")):
+            if col in df and price.get(k) is not None:
+                df.iloc[-1, df.columns.get_loc(col)] = price[k]
+    return df
+
+
+def _site_hist(kind: str, key: str) -> pd.DataFrame | None:
+    """야간 스캔이 사이트에 둔 과거 일봉 (data/hist.json: 지수·미국 지수·환율). 없거나 못 받으면 None."""
+    try:
+        from kis.histsnap import unpack
+        return unpack(scr.fetch("data/hist.json", ttl=1800)[kind][key])
+    except Exception:  # noqa: BLE001 — 없으면 한투에서 직접 받는다
+        return None
+
+
+def _stitch(hist: pd.DataFrame | None, recent: pd.DataFrame, n: int) -> pd.DataFrame | None:
+    """사이트 과거분 + 방금 받은 최근분. 둘 사이에 빈 날이 있으면 None (그땐 한투에서 전부 받음)."""
+    if hist is None or not len(hist) or not len(recent) or recent.index[0] > hist.index[-1]:
+        return None
+    recent = recent[[c for c in hist.columns if c in recent.columns]]
+    return pd.concat([hist[hist.index < recent.index[0]], recent]).iloc[-n:]
+
+
+def _index_live(cl, m: str) -> pd.DataFrame:
+    """지수 일봉 300개. 과거분은 사이트(야간 스캔)에서, 최근 열흘만 1분마다 한투에서 (한 번 호출).
+    사이트 것이 없거나 끊겨 있으면 한투에서 300개를 받아 그날 하루 캐시."""
+    recent = _cached(60, ("index_recent", m), lambda: cl.index_daily(m, 10))
+    df = _stitch(_site_hist("index", m), recent, 300)
+    if df is None:
+        d, opened = _phase()
+        hist = _cached(DAY, ("index_hist", m, d, opened), lambda: cl.index_daily(m, 300))
+        df = pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-300:]
+    return df
+
+
+def _global_live(cl, sym: str) -> pd.DataFrame:
+    """미국 지수·환율 일봉 260개. _index_live와 같은 방식 (최근분 10분 캐시, 과거분은 사이트 또는 하루 캐시)."""
+    recent = _cached(600, ("global_recent", sym), lambda: cl.global_daily(sym, 10))
+    df = _stitch(_site_hist("global", sym), recent, 260)
+    if df is None:
+        hist = _cached(DAY, ("global_hist", sym, _phase()[0]), lambda: cl.global_daily(sym, 260))
+        df = pd.concat([hist[~hist.index.isin(recent.index)], recent]).sort_index().iloc[-260:]
+    return df
+
+
 # ---------- 도구 ----------
 @mcp.tool()
 async def kis_price(code: str) -> dict:
     """국내 주식 현재가·등락·거래대금·시총(억원)·PER/PBR/EPS/BPS·52주 고저·외인 소진율·업종. code: 6자리."""
     c = _code(code)
-    return await _run(lambda: _cached(20, ("price", c), lambda: _client().price(c)))
+    return await _run(lambda: _cached(PRICE_TTL, ("price", c), lambda: _client().price(c)))
 
 
 @mcp.tool()
@@ -122,6 +188,13 @@ async def kis_daily(code: str, count: int = 120, period: str = "D", adjusted: bo
     c, n, p = _code(code), _count(count), period.upper()
     if p not in ("D", "W", "M"):
         raise ValueError("period는 D / W / M")
+    d, opened = _phase()
+    shared = ("daily_hist", c, d, opened) in _cache or n > 60     # 몇 개만 볼 땐 300개를 새로 받지 않는다
+    if p == "D" and adjusted and n <= HIST_BARS and shared:     # kis_analyze가 받아 둔 일봉을 같이 씀 (오늘 봉만 현재가로)
+        def work():
+            cl = _client()
+            return _daily_live(cl, c, _cached(PRICE_TTL, ("price", c), lambda: cl.price(c))).iloc[-n:]
+        return _csv(await _run(work))
     df = await _run(lambda: _cached(300, ("daily", c, n, p, adjusted), lambda: _client().daily(c, n, p, adjusted)))
     return _csv(df)
 
@@ -151,17 +224,22 @@ async def kis_flow(code: str) -> dict:
     """국내 종목 수급 상세: 외국인·기관·개인·프로그램 순매수의 연속 일수(+매수/−매도)와 1·5·10·20일 합계(백만원),
     외국인 보유율, 최근 10거래일 표. 당일분은 장 마감 후 확정."""
     c = _code(code)
+    return await _run(_flow_sync, c)
 
-    def work():
-        cl = _client()
-        inv = _cached(300, ("investor", c), lambda: cl.investor(c)).dropna(subset=["foreign_amt"])
+
+def _flow_sync(c: str) -> dict:
+    cl = _client()
+    inv = _cached(300, ("investor", c), lambda: cl.investor(c)).dropna(subset=["foreign_amt"])
+    try:
         prog = _cached(300, ("program", c), lambda: cl.program_daily(c))
-        price = _cached(20, ("price", c), lambda: cl.price(c))
-        table = inv[["close", "foreign_amt", "inst_amt", "retail_amt"]].join(prog[["program_net_amt"]], how="left")
-        return {"code": c, "foreign_holding_pct": price.get("foreign_pct"), **flow_summary(inv, prog),
-                "last_10d": _csv(table.iloc[-10:])}
-
-    return await _run(work)
+    except KisError:                       # 프로그램 매매만 실패하면 나머지 수급은 준다 (kis_analyze와 같게)
+        prog = None
+    price = _cached(PRICE_TTL, ("price", c), lambda: cl.price(c))
+    table = inv[["close", "foreign_amt", "inst_amt", "retail_amt"]]
+    if prog is not None:
+        table = table.join(prog[["program_net_amt"]], how="left")
+    return {"code": c, "foreign_holding_pct": price.get("foreign_pct"), **flow_summary(inv, prog),
+            "last_10d": _csv(table.iloc[-10:])}
 
 
 FLOW_MKT = {"ALL": "0000", "KOSPI": "0001", "KOSDAQ": "1001"}
@@ -234,39 +312,110 @@ async def kis_minute(code: str, day: str = "") -> str:
         d = dt.date.fromisoformat(day)
         df = await _run(lambda: _cached(3600, ("minute", c, day), lambda: _client().minute_day(c, d, pages=4)))
     else:
-        df = await _run(lambda: _cached(30, ("minute", c), lambda: _client().minute_today(c)))
+        df = await _run(lambda: _minute_today(c))
     return _csv(df, "%Y-%m-%d %H:%M")
+
+
+GRID = [f"{h:02d}{m:02d}00" for h in range(9, 16) for m in (0, 30) if "0900" <= f"{h:02d}{m:02d}" <= "1530"]
+
+
+def _minute_windows(now_hm: str) -> list[str]:
+    """당일 1분봉 창의 끝 시각들. 고정 30분 눈금(09:00, 09:30 … 15:30) 중 지난 것 + 지금 시각.
+    한 창 = 그 시각까지 30봉. 눈금이 고정이라 지난 창은 그날 내내 캐시로 다시 쓴다."""
+    now = min(now_hm, "1530") + "00"
+    out = [g for g in GRID if g <= now]
+    if now not in out:
+        out.append(now)
+    return out
+
+
+def _minute_today(c: str) -> pd.DataFrame:
+    """당일 1분봉: 창들을 동시에 받는다. 끝난 창은 그날 내내 캐시, 지금 창만 30초."""
+    from kis.client import _minute_frame
+    cl = _client()
+    now = pd.Timestamp.now(tz=KST)
+    d, hm = now.strftime("%Y%m%d"), now.strftime("%H%M")
+    if hm < "0900":
+        return _minute_frame([])
+    done = (now - pd.Timedelta(minutes=1)).strftime("%H%M00")
+
+    def one(h):
+        ttl = DAY if h <= done else 30
+        return _cached(ttl, ("minute_win", c, d, h), lambda: cl.minute_window(c, h))
+    with ThreadPoolExecutor(4) as ex:
+        rows = [r for part in ex.map(one, _minute_windows(hm)) for r in part if r.get("stck_bsop_date") == d]
+    return _minute_frame(rows)
 
 
 @mcp.tool()
 async def kis_analyze(code: str) -> dict:
-    """국내 종목 한 번에 분석: 현재가·밸류 + 일봉 300개로 계산한 이평(10/20/50/150/200)·추세 템플릿·ATR·ADR·52주 위치·
+    """국내 종목 한 번에 분석: 현재가·밸류 + 일봉(최근 300개, kis_daily와 공유)으로 계산한 이평(10/20/50/150/200)·추세 템플릿·ATR·ADR·52주 위치·
     거래량 배수·기간 수익률·소속 지수 대비 초과수익/RS선 + 최근 수급 5·20일 합계."""
-    c = _code(code)
+    return await _run(_analyze_sync, _code(code))
+
+
+def _analyze_sync(c: str) -> dict:
+    cl = _client()
+    with ThreadPoolExecutor(4) as ex:  # 호출 제한은 클라이언트가 공유해서 지킴
+        f_price = ex.submit(_cached, PRICE_TTL, ("price", c), lambda: cl.price(c))
+        f_df = ex.submit(_daily_live, cl, c, None)          # 과거분 (하루 한 번)
+        f_inv = ex.submit(_cached, 300, ("investor", c), lambda: cl.investor(c))
+        f_prog = ex.submit(_cached, 300, ("program", c), lambda: cl.program_daily(c))
+        price = f_price.result()
+        idx_name = market_index(price.get("market"))       # 필요한 지수 하나만
+        f_idx = ex.submit(_index_live, cl, idx_name)
+        f_df.result()
+        df = _daily_live(cl, c, price)                       # 오늘 봉은 현재가로
+        out = {"price": price, "technical": summarize(df, f_idx.result(), idx_name)}
+    try:
+        try:
+            prog = f_prog.result()
+        except KisError:
+            prog = None
+        out["flows"] = flow_summary(f_inv.result().dropna(subset=["foreign_amt"]), prog)
+    except KisError as e:
+        out["flows_warning"] = f"수급 조회 실패 {e.msg_cd}"
+    return out
+
+
+@mcp.tool()
+async def kis_report(code: str, bars: int = 0, news: int = 10) -> dict:
+    """국내 종목 분석에 필요한 것을 한 번에 (도구 여러 번 부르는 것보다 빠름 — "주식분석해줘"는 이것부터):
+    screener(스캔 위치·근거·빠진 이유 = screener_stock) + regime(시장 국면·비중 = screener_today의 국면)
+    + analysis(= kis_analyze) + flow(수급 상세 = kis_flow) + fundamentals(실적·투자의견 = kis_fundamentals)
+    + news(뉴스·공시 제목). bars>0 이면 daily(일봉 CSV, 최대 300개)도 함께 — 가격 레벨 지도가 필요할 때 300.
+    한 부분이 실패해도 나머지는 주고 그 부분에 error만 적는다."""
+    c, nb, nn = _code(code), max(0, min(int(bars), HIST_BARS)), max(0, min(int(news), 40))
+
+    def part(fn):
+        try:
+            return fn()
+        except KisError as e:
+            return {"error": f"한투 오류 {e.msg_cd}: {e.msg1}"}
+        except requests.RequestException as e:
+            return {"error": f"스캔 결과를 읽지 못함: {type(e).__name__}"}
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"{type(e).__name__}: {e}"[:200]}
 
     def work():
-        cl = _client()
-        with ThreadPoolExecutor(4) as ex:  # 호출 제한은 클라이언트가 공유해서 지킴
-            f_price = ex.submit(_cached, 20, ("price", c), lambda: cl.price(c))
-            f_df = ex.submit(_cached, 300, ("daily", c, 300, "D", True), lambda: cl.daily(c, 300))
-            f_inv = ex.submit(_cached, 300, ("investor", c), lambda: cl.investor(c))
-            f_idx = {m: ex.submit(_cached, 300, ("index", m, 300, "D"), lambda m=m: cl.index_daily(m, 300))
-                     for m in ("KOSPI", "KOSDAQ")}
-            price = f_price.result()
-            idx_name = market_index(price.get("market"))
-            out = {"price": price, "technical": summarize(f_df.result(), f_idx[idx_name].result(), idx_name)}
-        try:
-            prog = None
-            try:
-                prog = _cached(300, ("program", c), lambda: cl.program_daily(c))
-            except KisError:
-                pass
-            out["flows"] = flow_summary(f_inv.result().dropna(subset=["foreign_amt"]), prog)
-        except KisError as e:
-            out["flows_warning"] = f"수급 조회 실패 {e.msg_cd}"
+        jobs = {   # 스캔 결과(사이트)와 한투 조회는 동시에. 한투 쪽 초당 한도는 클라이언트가 지킴
+            "screener": lambda: scr.stock(c, "", 5, 0, scr.COST_PCT),
+            "regime": lambda: scr.regime_brief(scr.report()),
+            "analysis": lambda: _analyze_sync(c),
+        }
+        if nn:
+            jobs["news"] = lambda: _cached(120, ("news", c), lambda: _client().news(c))[:nn]
+        with ThreadPoolExecutor(len(jobs)) as ex:
+            fut = {k: ex.submit(part, f) for k, f in jobs.items()}
+            out = {"code": c, **{k: f.result() for k, f in fut.items()}}
+        out["fundamentals"] = part(lambda: _fund_sync(c))         # analysis 뒤에: 받아 둔 현재가를 그대로 씀
+        out["flow"] = part(lambda: _flow_sync(c))                 # 받아 둔 수급·현재가를 그대로 씀
+        if nb:
+            out["daily"] = part(lambda: _csv(_daily_live(_client(), c, _cached(PRICE_TTL, ("price", c),
+                                                                                lambda: _client().price(c))).iloc[-nb:]))
         return out
 
-    return await _run(work)
+    return await anyio.to_thread.run_sync(work)
 
 
 @mcp.tool()
@@ -305,25 +454,24 @@ async def kis_us_analyze(symbol: str, exchange: str = "NAS") -> dict:
 async def kis_fundamentals(code: str) -> dict:
     """국내 종목 연간 실적(과거 3년)과 추정(2년), 컨센서스 의견, 최근 120일 증권사 투자의견·목표가(평균·최고·최저, 현재가 대비 여력).
     분기 실적은 한투에서 제공 안 됨 → 스크리너의 분기 EPS(screener_stock의 fund)를 함께 본다."""
-    c = _code(code)
+    return await _run(_fund_sync, _code(code))
 
-    def work():
-        cl = _client()
-        est = _cached(3600, ("estimate", c), lambda: cl.estimate(c))
-        ops = _cached(3600, ("opinion", c), lambda: cl.invest_opinion(c))
-        price = _cached(20, ("price", c), lambda: cl.price(c))
-        out = {"code": c, "name": est.get("name"), "price": price.get("price"), **label_estimate(est)}
-        if not est.get("years"):
-            out["note"] = "한투에 이 종목 추정실적이 없음 (증권사 커버리지 없는 종목). 분기 실적은 screener_stock의 fund 참고"
-        tg = [o["target"] for o in ops if o.get("target")]
-        out["opinions_120d"] = {"count": len(ops), "brokers": len({o["broker"] for o in ops}),
-                                "target_avg": round(sum(tg) / len(tg)) if tg else None,
-                                "target_high": max(tg) if tg else None, "target_low": min(tg) if tg else None,
-                                "upside_pct": round((sum(tg) / len(tg) / price["price"] - 1) * 100, 1) if tg and price.get("price") else None,
-                                "recent": ops[:8]}
-        return out
 
-    return await _run(work)
+def _fund_sync(c: str) -> dict:
+    cl = _client()
+    est = _cached(3600, ("estimate", c), lambda: cl.estimate(c))
+    ops = _cached(3600, ("opinion", c), lambda: cl.invest_opinion(c))
+    price = _cached(PRICE_TTL, ("price", c), lambda: cl.price(c))
+    out = {"code": c, "name": est.get("name"), "price": price.get("price"), **label_estimate(est)}
+    if not est.get("years"):
+        out["note"] = "한투에 이 종목 추정실적이 없음 (증권사 커버리지 없는 종목). 분기 실적은 screener_stock의 fund 참고"
+    tg = [o["target"] for o in ops if o.get("target")]
+    out["opinions_120d"] = {"count": len(ops), "brokers": len({o["broker"] for o in ops}),
+                            "target_avg": round(sum(tg) / len(tg)) if tg else None,
+                            "target_high": max(tg) if tg else None, "target_low": min(tg) if tg else None,
+                            "upside_pct": round((sum(tg) / len(tg) / price["price"] - 1) * 100, 1) if tg and price.get("price") else None,
+                            "recent": ops[:8]}
+    return out
 
 
 def label_estimate(est: dict) -> dict:
@@ -382,11 +530,18 @@ async def kis_global(symbol: str = "", count: int = 0) -> dict:
     def work():
         cl = _client()
         out = []
-        for sym, name in GLOBAL.items():
+
+        def get(sym):
             try:
-                df = _cached(600, ("global", sym, 260), lambda sym=sym: cl.global_daily(sym, 260))
+                return _global_live(cl, sym)
             except KisError as e:
-                out.append({"symbol": sym, "name": name, "error": e.msg_cd})
+                return e
+        with ThreadPoolExecutor(5) as ex:                    # 5개를 동시에
+            got = dict(zip(GLOBAL, ex.map(get, GLOBAL)))
+        for sym, name in GLOBAL.items():
+            df = got[sym]
+            if isinstance(df, KisError):
+                out.append({"symbol": sym, "name": name, "error": df.msg_cd})
                 continue
             c = df["close"]
             def r(n):

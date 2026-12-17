@@ -1,0 +1,35 @@
+# 측정 전용: MCP 도구 응답 시간 (Render와 같은 Docker 빌드, 처음·두 번째 호출). 토큰 1회 발급.
+name: mcp-timing
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kind-planck-nxh4ot]
+    paths: [.github/workflows/mcp-timing.yml, kis_mcp/**, kis/client.py]
+concurrency: { group: nightly-scan, cancel-in-progress: false }   # 실제 스캔과 겹치지 않게
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+      KIS_ENV: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt -r kis_mcp/requirements.txt
+      - name: 사이트 복사본 + 과거 일봉 파일 만들기 (야간 스캔이 할 일)
+        run: |
+          mkdir -p "$RUNNER_TEMP/kis" "$RUNNER_TEMP/site"
+          git fetch -q origin gh-pages && git archive origin/gh-pages | tar -x -C "$RUNNER_TEMP/site"
+          s=$(date +%s); KIS_CACHE_DIR="$RUNNER_TEMP/kis" python -m kis.histsnap --out "$RUNNER_TEMP/site"; echo "histsnap $(( $(date +%s) - s ))s"
+      - name: MCP 도구 측정
+        run: |
+          (cd "$RUNNER_TEMP/site" && python -m http.server 8001 > /dev/null 2>&1 &)
+          export MCP_TOKEN=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
+          (SCREENER_BASE=http://127.0.0.1:8001 KIS_CACHE_DIR="$RUNNER_TEMP/kis" PORT=10000 PYTHONUNBUFFERED=1 python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &)
+          for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
+          echo "----- 처음 호출"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
+          echo "----- 두 번째 호출 (캐시)"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
+          echo "----- 서버 로그 (한도 거절)"; grep -E "한투\]|EGW|Error" "$RUNNER_TEMP/server.log" | head -20 || true

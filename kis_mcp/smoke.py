@@ -28,6 +28,8 @@ def call(name, args):
 def main() -> int:
     fails = 0
     cases = [
+        ("kis_report", {"code": "000660", "bars": 300}),          # "주식분석해줘" 한 번 (처음 보는 종목)
+        ("kis_daily", {"code": "000660", "count": 300}),         # 위에서 받은 일봉 재사용 → 0초여야
         ("kis_price", {"code": "005930"}), ("kis_daily", {"code": "005930", "count": 5}),
         ("kis_index", {"index": "KOSDAQ", "count": 3}), ("kis_investor", {"code": "005930"}),
         ("kis_minute", {"code": "005930"}), ("kis_flow", {"code": "005930"}),

@@ -22,6 +22,7 @@ def frame(start=100.0, drift=0.002):
 
 class FakeClient:
     calls = 0
+    daily_calls = 0
 
     def program_daily(self, code, day=None):
         raise server.KisError("program", 500, "X", "skip")
@@ -31,6 +32,7 @@ class FakeClient:
         return {"code": code, "price": 105.0, "market": "KOSDAQ"}
 
     def daily(self, code, count=300, period="D", adjusted=True):
+        FakeClient.daily_calls += 1
         return frame().iloc[-count:]
 
     def index_daily(self, index, count=300, period="D"):
@@ -38,13 +40,14 @@ class FakeClient:
 
     def investor(self, code):
         d = DAYS[-30:]
-        return pd.DataFrame({"foreign_amt": 10.0, "inst_amt": -5.0, "retail_amt": -5.0}, index=d)
+        return pd.DataFrame({"close": 100.0, "foreign_amt": 10.0, "inst_amt": -5.0, "retail_amt": -5.0}, index=d)
 
 
 @pytest.fixture
 def http(monkeypatch):
     monkeypatch.setenv("MCP_TOKEN", TOKEN)
     monkeypatch.setattr(server, "_client", lambda: FakeClient())
+    monkeypatch.setattr(server, "_site_hist", lambda kind, key: None)   # 테스트는 사이트에 안 나감
     server._cache.clear()
     server.mcp._session_manager = None  # 테스트마다 새 세션 매니저
     with TestClient(server.build_app()) as c:
@@ -218,3 +221,27 @@ def test_sector_filter_keeps_industries_only():
                           ("1003", "코스닥 중형주", "KOSDAQ"), ("1042", "우량기업", "KOSDAQ"), ("3016", "KSQ150 정보기술", "KOSDAQ"),
                           ("0013", "전기·전자", "KOSDAQ")):
         assert not is_industry(code, name, m), (code, name, m)
+
+
+def test_report_bundles_parts_and_survives_failures(http, monkeypatch):
+    # 스캔 결과는 못 읽고(사이트 없음), 실적·뉴스는 가짜 클라이언트에 없음 → 그 부분만 error, 나머지는 정상
+    from kis_mcp import screener as scr
+    monkeypatch.setattr(scr, "fetch", lambda path, ttl=300: (_ for _ in ()).throw(ValueError(path)))
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_report", "arguments": {"code": "123456", "bars": 30}})
+    res = r.json()["result"]
+    assert not res.get("isError"), res
+    out = json.loads(res["content"][0]["text"])
+    assert out["analysis"]["technical"]["trend_template"]["passed"] >= 6
+    assert out["flow"].get("sum", {}).get("foreign", {}).get("5d") == 50.0, out["flow"]
+    assert "error" in out["screener"] and "error" in out["regime"] and "error" in out["fundamentals"]
+    assert len(out["daily"].strip().splitlines()) == 31          # 헤더 + 30줄
+
+
+def test_daily_reuses_analyze_history(http):
+    FakeClient.calls = FakeClient.daily_calls = 0
+    rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_analyze", "arguments": {"code": "005930"}})
+    n = FakeClient.calls
+    assert FakeClient.daily_calls == 1
+    r = rpc(http, f"/mcp/{TOKEN}", "tools/call", {"name": "kis_daily", "arguments": {"code": "005930", "count": 300}})
+    assert not r.json()["result"].get("isError")
+    assert FakeClient.calls == n and FakeClient.daily_calls == 1  # 일봉·현재가 다시 안 받음

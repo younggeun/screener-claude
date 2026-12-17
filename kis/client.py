@@ -9,6 +9,8 @@ import fcntl
 import hashlib
 import json
 import os
+import random
+import sys
 import threading
 import time
 from pathlib import Path
@@ -20,7 +22,7 @@ BASE = {
     "prod": "https://openapi.koreainvestment.com:9443",
     "paper": "https://openapivts.koreainvestment.com:29443",
 }
-RATE = {"prod": 15.0, "paper": 2.0}   # 초당 호출 (공식 한도보다 낮게: 실전 18 → 15)
+RATE = {"prod": 2.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건이지만 이 앱키는 실측 초당 ~2건만 받음 (2026-12 측정). KIS_RATE로 바꿀 수 있음
 KST = dt.timezone(dt.timedelta(hours=9))
 TOKEN_PATH = "/oauth2/tokenP"
 
@@ -95,8 +97,9 @@ class KisClient:
             raise KisError("config", None, "BAD_ENV", f"KIS_ENV must be prod|paper (got {self.env!r})")
         self.base = BASE[self.env]
         self.cache_dir = Path(cache_dir or os.environ.get("KIS_CACHE_DIR") or Path.home() / ".cache" / "kis")
-        self._interval = 1.0 / (rate or RATE[self.env])
+        self._base_interval = self._interval = 1.0 / (rate or float(os.environ.get("KIS_RATE") or 0) or RATE[self.env])
         self._next = 0.0
+        self.rate_hits = 0                 # 초당 한도 거절(EGW00201) 횟수
         self._rate_lock = threading.Lock()
         self._token: str | None = None
         self._token_exp = 0.0
@@ -169,13 +172,27 @@ class KisClient:
         if t > now:
             time.sleep(t - now)
 
+    def _paced(self, hit: bool) -> None:
+        """한도 거절이 나면 전체 호출 간격을 1.5배 넓히고(최대 1초), 성공 몇 번이면 원래대로."""
+        with self._rate_lock:
+            if hit:
+                self.rate_hits += 1
+                self._interval = min(max(1.0, self._base_interval), self._interval * 1.5)
+                self._next = max(self._next, time.monotonic() + self._interval)
+                n = self.rate_hits
+            else:
+                self._interval = max(self._base_interval, self._interval * 0.85)
+                return
+        if n == 1 or n % 50 == 0:
+            print(f"[한투] 초당 한도 거절 누적 {n}회 → 호출 간격 {self._interval:.2f}s", file=sys.stderr, flush=True)
+
     def get(self, path: str, params: dict, tr_cont: str = "") -> tuple[dict, dict]:
         """조회 GET. (응답 JSON, 응답 헤더) 반환. ALLOWED_GET 밖의 경로는 거부."""
         tr_id = ALLOWED_GET.get(path)
         if tr_id is None:
             raise KisError(path, None, "NOT_ALLOWED", "조회 전용 클라이언트: 허용 목록 밖 경로")
         last: KisError | None = None
-        for attempt in range(4):
+        for attempt in range(6):
             self._wait()
             headers = {
                 "content-type": "application/json; charset=utf-8",
@@ -192,11 +209,13 @@ class KisClient:
             self.calls += 1
             j = _json(r)
             if r.status_code == 200 and j.get("rt_cd") == "0":
+                self._paced(False)
                 return j, dict(r.headers)
             last = KisError(path, r.status_code, j.get("msg_cd", j.get("error_code", "")),
                             j.get("msg1", j.get("error_description", "")))
             if last.msg_cd in RATE_LIMIT_MSG:
-                time.sleep(0.5 * (attempt + 1))
+                self._paced(True)
+                time.sleep(0.3 * (attempt + 1) + random.random() * 0.3)
                 continue
             if last.msg_cd in TOKEN_EXPIRED_MSG:
                 continue
@@ -245,7 +264,7 @@ class KisClient:
         start = start or end - dt.timedelta(days=int(count * days_per_bar) + 10)
         rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice", {
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
-            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end)
+            "FID_PERIOD_DIV_CODE": period, "FID_ORG_ADJ_PRC": "0" if adjusted else "1"}, start, end, page_size=100)
         df = _frame(rows, "stck_bsop_date", {"open": "stck_oprc", "high": "stck_hgpr", "low": "stck_lwpr",
                                              "close": "stck_clpr", "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
@@ -256,15 +275,20 @@ class KisClient:
         end = dt.datetime.now(KST).date()
         start = end - dt.timedelta(days=int(count * {"D": 1.6, "W": 7.5, "M": 32}[period]) + 10)
         rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
-            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end)
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": iscd, "FID_PERIOD_DIV_CODE": period}, start, end, page_size=50)
         df = _frame(rows, "stck_bsop_date", {"open": "bstp_nmix_oprc", "high": "bstp_nmix_hgpr",
                                              "low": "bstp_nmix_lwpr", "close": "bstp_nmix_prpr",
                                              "volume": "acml_vol", "value": "acml_tr_pbmn"})
         return df.iloc[-count:] if count else df
 
-    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60) -> list[dict]:
-        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로만 판단."""
+    def _paged(self, path: str, params: dict, start: dt.date, end: dt.date, max_pages: int = 60,
+               page_size: int = 0) -> list[dict]:
+        """기간 조회를 과거로 이어 받는다. 한 번에 받는 개수는 API마다 달라(주식 100, 지수 50) 날짜로 판단.
+
+        page_size를 주면: 한 페이지가 그보다 적게 왔고 가장 이른 날짜가 시작일 근처(연휴 감안 12일 안)면
+        더 받을 게 없으니 멈춘다 (예전엔 빈 페이지를 한 번 더 불러 확인했다)."""
         rows, cursor, s = [], end, start.strftime("%Y%m%d")
+        near = (start + dt.timedelta(days=12)).strftime("%Y%m%d")
         for _ in range(max_pages):
             j, _ = self.get(path, {**params, "FID_INPUT_DATE_1": s, "FID_INPUT_DATE_2": cursor.strftime("%Y%m%d")})
             got = [b for b in j.get("output2", []) if b.get("stck_bsop_date")]
@@ -273,7 +297,7 @@ class KisClient:
             rows += got
             earliest = min(b["stck_bsop_date"] for b in got)
             nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
-            if earliest <= s or nxt >= cursor:
+            if earliest <= s or nxt >= cursor or (page_size and len(got) < page_size and earliest <= near):
                 break
             cursor = nxt
         return rows
@@ -405,8 +429,9 @@ class KisClient:
             rows += got
             earliest = min(b["stck_bsop_date"] for b in got)
             nxt = dt.datetime.strptime(earliest, "%Y%m%d").date() - dt.timedelta(days=1)
-            if earliest <= start.strftime("%Y%m%d") or nxt >= cursor:
-                break
+            near = (start + dt.timedelta(days=12)).strftime("%Y%m%d")
+            if earliest <= start.strftime("%Y%m%d") or nxt >= cursor or (len(got) < 100 and earliest <= near):
+                break                              # 한 페이지(100)보다 적게 왔고 시작일 근처면 끝 — 빈 페이지 한 번 더 안 부름
             cursor = nxt
         df = _frame(rows, "stck_bsop_date", {"open": "ovrs_nmix_oprc", "high": "ovrs_nmix_hgpr", "low": "ovrs_nmix_lwpr",
                                              "close": "ovrs_nmix_prpr", "volume": "acml_vol"}, drop_zero_volume=False)
@@ -428,6 +453,13 @@ class KisClient:
                 break
             hour = (dt.datetime.strptime(first, "%H%M%S") - dt.timedelta(minutes=1)).strftime("%H%M%S")
         return _minute_frame(rows)
+
+    def minute_window(self, code: str, hour: str) -> list[dict]:
+        """당일 1분봉 한 페이지: hour(HHMMSS)까지 최근 30봉 원본 행. 여러 창을 동시에 받을 때 쓴다."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice", {
+            "FID_ETC_CLS_CODE": "", "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code,
+            "FID_INPUT_HOUR_1": hour, "FID_PW_DATA_INCU_YN": "Y"})
+        return [b for b in j.get("output2", []) if b.get("stck_cntg_hour")]
 
     def minute_day(self, code: str, day: dt.date, until: str = "153000", pages: int = 4) -> pd.DataFrame:
         """과거 특정일 1분봉 (실전 전용, 최근 1년). 한 번에 120봉."""
