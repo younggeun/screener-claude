@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import time
 import json
 import os
 import stat
@@ -150,6 +151,24 @@ def test_screener_kis_fails_then_naver(monkeypatch):
     data.SERVED.clear()
     assert data.ohlcv("005930", 1) is naver
     assert data.SERVED == {"네이버": 1} and "시간외" in data.source_note()
+
+
+def test_screener_kis_budget_falls_back_to_naver(monkeypatch):
+    """종목 일봉이 한투 시간 예산을 넘기면 남은 종목은 네이버로 (지수는 계속 한투)."""
+    one = pd.DataFrame({"open": [1.0], "high": [1.0], "low": [1.0], "close": [1.0], "volume": [1.0]},
+                       index=pd.to_datetime(["2026-12-16"]))
+    kis_calls = []
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda s, n: kis_calls.append(s) or one)
+    monkeypatch.setattr(data, "_ohlcv_naver", lambda s, n: one)
+    monkeypatch.delenv("SCREENER_SOURCE", raising=False)
+    data.SERVED.clear()
+    monkeypatch.setattr(data, "_kis_deadline", None)
+    data.ohlcv("005930", 1)
+    monkeypatch.setattr(data, "_kis_deadline", time.monotonic() - 1)
+    data.ohlcv("000660", 1)
+    data.ohlcv("KOSPI", 1)
+    assert kis_calls == ["005930", "KOSPI"] and data.SERVED == {"한투": 2, "네이버": 1}
 
 
 def test_screener_source_naver_override(monkeypatch):
