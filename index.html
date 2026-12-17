@@ -497,7 +497,7 @@ function sharesTxt(p){const s=calcShares(p.risk);
   if(!SZ.budget)return `<button type="button" class="lnk" data-sz>손실 한도를 정하면 몇 주인지 보여요</button>`;
   if(!s)return '진입·손절가가 없어 주수를 계산하지 못했어요';
   if(!s.n)return `손실 한도 ${won(SZ.budget)}로는 1주도 안 돼요 (1주 손실 ${f(s.per)}원)`;
-  return `손실 한도 ${won(SZ.budget)}면 <b>${f(s.n)}주</b> · 투입 ${won(s.amt)} · 손절 시 −${won(s.loss)} (비용 포함)`}
+  return `손실 한도 ${won(SZ.budget)}이면 <b>${f(s.n)}주</b> · 투입 ${won(s.amt)} · 손절 시 −${won(s.loss)} (비용 포함)`}
 const sharesLine=p=>`<p class="shares" data-shares="${p.code}">${sharesTxt(p)}</p>`;
 function sizer(){const sum=SZ.budget?`한도 ${won(SZ.budget)} · 비용 ${SZ.cost}%`:'손실 한도 입력 전';
   return `<details class="sizer" id="sizer"${SZ.budget?'':' open'}><summary><b>주수 계산</b><span class="sum" id="szsum">${sum}</span></summary>
