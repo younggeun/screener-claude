@@ -34,8 +34,16 @@ def signals(df: pd.DataFrame, liq_min: float) -> list[dict]:
     m5, m10, m20, m50, m200 = (sma(c, n) for n in (5, 10, 20, 50, 200))
     hi252 = h.rolling(252, min_periods=120).max()
     base = (c > m200) & (clv >= 0.5) & (liq >= liq_min) & (df.index >= pd.Timestamp(TEST0))
+    mas = pd.concat([m5, m10, m20, m50], axis=1)
+    spread = ((mas.max(axis=1) - mas.min(axis=1)) / c * 100).shift(1)        # 돌파 전날 기준 이평 수렴 폭 %
+    mas3 = pd.concat([m5, m10, m20], axis=1)
+    spread3 = ((mas3.max(axis=1) - mas3.min(axis=1)) / c * 100).shift(1)
+    rng_pct = ((h - l) / c * 100)
+    adr5, adr20 = rng_pct.rolling(5).mean().shift(1), rng_pct.rolling(20).mean().shift(1)
     feats = {"a5_10_20": (m5 > m10) & (m10 > m20), "a5_10_20_50": (m5 > m10) & (m10 > m20) & (m20 > m50),
-             "a10_20_50": (m10 > m20) & (m20 > m50), "m200_up": m200 > m200.shift(20)}
+             "a10_20_50": (m10 > m20) & (m20 > m50), "m200_up": m200 > m200.shift(20),
+             "sq2": spread <= 2, "sq3": spread <= 3, "sq5": spread <= 5, "sq3_short": spread3 <= 2,
+             "adr_contract": adr5 < adr20 * 0.8}
     out = []
     for n in (10, 20):
         brk = base & (c > h.shift(1).rolling(n).max())
@@ -66,7 +74,9 @@ def st(x: pd.DataFrame) -> dict:
 def conditions(t: pd.DataFrame) -> dict:
     fh = t["from_high"].fillna(-100)
     base = {"10일 돌파": t["n"] == 10, "20일 돌파": t["n"] == 20}
-    align = {"정배열 없음": t["n"] > 0, "5>10>20": t["a5_10_20"], "5>10>20>50": t["a5_10_20_50"], "10>20>50": t["a10_20_50"]}
+    align = {"정배열 없음": t["n"] > 0, "5>10>20": t["a5_10_20"], "5>10>20>50": t["a5_10_20_50"], "10>20>50": t["a10_20_50"],
+             "수렴 5·10·20·50 ≤2%": t["sq2"], "수렴 ≤3%": t["sq3"], "수렴 ≤5%": t["sq5"], "수렴 5·10·20 ≤2%": t["sq3_short"],
+             "변동폭 수축(5일<20일×0.8)": t["adr_contract"], "수렴 ≤3% & 변동폭 수축": t["sq3"] & t["adr_contract"]}
     extra = {"": t["n"] > 0, "거래량 1.5배+": t["vol_x"].fillna(0) >= 1.5, "거래량 2배+": t["vol_x"].fillna(0) >= 2,
              "200일선 상승": t["m200_up"], "고점 −10% 안": fh >= -10, "20일선 +8% 이내": t["ma20_gap"] <= 8,
              "당일 +5% 이하": t["chg"] <= 5}
