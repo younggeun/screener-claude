@@ -140,6 +140,8 @@ def plan_items(s: dict, regime: dict) -> list[dict]:
         {"label": "진입", "value": how, "ok": None},
         {"label": "손절", "value": f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)", "ok": None},
         {"label": "목표", "value": f"2R {_w(r['target_2r'])} · 3R {_w(r['target_3r'])}", "ok": None},
+        {"label": "청산 참고", "value": "과거 검증(2023~2026)에서는 고정 목표보다 '종가가 10일선 아래면 다음 날 시가에 판다'가 "
+                                     "기대값이 높았어요 (+0.20R 대 +0.08R). 2R에서 절반 익절 후 10일선 추적도 방법이에요.", "ok": None},
         {"label": "비중", "value": f"{r['position_pct']}% (기본 10% × 시장 '{regime['state']}' {int(regime['size'] * 100)}%), "
                                   f"계좌 위험 {r['account_risk_pct']}%", "ok": None},
     ]

@@ -96,7 +96,7 @@ def test_full_run(tmp_path, monkeypatch):
     p = next(p for p in r["picks"] if p["code"] == "000010")
     assert p["risk"]["stop_pct"] <= 8 and p["risk"]["target_2r"] > p["risk"]["entry"]
     assert "미너비니" in p["methods"]
-    assert "000030" in codes + [w["code"] for w in r["watch"]]  # EP는 기본 손절 -8%로 후보 유지
+    assert "000030" not in codes + [w["code"] for w in r["watch"]]  # 1.3: EP 당일 셋업은 과거 검증 성적이 나빠 제외
     a = arena.update(tmp_path / "site", cache, r)
     assert "table" in a
     size = (tmp_path / "site" / "reports" / f"{r['date']}.json").stat().st_size
