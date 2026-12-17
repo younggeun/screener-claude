@@ -112,9 +112,17 @@ STRATS = {
     "S5 S4+거래량≤5배": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",), max_vol=5),
     "S6 = 1.3 현재 (S3+거래량≤5배)": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
 }
+# 시장 필터 (지수 기준, 신규 진입만 막음): 200일선 위 / 50일선 상승 / 국면 공격(100%)만
+MKT = {"M1 지수>200일선": ("above200",), "M2 지수 50일선 상승": ("ma50_up",),
+       "M3 국면 공격만": ("attack",), "M4 200일선 위+50일선 상승": ("above200", "ma50_up")}
+for _b in ("S6 = 1.3 현재 (S3+거래량≤5배)", "S5 S4+거래량≤5배"):
+    for _m, _need in MKT.items():
+        STRATS[f"{_b[:2]}+{_m}"] = STRATS[_b] | {"mkt": _need}
 
 
 def pick(setups: list[dict], feat: dict, close: float, rule: dict):
+    if any(not feat.get(k) for k in rule.get("mkt", ())):
+        return None
     if rule.get("near_high") is not None and (feat["from_high"] is None or feat["from_high"] < rule["near_high"]):
         return None
     if rule.get("max_vol") and feat["vol_x"] and feat["vol_x"] > rule["max_vol"]:
@@ -182,13 +190,16 @@ def walk(code: str) -> list[dict]:
         if not s:
             continue
         size = P["regime"][meta["market"]].get(d, 1.0)
+        mk = G["mkt"][meta["market"]]
         feat = {"code": code, "market": meta["market"], "date": d.strftime("%Y-%m-%d"), "size": size,
                 "rs": None if pd.isna(r) else int(r), "leader": bool(leader.iloc[i]), "ep40": bool(ep40.iloc[i]),
                 "ep_today": bool(ep.iloc[i]), "vol_x": round(float(v.iloc[i] / vol50.iloc[i]), 2) if vol50.iloc[i] else None,
                 "ma20_gap": round(float((c.iloc[i] / ma20.iloc[i] - 1) * 100), 2),
                 "ma50_gap": round(float((c.iloc[i] / ma50.iloc[i] - 1) * 100), 2),
                 "from_high": round(float((c.iloc[i] / hi252.iloc[i] - 1) * 100), 2) if not pd.isna(hi252.iloc[i]) else None,
-                "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"])}
+                "adr20": round(adr_pct(sub, 20), 2), "tt": int(sum(s["tt"])), "n_methods": len(s["methods"]),
+                "above200": bool(mk["above200"].get(d, False)), "ma50_up": bool(mk["ma50_up"].get(d, False)),
+                "attack": size >= 1}
         for name, rule in STRATS.items():
             key = "S:" + name
             if open_until.get(key, -1) >= i:
@@ -311,7 +322,11 @@ def run(bars: int, procs: int) -> tuple[dict, list[dict]]:
                 prices[code] = df
     days = index["KOSPI"].index
     test0 = days[min(B.WARMUP, len(days) - 1)]
-    G.update({"prices": prices, "meta": meta, "index": index, "test0": test0,
+    mkt = {}
+    for m, idx in index.items():
+        ic = idx["close"]; m50 = sma(ic, 50); m200 = sma(ic, 200)
+        mkt[m] = {"above200": (ic > m200).to_dict(), "ma50_up": (m50 > m50.shift(5)).to_dict()}
+    G.update({"prices": prices, "meta": meta, "index": index, "test0": test0, "mkt": mkt,
               "panels": B.panels(prices, meta, index, days[days >= test0])})
     t1 = time.time()
     rows: list[dict] = []
