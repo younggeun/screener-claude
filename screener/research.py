@@ -104,13 +104,13 @@ def _base(x):
 
 
 STRATS = {
-    "S0 현재": dict(),
+    "S0 1.1 (거르기 없음)": dict(),
     "S1 손절≥3%·고점−15%": dict(min_stop=3, near_high=-15),
     "S2 S1+EP당일·20일선 제외": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림")),
     "S3 S2+10일선은 템플릿7+": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7),
     "S4 S1+돌파만": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",)),
     "S5 S4+거래량≤5배": dict(min_stop=3, near_high=-15, kinds=("돌파",), drop=("EP 당일",), max_vol=5),
-    "S6 S3+거래량≤5배": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
+    "S6 = 1.3 현재 (S3+거래량≤5배)": dict(min_stop=3, near_high=-15, drop=("EP 당일", "20일선 눌림"), pull_tt=7, max_vol=5),
 }
 
 
@@ -127,10 +127,26 @@ def pick(setups: list[dict], feat: dict, close: float, rule: dict):
             continue
         if rule.get("pull_tt") and _base(x) in PULL and feat["tt"] < rule["pull_tt"]:
             continue
-        rp = scan.risk_plan(x, close, 1.0)
+        rp = scan.risk_plan(x, close, 1.0, rule.get("min_stop", 0.0))
         if rp and rp["stop_pct"] >= rule.get("min_stop", 0):
             ok.append((rp, x))
     return min(ok, key=lambda p: p[0]["stop_pct"]) if ok else None
+
+
+def _plan0(setups: list[dict], close: float):
+    """1.1과 같은 계획: 진입 가능한 셋업 중 손절폭 가장 좁은 것 (손절 하한 없음, 상한 8%)."""
+    plans = [(scan.risk_plan(x, close, 1.0, 0.0), x) for x in setups if x["kind"] in ("돌파", "눌림")]
+    plans = [p for p in plans if p[0]]
+    return min(plans, key=lambda p: p[0]["stop_pct"]) if plans else None
+
+
+# 시장 구간 (KOSPI 기준 대략): 금리인상 하락장이 핵심
+PERIODS = [("2021H2 고점·하락 시작", "2021-07-01", "2021-12-31"),
+           ("2022 금리인상 하락장", "2022-01-01", "2022-10-31"),
+           ("2022-11~2023 반등·박스", "2022-11-01", "2023-12-31"),
+           ("2024", "2024-01-01", "2024-12-31"),
+           ("2025", "2025-01-01", "2025-12-31"),
+           ("2026", "2026-01-01", "2026-12-31")]
 
 
 def walk(code: str) -> list[dict]:
@@ -160,7 +176,7 @@ def walk(code: str) -> list[dict]:
         ctx = {"rs": {code: None if pd.isna(r) else int(r)}, "leaders": {code} if leader.iloc[i] else set(),
                "regimes": {meta["market"]: {"size": 1.0}}, "index": G["index"]}
         try:
-            s = scan.analyse(code, meta, sub, ctx)
+            s = scan.analyse(code, meta, sub, ctx, strict=False)   # 1.1 신호 전부 → 전략별 거르기는 pick()에서
         except Exception:  # noqa: BLE001
             continue
         if not s:
@@ -190,7 +206,7 @@ def walk(code: str) -> list[dict]:
         for who, setups in groups.items():
             if open_until.get(who, -1) >= i:
                 continue
-            p = B._plan(setups, float(c.iloc[i]), 1.0)
+            p = _plan0(setups, float(c.iloc[i]))
             if not p:
                 continue
             x = exits(df, ma10, i, p[0]["stop"])
@@ -254,7 +270,9 @@ def summarize(rows: list[dict]) -> dict:
                                               if (g["date"].str[:4] == y).any()},
                             "per_year_r3": {y: round(float(g[g["date"].str[:4] == y]["r3"].mean()), 3) for y in yrs
                                             if (g["date"].str[:4] == y).any()},
-                            "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20}}
+                            "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20},
+                            "by_period": {name: stats(g[(g["date"] >= a) & (g["date"] <= b)])
+                                          for name, a, b in PERIODS if ((g["date"] >= a) & (g["date"] <= b)).any()}}
              for k, g in st.groupby("who")}
     return {
         "strategies": strat,

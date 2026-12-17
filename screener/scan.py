@@ -41,13 +41,13 @@ def pct_rank(s: pd.Series) -> pd.Series:
     return (s.rank(pct=True) * 98 + 1).round().astype(int)
 
 
-def risk_plan(setup: dict, close: float, size: float) -> dict | None:
+def risk_plan(setup: dict, close: float, size: float, min_stop: float = C.MIN_STOP_PCT) -> dict | None:
     entry = setup["pivot"] * (1 + C.BREAKOUT_BUFFER) if setup["kind"] == "대기" else close
     stop = setup["stop"] * 0.995            # 구조적 손절 살짝 아래
     if setup.get("cap_stop"):               # EP처럼 구조 손절이 원래 넓은 셋업은 기본 손절 -8% 적용
         stop = max(stop, entry * (1 - C.MAX_STOP_PCT / 100))
     stop_pct = (1 - stop / entry) * 100
-    if stop_pct < C.MIN_STOP_PCT or stop_pct > C.MAX_STOP_PCT:
+    if stop_pct < min_stop or stop_pct > C.MAX_STOP_PCT:
         return None                         # 손절폭 3% 미만(흔들림에 잘림)·8% 초과(손익비 불리)는 뺀다
     r = entry - stop
     return {"entry": round(entry), "stop": round(stop), "stop_pct": round(stop_pct, 2),
@@ -89,7 +89,8 @@ def score(s: dict) -> dict:
     return {"total": total, "grade": grade, "parts": parts}
 
 
-def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
+def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = True) -> dict | None:
+    """strict=False: 1.3 거르기(셋업 제외·52주 고점·과열·손절 3% 하한)를 끄고 1.1처럼 (연구 비교용)."""
     c = df["close"]; v = df["volume"]
     vol50s = v.rolling(50).mean()
     vol50 = float(vol50s.iloc[-2])
@@ -119,8 +120,11 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
             reasons.append(f"{base(x)} 제외")
         elif base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN:
             reasons.append(f"10일선 눌림: 추세 템플릿 {sum(tt)}/8 < {C.PULLBACK_TT_MIN}")
-    setups = [x for x in setups if base(x) not in C.DROP_SETUPS
-              and not (base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN)]
+    if not strict:
+        reasons = []
+    else:
+        setups = [x for x in setups if base(x) not in C.DROP_SETUPS
+                  and not (base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN)]
     hi252 = float(df["high"].iloc[-252:].max())
     from_high = (c.iloc[-1] / hi252 - 1) * 100
 
@@ -136,10 +140,10 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
                 "reasons": reasons + ([why] if why != "오늘 셋업 없음" else []),
                 "value_eok": round(float(c.iloc[-1] * v.iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok")}
 
-    if setups and from_high < C.NEAR_HIGH_MIN:
+    if strict and setups and from_high < C.NEAR_HIGH_MIN:
         below(f"52주 고점 대비 {from_high:.0f}% (기준 {C.NEAR_HIGH_MIN:g}% 안)")
         return None
-    if setups and vol50 and float(v.iloc[-1]) > vol50 * C.CLIMAX_VOL:
+    if strict and setups and vol50 and float(v.iloc[-1]) > vol50 * C.CLIMAX_VOL:
         below(f"거래량 {float(v.iloc[-1]) / vol50:.1f}배 (과열, 기준 {C.CLIMAX_VOL:g}배 이하)")
         return None
     if not setups:
@@ -147,7 +151,7 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
         return None
     size = ctx["regimes"][meta["market"]]["size"]
     # 여러 셋업이면 손절폭이 가장 좁은(유효한) 것으로 리스크를 잡는다
-    plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
+    plans = [(risk_plan(x, float(c.iloc[-1]), size, C.MIN_STOP_PCT if strict else 0.0), x) for x in setups]
     plans = [p for p in plans if p[0]]
     if not plans:
         sp = [(1 - x["stop"] / float(c.iloc[-1])) * 100 for x in setups if x.get("stop")]
