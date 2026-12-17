@@ -150,7 +150,8 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
     plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
     plans = [p for p in plans if p[0]]
     if not plans:
-        below(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖")
+        sp = [(1 - x["stop"] / float(c.iloc[-1])) * 100 for x in setups if x.get("stop")]
+        below((f"손절폭 {min(sp, key=lambda q: abs(q - 5.5)):.1f}%" if sp else "손절폭") + f" ({C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖)")
         return None
     risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
     idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
