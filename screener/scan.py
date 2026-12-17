@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import data, evidence, fundamentals, patterns
+from . import data, evidence, fundamentals, health, patterns
 from .indicators import adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -204,6 +204,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
+    market_health = health.compute(live, meta, index, regimes)
 
     cands, nears, liquid = [], [], set()
     for k, d in live.items():
@@ -250,7 +251,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
-        "regime": regimes, "leaders": len(leaders),
+        "regime": regimes, "health": market_health, "leaders": len(leaders),
         "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
         "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
         "near": next_rank(cands[C.WATCH_END:], nears),

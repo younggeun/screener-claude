@@ -13,8 +13,16 @@ def kinds(p: dict) -> list[str]:
 
 
 def regime(rep: dict) -> dict:
-    return {m: {"state": g.get("state"), "size": g.get("size"), "reasons": g.get("reasons")}
-            for m, g in (rep.get("regime") or {}).items()}
+    hl = rep.get("health") or {}
+    out = {}
+    for m, g in (rep.get("regime") or {}).items():
+        out[m] = {"state": g.get("state"), "size": g.get("size"), "reasons": g.get("reasons")}
+        h = hl.get(m)
+        if h:
+            out[m]["health"] = {"good": h.get("good"), "weak": h.get("weak"), "n": h.get("n"),
+                                "headline": h.get("headline"),
+                                "items": [{k: i.get(k) for k in ("label", "value", "sub", "state")} for i in h.get("items") or []]}
+    return out
 
 
 def _row(p: dict, tier: str, rank: int) -> dict:
@@ -67,6 +75,9 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
     rg = regime(rep)
     if rg:
         lines.append(" · ".join(f"{MKT.get(m, m)} {g['state']}(비중 {int((g['size'] or 0) * 100)}%)" for m, g in rg.items()))
+        hh = [(m, g["health"]) for m, g in rg.items() if g.get("health")]
+        if hh:
+            lines.append("체력 " + " · ".join(f"{MKT.get(m, m)} 양호 {h['good']}·약화 {h['weak']}/{h['n']}" for m, h in hh))
 
     bo = breakouts(rep)
     lines += ["", f"🚀 오늘 돌파 {len(bo)}종목"]

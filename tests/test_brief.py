@@ -96,3 +96,14 @@ def test_missing_alert_skips_when_report_or_holiday(tmp_path, monkeypatch):
     (tmp_path / "reports" / f"{today}.json").write_text("{}")
     tg.missing(tmp_path, "why")
     assert len(sent) == 1                               # 결과 있으면 안 보냄
+
+
+def test_health_in_brief_and_telegram():
+    from kis import brief
+    rep = {"date": "2026-12-17", "picks": [], "watch": [],
+           "regime": {"KOSPI": {"state": "공격", "size": 1.0, "reasons": []}},
+           "health": {"KOSPI": {"good": 4, "weak": 1, "n": 6, "headline": "강세 근거가 우세해요",
+                                "items": [{"label": "지수 추세", "value": "4/4", "sub": "", "state": "양호", "hist": [1, 2]}]}}}
+    rg = brief.regime(rep)
+    assert rg["KOSPI"]["health"]["good"] == 4 and "hist" not in rg["KOSPI"]["health"]["items"][0]
+    assert "체력 코스피 양호 4·약화 1/6" in brief.telegram_text(rep, None)

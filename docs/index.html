@@ -87,6 +87,20 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .st-공격{background:var(--r-atk-wash);color:var(--r-atk)}.st-주의{background:var(--r-cau-wash);color:var(--r-cau)}.st-방어{background:var(--r-def-wash);color:var(--r-def)}
 .mkt b{font-size:15px}
 .mkt .facts{font-size:13px;color:var(--mute)}
+.hlth{grid-column:1/-1;margin-top:8px}
+.hlth summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:13px}
+.hlth summary::-webkit-details-marker{display:none}
+.hlth summary .t{white-space:nowrap}.hlth summary .t b{font-size:13px}
+.hbar{display:flex;gap:3px;flex:1;min-width:60px}.hbar i{flex:1;height:8px;border-radius:3px}
+.h-양호{background:var(--r-atk)}.h-중립{background:var(--r-cau);opacity:.55}.h-약화{background:var(--r-def)}
+.hlth summary:after{content:'▾';color:var(--mute);font-size:12px}.hlth[open] summary:after{content:'▴'}
+.hlth .hd{font-size:12.5px;color:var(--mute);margin:6px 0 2px}
+.hit{display:grid;grid-template-columns:1fr auto 64px;gap:0 10px;align-items:center;padding:8px 0;border-top:1px solid var(--rule)}
+.hit .l{font-size:13.5px;font-weight:600}.hit .v{font-size:13.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.hit .s{grid-column:1/-1;font-size:12px;color:var(--mute);margin-top:2px}
+.hit .b{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px}
+.b-양호{background:var(--r-atk-wash);color:var(--r-atk)}.b-중립{background:var(--r-cau-wash);color:var(--r-cau)}.b-약화{background:var(--r-def-wash);color:var(--r-def)}
+.hit svg{width:64px;height:22px;display:block}
 
 /* 탭 */
 .tabs{position:sticky;top:0;z-index:5;background:var(--paper);padding:12px 0 10px;margin-top:6px}
@@ -362,6 +376,17 @@ let R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
 /* ---------- 머리·국면 ---------- */
+function spark(h){const v=(h||[]).filter(x=>x!=null);if(v.length<2)return'<svg></svg>';
+  const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1,n=h.length-1;
+  const pts=h.map((x,i)=>x==null?null:`${(i/n*62+1).toFixed(1)},${(20-(x-lo)/r*18).toFixed(1)}`).filter(Boolean);
+  const z=lo<0&&hi>0?`<line x1="1" x2="63" y1="${(20-(0-lo)/r*18).toFixed(1)}" y2="${(20-(0-lo)/r*18).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="2 2"/>`:'';
+  const [lx,ly]=pts[pts.length-1].split(',');
+  return `<svg viewBox="0 0 64 22" aria-hidden="true">${z}<polyline points="${pts.join(' ')}" fill="none" stroke="var(--mute)" stroke-width="1.4"/><circle cx="${lx}" cy="${ly}" r="2" fill="var(--ink)"/></svg>`}
+function health(h){if(!h||!h.items)return'';
+  return `<details class="hlth"><summary><span class="t">시장 체력 <b>양호 ${h.good}</b> · <b>약화 ${h.weak}</b> / ${h.n}</span>
+    <span class="hbar">${h.items.map(i=>`<i class="h-${i.state}" title="${i.label} ${i.state}"></i>`).join('')}</span></summary>
+    <div class="hd">${h.headline} · 장 마감 기준 · ${f(h.stocks)}종목 · 그래프는 최근 20거래일</div>
+    ${h.items.map(i=>`<div class="hit"><span class="l">${i.label}<span class="b b-${i.state}">${i.state}</span></span><span class="v">${i.value}</span>${spark(i.hist)}<span class="s">${i.sub}</span></div>`).join('')}</details>`}
 function head(){
   $('#title').textContent=`${md(R.date)} 종가`;
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
@@ -372,7 +397,7 @@ function head(){
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
       <b>${STATE[x.state]||''} · 비중 ${f(x.size*100)}%</b>
-      <div class="facts">지수 ${f(x.close,2)} · ${ma} · 분포일 ${x.distribution_days.length}일 · 50일선 위 종목 ${f(x.breadth_pct)}%${x.ftd?` · FTD ${md(x.ftd)}`:''}</div></div>`}).join('');
+      <div class="facts">지수 ${f(x.close,2)} · ${ma} · 분포일 ${x.distribution_days.length}일 · 50일선 위 종목 ${f(x.breadth_pct)}%${x.ftd?` · FTD ${md(x.ftd)}`:''}</div>${health((R.health||{})[m])}</div>`}).join('');
   strip();
   $('#src').textContent=`전략 ${R.strategy_version} · 출처 ${R.source} · 스캔 ${f(R.scanned)}종목(실패 ${R.failed})`;
 }
