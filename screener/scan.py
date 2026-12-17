@@ -180,7 +180,24 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     # 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 참고 눈금). 지수가 200일선 아래면 하락장 경고
     s["exit_ma10"] = round(float(sma(c, 10).iloc[-1]))
     s["bear_market"] = bool(ctx["regimes"][meta["market"]].get("below200"))
+    s["squeeze"] = squeeze(df)
     return s
+
+
+def squeeze(df: pd.DataFrame) -> dict | None:
+    """이평 수렴: 5·10·20·50일선 폭이 종가 대비 SQ_MAX% 이하. 어제 수렴 + 오늘 20일 고가 돌파면 '수렴 후 돌파'.
+    연구(2021-07~): 20일 돌파 중 수렴 ≤2%는 승률 38~45% (전체 31~35%), 손절폭 5~7% (전체 8%).
+    다만 2022 하락장 구간에선 여전히 손실 → 표시만, 픽 조건은 아님."""
+    c = df["close"]
+    if len(c) < 52:
+        return None
+    mas = pd.concat([sma(c, n) for n in (5, 10, 20, 50)], axis=1)
+    sp = (mas.max(axis=1) - mas.min(axis=1)) / c * 100
+    now, prev = float(sp.iloc[-1]), float(sp.iloc[-2])
+    if pd.isna(prev) or min(now, prev) > C.SQ_MAX:
+        return None
+    brk = bool(prev <= C.SQ_MAX and c.iloc[-1] > df["high"].iloc[-21:-1].max())
+    return {"spread": round(prev if brk else now, 2), "breakout": brk, "strong": (prev if brk else now) <= 2}
 
 
 def near(code: str, meta: dict, df: pd.DataFrame, ctx: dict, why: str) -> dict | None:
@@ -197,7 +214,8 @@ def near(code: str, meta: dict, df: pd.DataFrame, ctx: dict, why: str) -> dict |
             "leader": code in ctx["leaders"], "stage": patterns.stage(df),
             "from_high_pct": safe((c.iloc[-1] / df["high"].iloc[-252:].max() - 1) * 100),
             "ma50_pct": safe((c.iloc[-1] / sma(c, 50).iloc[-1] - 1) * 100), "why": why,
-            "value_eok": round(float(c.iloc[-1] * df["volume"].iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok")}
+            "value_eok": round(float(c.iloc[-1] * df["volume"].iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok"),
+            "squeeze": squeeze(df)}
 
 
 class Holiday(Exception):
@@ -435,7 +453,7 @@ def _mcap(x) -> float | None:
 def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
         {k: s.get(k) for k in ("change_pct", "value_eok", "mcap_eok", "from_high_pct")} | \
-        {"sector": s.get("sector"), "inst": s.get("inst")} | \
+        {"sector": s.get("sector"), "inst": s.get("inst"), "squeeze": s.get("squeeze")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "kinds": kinds(s),
          "summary": s["evidence"]["summary"], "breakout": s.get("breakout"),
@@ -448,7 +466,8 @@ def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
             "change_pct": s["change_pct"], "rs": s["rs"], "tt": int(sum(s["tt"])), "leader": s["leader"],
             "stage": s["stage"], "from_high_pct": s["from_high_pct"], "why": "관심 밖 순위",
             "setup": s["main_setup"], "methods": s["methods"], "kinds": kinds(s), "score": s["score"]["total"],
-            "grade": s["score"]["grade"], "value_eok": s.get("value_eok"), "mcap_eok": s.get("mcap_eok")} for s in rest]
+            "grade": s["score"]["grade"], "value_eok": s.get("value_eok"), "mcap_eok": s.get("mcap_eok"),
+            "squeeze": s.get("squeeze")} for s in rest]
     nears.sort(key=lambda x: (x["tt"], x["leader"], x["rs"]), reverse=True)
     return (out + nears)[:C.NEAR_N]
 
