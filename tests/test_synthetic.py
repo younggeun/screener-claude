@@ -83,7 +83,7 @@ def test_full_run(tmp_path, monkeypatch):
     uni = pd.DataFrame([{"code": k, "name": f"테스트{k}", "market": "KOSDAQ"} for k in stocks])
     monkeypatch.setattr(data, "universe", lambda: uni)
     monkeypatch.setattr(data, "ohlcv", lambda s, n=300: idx)
-    monkeypatch.setattr(data, "load_all", lambda codes, cache: ({c: stocks[c] for c in codes}, []))
+    monkeypatch.setattr(data, "load_all", lambda codes, cache, days=None: ({c: stocks[c] for c in codes}, []))
     monkeypatch.setattr(fundamentals, "earnings", lambda c: {"eps_q_yoy": 40.0, "sales_q_yoy": 25.0, "eps_a_yoy": 30.0})
     monkeypatch.setattr(fundamentals, "institutions", lambda c: {"inst_20d": 1000.0, "foreign_20d": -10.0})
     monkeypatch.setattr(arena, "muse_picks", lambda d: [])
