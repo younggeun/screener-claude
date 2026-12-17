@@ -36,7 +36,7 @@
 | 차트 이미지·Pine 지표·백테스트 | 없음 | 트뷰 | |
 
 ## 원격 MCP 서버 `kis_mcp/` (Render 무료)
-- 도구: `kis_price` `kis_daily` `kis_index` `kis_investor` `kis_minute` `kis_analyze` `kis_us_price` `kis_us_daily` `kis_us_analyze`
+- 도구: `kis_report`(종목 분석 한 번에) `kis_price` `kis_daily` `kis_index` `kis_investor` `kis_minute` `kis_analyze` `kis_us_price` `kis_us_daily` `kis_us_analyze`
 - `kis_analyze`: 이평 10/20/50/150/200·추세 템플릿 7항목·ATR·ADR·52주 위치·거래량 배수·기간 수익률·소속 지수 대비 초과수익·RS선 신고가·수급 5/20일 합
 - 접속: `https://screener-kis-mcp.onrender.com/mcp/<MCP_TOKEN>` (claude.ai 커넥터) 또는 `/mcp` + `Authorization: Bearer <MCP_TOKEN>` (Claude Code는 환경 Network secret으로 프록시가 헤더를 붙임). 비밀값 없으면 404, 접속 로그 끔
 - 배포: `render.yaml` Blueprint, `kis/` `kis_mcp/` `Dockerfile` 바뀔 때만 자동 재배포. 깨우기: `kis-mcp-keepalive` 10분마다

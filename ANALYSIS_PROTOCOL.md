@@ -10,6 +10,7 @@ claude.ai 프로젝트 지침·개인 설정의 기존 "TradingView MCP 우선" 
 ## 항목별 도구
 | 분석 항목 | 먼저 (한투 kis) | 보충 (TradingView) |
 |---|---|---|
+| **종목 분석 한 번에**(스캔·국면·종합·수급·실적·뉴스·일봉) | `kis_report` | — |
 | 종합(추세 템플릿·이평·ATR·52주·거래량·지수 대비·수급) | `kis_analyze` (미국 `kis_us_analyze`) | — |
 | 현재가·시총·PER/PBR·외인 보유율 | `kis_price` / `kis_us_price` | — |
 | 일·주·월봉 OHLCV | `kis_daily` / `kis_us_daily` | — |
@@ -28,13 +29,14 @@ claude.ai 프로젝트 지침·개인 설정의 기존 "TradingView MCP 우선" 
 | 차트 이미지·Pine 지표·백테스트 | 없음 | 트뷰 |
 
 ## 분석 순서 (국내 종목)
-1. `screener_stock` — 스캔에 있는지, 픽이면 근거·진입/손절/2R, 빠졌으면 이유
-2. `kis_analyze` — 추세 단계·추세 템플릿·52주 위치·지수 대비·수급 요약
-3. `kis_sectors` — 종목이 속한 업종이 시장보다 강한지 (주도 업종인지)
-4. `kis_fundamentals` — 실적 성장·추정치 방향·투자의견
-5. 필요할 때만 `kis_daily`(베이스·피벗 직접 확인), `kis_flow`(수급 상세), `kis_minute`(당일 타점), `kis_news`(급등락 이유)
-6. 뉴스 본문·경제 일정이 판단에 필요할 때만 트뷰
-7. 결론: 단계, 셋업, 진입·손절·목표, 시장 국면(`screener_today`의 regime) 반영 비중
+1. `kis_report(code, bars=300)` **한 번** — 스캔 위치(픽이면 근거·진입/손절/2R, 빠졌으면 이유)·시장 국면(비중)·
+   추세 단계·추세 템플릿·52주 위치·지수 대비·수급 상세·실적·투자의견·뉴스 제목·일봉 300개가 한꺼번에 온다.
+   (예전 순서 screener_stock → kis_analyze → kis_daily → kis_flow → kis_fundamentals → kis_news → screener_today 를 대신함.
+   도구를 따로 부를 때마다 왕복 시간이 붙고, 한투가 초당 ~2건만 받아 줘서 한 번에 받는 게 빠르다)
+2. `kis_sectors` — 종목이 속한 업종이 시장보다 강한지 (주도 업종인지)
+3. 필요할 때만 `kis_daily` 500개·주봉(일봉 500개까지는 1번에서 받아 둔 것을 즉시 재사용), `kis_minute`(당일 타점)
+4. 뉴스 본문·경제 일정이 판단에 필요할 때만 트뷰
+5. 결론: 단계, 셋업, 진입·손절·목표, 시장 국면(`regime`) 반영 비중
 
 ## 시장 점검 (장 전·장 후)
 1. `kis_market_calendar` — 오늘 개장 여부, 다음 개장일
