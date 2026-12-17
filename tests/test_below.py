@@ -64,3 +64,14 @@ def test_exit_rule_and_bear_warning_reach_telegram_and_mcp():
     assert "청산 10일선 10,000 아래" in t and "하락장" in t and "2R 12,200" not in t
     r = ms._risk(p)
     assert "10일선(10,000)" in r["exit"] and "200일선 아래" in r["warning"] and r["target_2r"] == 12200
+
+
+def test_track_exit10_scores_r():
+    from screener import track
+    idx = pd.bdate_range("2026-11-02", periods=40)
+    up = np.r_[np.linspace(100, 130, 30), np.linspace(128, 110, 10)]
+    df = pd.DataFrame({"open": up, "high": up * 1.01, "low": up * 0.995, "close": up, "volume": 1e6}, index=idx)
+    res = track.follow(df, idx[25].strftime("%Y-%m-%d"), "돌파", 0, 110.0)
+    assert "r10" in res and res["exit10_why"] == "10일선 이탈" and -1 < res["r10"] < 0 and res["status"] == "패"   # 10일선에서 먼저 나와 손절(−1R)보다 덜 잃음
+    st = track.stats([res | {"status": res["status"]}])
+    assert st["n10"] == 1 and st["sum_r10"] == res["r10"]

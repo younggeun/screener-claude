@@ -762,6 +762,7 @@ function recLine(x){const st=`<span class="stc s-${x.status}">${STX[x.status]}</
   else{d=`${md(x.entry_date)} ${f(x.entry)} 진입 · 손절 ${f(x.stop)} · 2R ${f(x.t2)}`;
     if(x.win_date)d+=` · ${md(x.win_date)} 2R 도달`;
     if(x.exit_date)d+=` · ${x.status==='패'?'손절':'20일째'} ${pct(x.ret20,1)}`;
+    if(x.r10!=null)d+=` · 10일선 청산 ${x.r10>0?'+':''}${f(x.r10,2)}R`;else if(x.r10_now!=null)d+=` · 10일선 기준 지금 ${x.r10_now>0?'+':''}${f(x.r10_now,2)}R`;
     else if(x.now!=null)d+=` · 지금 ${pct(x.now_ret,1)} (${x.days}일째)`;}
   return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd k-${x.kind}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
 function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요','다음 스캔 뒤부터 쌓여요.');
@@ -774,6 +775,9 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
    <div class="hero"><span class="big">${m.n?f(m.win_rate,1)+'%':'-'}</span><span>${passBadge(m,L)}</span><span class="lbl">${m.n?`${m.n}건 중 ${m.wins}건 승 · 붉은 선이 30% 기준`:'아직 결과가 난 픽이 없어요 · 붉은 선이 30% 기준'}</span></div>
    ${rbar(m,L)}<div class="rscale"><span>0%</span><span>100%</span></div>
    <div class="counts"><span>${T.hold}거래일 뒤 플러스 <b>${m.n20?f(m.pos20,0)+'%':'-'}</b>${m.n20?` (${m.n20}건, 평균 ${pct(m.avg20,1)})`:''}</span><span>보유 중 <b>${m.open}</b></span><span>진입 전 <b>${m.waiting}</b></span><span>미진입 <b>${m.skipped}</b></span></div>
+   <div class="sec r10"><h3>10일선 청산 기준 손익 <span class="mute">(지금 카드의 청산 규칙)</span></h3>
+    <div class="counts"><span>결과 <b>${m.n10||0}건</b></span><span>합계 <b class="${(m.sum_r10||0)>0?'up':(m.sum_r10||0)<0?'dn':''}">${m.n10?(m.sum_r10>0?'+':'')+f(m.sum_r10,2)+'R':'-'}</b></span><span>건당 <b>${m.n10?(m.avg_r10>0?'+':'')+f(m.avg_r10,2)+'R':'-'}</b></span><span>플러스 <b>${m.n10?f(m.win10,0)+'%':'-'}</b></span><span>보유 중 <b>${m.open10||0}</b></span></div>
+    <p class="mute" style="font-size:13px">같은 진입·손절로, 종가가 10일선 아래면 다음 날 시가에 판 손익이에요. 1R = 진입가에서 손절가까지. 과거 검증(2021-07~2026-12)에서 1.3 신호는 건당 +0.03R, 2025 상승장 +0.35R이었어요.</p></div>
    ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
    <div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
    <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>

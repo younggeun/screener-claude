@@ -16,6 +16,7 @@ from . import data
 
 START = "2026-12-15"     # 이 날짜 픽부터 센다
 HOLD = 20                # 최대 보유 거래일
+HOLD10 = 40              # 10일선 청산 기준 최대 보유 거래일
 WAIT = 10                # 대기 종목이 진입가를 넘을 때까지 기다리는 거래일
 LINE = 30.0              # 사용자 기준 승률
 MIN_N = 30               # 이보다 적으면 '표본 적음'
@@ -29,6 +30,8 @@ RULES = [
     " 시가가 이미 손절가 이하면 '미진입'이에요.",
     "승: 손절가보다 2R에 먼저 닿으면 승이에요. 손절가에 먼저 닿거나 20거래일 동안 둘 다 안 닿으면 승이 아니에요."
     " 같은 날 손절가와 2R이 함께 닿으면 손절로 쳐요.",
+    "10일선 청산 손익(지금 카드의 청산 규칙): 같은 진입·손절로, 종가가 10일선 아래면 다음 날 시가에 판 손익을 R로 세요"
+    " (최대 40거래일, 손절가에 닿으면 손절). 2R 승률과 따로 매겨요.",
     "20일 플러스 비율: 손절을 지키며 20거래일을 들고 있었을 때 수익이 난 비율이에요 (손절에 걸리면 마이너스).",
     "같은 종목이 며칠 연달아 픽에 오르면, 앞의 기록이 끝나기 전까지는 한 번으로 셉니다.",
     "여러 기법에 걸린 종목은 기법별 승률에 각각 들어가요. 수수료·세금은 빼지 않았어요.",
@@ -69,6 +72,7 @@ def follow(df: pd.DataFrame | None, date: str, kind: str, plan_entry: float, sto
     r = entry - stop
     t2, t3 = entry + 2 * r, entry + 3 * r
     out = {"entry_date": day(i0), "entry": round(entry), "t2": round(t2), "t3": round(t3)}
+    out |= exit10(df, after, i0, entry, stop)
 
     # 2) 손절·2R·3R·20일
     won, hit3, stop_i, stop_px = None, False, None, None
@@ -110,6 +114,30 @@ def follow(df: pd.DataFrame | None, date: str, kind: str, plan_entry: float, sto
     out["status"] = "승" if won else "진행중"           # 승은 이미 정해짐 (20일 수익은 아직)
     out["end"] = None
     return out
+
+
+def exit10(df: pd.DataFrame, after: pd.DataFrame, i0: int, entry: float, stop: float) -> dict:
+    """10일선 청산: 손절가에 닿으면 손절, 종가가 10일선 아래면 다음 날 시가. 결과 R (r10) 또는 진행 중 R (r10_now)."""
+    ma10 = df["close"].rolling(10).mean().reindex(after.index)
+    r = entry - stop
+    for k in range(HOLD10):
+        i = i0 + k
+        if i >= len(after):
+            break
+        b = after.iloc[i]
+        o, lo, c = float(b["open"]), float(b["low"]), float(b["close"])
+        px = o if (k > 0 and o <= stop) else stop if lo <= stop else None
+        if px is not None:
+            return {"r10": round((px - entry) / r, 2), "exit10_date": after.index[i].strftime("%Y-%m-%d"), "exit10_why": "손절"}
+        if c < float(ma10.iloc[i]):
+            if i + 1 >= len(after):
+                return {"r10_now": round((c - entry) / r, 2), "exit10_why": "내일 시가 청산"}
+            px = float(after["open"].iloc[i + 1])
+            return {"r10": round((px - entry) / r, 2), "exit10_date": after.index[i + 1].strftime("%Y-%m-%d"), "exit10_why": "10일선 이탈"}
+    if len(after) - i0 >= HOLD10:
+        px = float(after["close"].iloc[i0 + HOLD10 - 1])
+        return {"r10": round((px - entry) / r, 2), "exit10_date": after.index[i0 + HOLD10 - 1].strftime("%Y-%m-%d"), "exit10_why": "40일"}
+    return {"r10_now": round((float(after["close"].iloc[-1]) - entry) / r, 2)}
 
 
 def _cands(rep: dict):
@@ -164,6 +192,11 @@ def stats(rs: list[dict]) -> dict:
            "avg20": round(sum(x["ret20"] for x in p20) / len(p20), 2) if p20 else None,
            "open": sum(x["status"] == "진행중" for x in rs), "waiting": sum(x["status"] == "대기중" for x in rs),
            "skipped": sum(x["status"] == "미진입" for x in rs), "total": len(rs)}
+    r10 = [x["r10"] for x in rs if "r10" in x]
+    out |= {"n10": len(r10), "sum_r10": round(sum(r10), 2) if r10 else None,
+            "avg_r10": round(sum(r10) / len(r10), 2) if r10 else None,
+            "win10": round(100 * sum(v > 0 for v in r10) / len(r10), 1) if r10 else None,
+            "open10": sum(1 for x in rs if "r10_now" in x)}
     out["small"] = out["n"] < MIN_N
     out["pass"] = None if not done else out["win_rate"] >= LINE
     return out
@@ -179,7 +212,8 @@ def summarize(recs: list[dict], updated: str) -> dict:
                      "by_sector": {k: stats([x for x in rs if x.get("sector_tier", "미확인") == k]) for k in SECTOR_TIERS},
                      "by_flow": {k: stats([x for x in rs if x.get("flow", "미확인") == k]) for k in FLOW_KINDS}}
     keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "sector_tier", "flow", "plan_entry", "stop", "status", "why",
-            "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days")
+            "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days",
+            "r10", "r10_now", "exit10_date", "exit10_why")
     recent = sorted(recs, key=lambda x: (x["date"], x["tier"] == "픽", -x["rank"]), reverse=True)[:150]
     return {"updated": updated, "start": START, "line": LINE, "min_n": MIN_N, "hold": HOLD, "wait": WAIT,
             "rules": RULES, "groups": groups,
