@@ -34,15 +34,21 @@ jobs:
           import time
           from concurrent.futures import ThreadPoolExecutor
           from kis.client import KisClient
-          for rate in (18, 10, 6, 3):
+          def probe(name, rate, threads, n):
               c = KisClient(rate=rate)
-              hits = [0]
+              hits = []
               def paced(hit, c=c):
-                  if hit: hits[0] += 1          # 간격 자동 조절 끄고 거절만 센다
+                  if hit: hits.append(1)          # 간격 자동 조절 끄고 거절만 센다
               c._paced = paced
               t = time.time()
-              with ThreadPoolExecutor(8) as ex:
-                  list(ex.map(lambda _: c.price("005930"), range(30)))
-              print(f"설정 {rate}/s: 30건 {time.time()-t:.1f}s, 거절 {hits[0]}회, 실제 {c.calls/(time.time()-t):.1f}건/s", flush=True)
-              time.sleep(2)
+              with ThreadPoolExecutor(threads) as ex:
+                  list(ex.map(lambda _: c.price("005930"), range(n)))
+              dtm = time.time() - t
+              print(f"{name}: 설정 {rate}/s 동시 {threads} · {n}건 {dtm:.1f}s · 거절 {len(hits)}회 · 보낸 {c.calls/dtm:.1f}건/s", flush=True)
+              time.sleep(3)
+          probe("A 순차 최대", 50, 1, 20)
+          probe("B 순차 3/s", 3, 1, 15)
+          probe("C 동시4 3/s", 3, 4, 15)
+          probe("D 순차 2/s", 2, 1, 10)
+          probe("E 동시4 최대", 50, 4, 20)
           PY
