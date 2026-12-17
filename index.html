@@ -22,7 +22,7 @@
 /* 색: 국장 관례대로 상승·목표는 빨강, 하락·손절은 파랑. 기법별 고유색 5개, 국면색 3개. */
 :root{color-scheme:light;
   --paper:#F2F4F6; --surface:#FFFFFF; --ink:#1A2433; --mute:#5E6B7A; --faint:#8A96A4; --rule:#DCE1E7; --wash:#E8ECF0;
-  --up:#C8302B; --up-wash:#FBE9E7; --dn:#1D5BC6; --dn-wash:#E6EEFB;
+  --up:#C8302B; --up-wash:#FBE9E7; --dn:#1D5BC6; --dn-wash:#E6EEFB; --warn:#A85F00;
   --m-min:#0E7A6E; --m-min-wash:#E2F3F0; --m-onl:#94650A; --m-onl-wash:#F7EEDC; --m-kul:#6A46C0; --m-kul-wash:#EEE8FA;
   --m-wei:#A13A73; --m-wei-wash:#F8E6EF; --m-tur:#5F6B10; --m-tur-wash:#EFF1D9;
   --r-atk:#1F7A43; --r-atk-wash:#E3F2E8; --r-cau:#9A5B00; --r-cau-wash:#FAEFDC; --r-def:#B3261E; --r-def-wash:#FBE6E4;
@@ -32,7 +32,7 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
   --paper:#0E141B; --surface:#161F29; --ink:#E6EBF1; --mute:#9AA6B4; --faint:#6F7C8B; --rule:#273342; --wash:#1D2733;
-  --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D;
+  --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D; --warn:#E3A53F;
   --m-min:#45C2B1; --m-min-wash:#123029; --m-onl:#DDA94A; --m-onl-wash:#33280F; --m-kul:#A88EF2; --m-kul-wash:#261E3D;
   --m-wei:#E27AB0; --m-wei-wash:#3A1B2C; --m-tur:#BCC75A; --m-tur-wash:#2B2F12;
   --r-atk:#5CC587; --r-atk-wash:#143020; --r-cau:#E5A64A; --r-cau-wash:#33250F; --r-def:#F2766E; --r-def-wash:#3A1B1A;
@@ -40,7 +40,7 @@
 }}
 :root[data-theme=dark]{color-scheme:dark;
   --paper:#0E141B; --surface:#161F29; --ink:#E6EBF1; --mute:#9AA6B4; --faint:#6F7C8B; --rule:#273342; --wash:#1D2733;
-  --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D;
+  --up:#F2645D; --up-wash:#3A1D1E; --dn:#5E95F2; --dn-wash:#18263D; --warn:#E3A53F;
   --m-min:#45C2B1; --m-min-wash:#123029; --m-onl:#DDA94A; --m-onl-wash:#33280F; --m-kul:#A88EF2; --m-kul-wash:#261E3D;
   --m-wei:#E27AB0; --m-wei-wash:#3A1B2C; --m-tur:#BCC75A; --m-tur-wash:#2B2F12;
   --r-atk:#5CC587; --r-atk-wash:#143020; --r-cau:#E5A64A; --r-cau-wash:#33250F; --r-def:#F2766E; --r-def-wash:#3A1B1A;
@@ -148,6 +148,16 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .dif.new{background:var(--up-wash);color:var(--up)}.dif.upg{background:var(--r-atk-wash);color:var(--r-atk)}.dif.dng{background:var(--dn-wash);color:var(--dn)}
 .since{background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px;font-size:13.5px}
 .since b{font-size:14px}
+.exit{margin:8px 0 0;font-size:13px}.exit b{font-weight:700}
+.ticks .ref{opacity:.7}
+.bear{margin:8px 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);font-size:13px;font-weight:600}
+.below-sep{display:flex;align-items:center;gap:10px;margin:26px 0 12px;color:var(--warn);font-size:13px;font-weight:600}
+.below-sep::before,.below-sep::after{content:"";flex:1;border-top:2px dashed var(--warn);opacity:.5}
+details.below{border:1.5px dashed color-mix(in srgb,var(--warn) 55%,transparent);border-radius:var(--radius);padding:12px 14px;background:var(--wash)}
+details.below>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--warn)}
+details.below>summary::-webkit-details-marker{display:none}
+details.below>summary .sum{color:var(--mute);font-size:13px}
+.below .lead{margin:10px 0}.below .warn{color:var(--warn)}.below .row{opacity:.8}
 details.since>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 details.since>summary::-webkit-details-marker{display:none}
 details.since>summary .sum{color:var(--mute);font-size:13px;text-align:right}
@@ -437,8 +447,8 @@ function head(){
   $('#title').textContent=`${md(R.date)} 종가`;
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
   const t=g?` · ${+g[1]}월 ${+g[2]}일 ${g[3]} 갱신`:'';
-  $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${R.near?` · 다음 순위 ${R.near.length}`:''}${t}`;
-  $('#n-picks').textContent=R.picks.length; $('#n-watch').textContent=R.watch.length; $('#n-near').textContent=R.near?R.near.length:'';
+  $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${R.near?` · 다음 순위 ${nearN()}`:''}${R.below&&R.below.length?` · 기준 미달 ${R.below.length}`:''}${t}`;
+  $('#n-picks').textContent=R.picks.length; $('#n-watch').textContent=R.watch.length; $('#n-near').textContent=R.near?nearN():'';
   $('#regime').innerHTML=['KOSPI','KOSDAQ'].map(m=>{const x=R.regime[m];if(!x)return'';
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
@@ -523,9 +533,13 @@ function ladder(p){const r=p.risk;if(!r||r.entry==null)return'';
    <div class="ticks">
     <div><span class="k">손절</span><b class="dn">${f(r.stop)}</b><span class="dn">−${p1(r.stop_pct)}%</span></div>
     <div><span class="k">${wait?'돌파 진입':'진입'}</span><b>${f(r.entry)}</b><span class="k">${wait?'피벗 위':'종가 근처'}</span></div>
-    <div><span class="k">2R</span><b class="up">${f(r.target_2r)}</b><span class="up">${pct((r.target_2r/r.entry-1)*100)}</span></div>
-    <div><span class="k">3R</span><b class="up">${f(r.target_3r)}</b><span class="up">${pct((r.target_3r/r.entry-1)*100)}</span></div>
-   </div></div>`}
+    <div><span class="k">참고 2R</span><b class="up ref">${f(r.target_2r)}</b><span class="up">${pct((r.target_2r/r.entry-1)*100)}</span></div>
+    <div><span class="k">참고 3R</span><b class="up ref">${f(r.target_3r)}</b><span class="up">${pct((r.target_3r/r.entry-1)*100)}</span></div>
+   </div>${exitLine(p)}</div>`}
+/* 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 눈금일 뿐, 닿아도 팔지 않음) */
+function exitLine(p){if(p.exit_ma10==null)return'';
+  return `<p class="exit"><b>청산</b> 종가가 10일선 아래면 다음 날 시가 · 오늘 10일선 <b>${f(p.exit_ma10)}</b><span class="mute"> · 2R·3R은 참고 눈금, 닿아도 팔지 않아요</span></p>`}
+function bearChip(p){return p.bear_market?'<p class="bear">⚠︎ 하락장 진입 · 지수가 200일선 아래예요. 과거 하락장에서 이 신호들은 건당 −0.2~−0.4R이었어요. 손절 꼭 지키기</p>':''}
 function sizeLine(p){const r=p.risk||{};const reg=R.regime[p.market];
   if(r.position_pct===0)return `<p class="size zero">${p.market==='KOSPI'?'코스피':'코스닥'}가 ${reg?.state||''} 국면이라 신규 비중 0%예요.</p>`;
   return `<p class="size">비중 ${f(r.position_pct,1)}% · 계좌 위험 ${f(r.account_risk_pct,2)}%</p>`}
@@ -538,7 +552,7 @@ function pickCard(p,i){
    <div class="price">종가 <b>${f(p.close)}</b> <span class="${chg>0?'up':chg<0?'dn':''}">${pct(chg)}</span> <span class="mute">· ${p.value_eok!=null?`거래대금 ${big(p.value_eok)} (20일 평균 ${big(p.turnover_eok)})`:`20일 평균 거래대금 ${f(p.turnover_eok)}억`}</span></div>
   </div>
   <div class="tags">${kbadges(kindsOf(p))}${mtags(p.methods)}</div>
-  ${brkChip(p)}
+  ${brkChip(p)}${bearChip(p)}
   <p class="setup"><b>${esc(p.main_setup)}</b></p>
   ${ms?`<p class="why">${esc(ms.value)}</p>`:''}
   ${brkLine(p)}
@@ -547,7 +561,7 @@ function pickCard(p,i){
   ${checklist(p)}
   <details class="more" data-code="${p.code}"><summary>차트와 근거 전체</summary><div class="body">
    <div class="chart" role="img" aria-label="${esc(p.name)} 최근 120거래일 일봉, 이평선과 손절·진입·목표선"><div class="msg">차트 불러오는 중</div></div>
-   <div class="legend"><span><i style="background:var(--ma10)"></i>10일</span><span><i style="background:var(--ma20)"></i>20일</span><span><i style="background:var(--ma50)"></i>50일</span><span><i style="background:var(--ma200)"></i>200일</span><span><i class="dash" style="border-color:var(--dn)"></i>손절</span><span><i class="dash" style="border-color:var(--ink)"></i>진입·피벗</span><span><i class="dash" style="border-color:var(--up)"></i>목표</span></div>
+   <div class="legend"><span><i style="background:var(--ma10)"></i>10일</span><span><i style="background:var(--ma20)"></i>20일</span><span><i style="background:var(--ma50)"></i>50일</span><span><i style="background:var(--ma200)"></i>200일</span><span><i class="dash" style="border-color:var(--dn)"></i>손절</span><span><i class="dash" style="border-color:var(--ink)"></i>진입·피벗</span><span><i class="dash" style="border-color:var(--up)"></i>참고 2R·3R</span></div>
    ${evidence(p)}
   </div></details></article>`}
 function evidence(p){if(!p.evidence)return'';
@@ -569,8 +583,19 @@ function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.cha
   return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
 const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
 const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 바꿔 봤어요. 왼쪽 숫자는 원래 점수 순위예요. 값이 없는 종목은 맨 아래에 둬요.</p>`;
-function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나 손절폭이 8%를 넘는 자리뿐이었어요. 관심 탭에서 대기 종목을 볼 수 있어요.');
+function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 다음 순위 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
+/* 1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목. 매수 대상 아님 (점수·주수·손절 없음, 텔레그램·승률 채점 제외) */
+let belowOpen=false;
+const nearN=()=>R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)).length;
+function belowView(){const B=R.below;if(!B||!B.length)return'';
+  return `<div class="below-sep" role="separator"><span>여기부터 매수 대상 아님</span></div>
+  <details class="below" id="below"${belowOpen?' open':''}><summary><b>⚠︎ 1.3 기준 미달</b><span class="sum">${B.length}종목 · 매수 대상 아님</span></summary>
+  <p class="lead">셋업 모양은 나왔지만 과거 검증에서 성적이 나빠 거르는 조건에 걸린 종목이에요. 위 다음 순위와 겹치는 종목은 여기에만 있어요. 52주 고점에 가까운 순이고, 기준을 통과하면 그때 픽·관심에 올라와요.</p>
+  <div class="list">${B.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.rs!=null?' · RS '+p.rs:''} · 추세 템플릿 ${p.tt}/8${p.leader?' · 주도주':''}</div></div>
+   <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
+   <div class="s">${(p.setups||[]).map(esc).join(' · ')} · 52주 고점 대비 ${pct(p.from_high_pct)}</div>
+   <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`).join('')}</div></details>`}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
@@ -591,7 +616,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below')belowOpen=e.target.open;if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -640,9 +665,11 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
 
 /* ---------- 다음 순위 ---------- */
 function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
-  if(!R.near.length)return empty('다음 순위 종목이 없어요','');
+  const bl=new Set((R.below||[]).map(p=>p.code)),N=R.near.filter(p=>!bl.has(p.code));
+  return (N.length?nearList(N):empty('다음 순위 종목이 없어요',''))+belowView()}
+function nearList(N){
   return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
-  ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(R.near).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
+  ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
    ${(p.leader||(p.methods||[]).length)?`<div class="tags">${kbadges(p.kinds||[])}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
@@ -735,6 +762,7 @@ function recLine(x){const st=`<span class="stc s-${x.status}">${STX[x.status]}</
   else{d=`${md(x.entry_date)} ${f(x.entry)} 진입 · 손절 ${f(x.stop)} · 2R ${f(x.t2)}`;
     if(x.win_date)d+=` · ${md(x.win_date)} 2R 도달`;
     if(x.exit_date)d+=` · ${x.status==='패'?'손절':'20일째'} ${pct(x.ret20,1)}`;
+    if(x.r10!=null)d+=` · 10일선 청산 ${x.r10>0?'+':''}${f(x.r10,2)}R`;else if(x.r10_now!=null)d+=` · 10일선 기준 지금 ${x.r10_now>0?'+':''}${f(x.r10_now,2)}R`;
     else if(x.now!=null)d+=` · 지금 ${pct(x.now_ret,1)} (${x.days}일째)`;}
   return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd k-${x.kind}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
 function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요','다음 스캔 뒤부터 쌓여요.');
@@ -747,6 +775,9 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
    <div class="hero"><span class="big">${m.n?f(m.win_rate,1)+'%':'-'}</span><span>${passBadge(m,L)}</span><span class="lbl">${m.n?`${m.n}건 중 ${m.wins}건 승 · 붉은 선이 30% 기준`:'아직 결과가 난 픽이 없어요 · 붉은 선이 30% 기준'}</span></div>
    ${rbar(m,L)}<div class="rscale"><span>0%</span><span>100%</span></div>
    <div class="counts"><span>${T.hold}거래일 뒤 플러스 <b>${m.n20?f(m.pos20,0)+'%':'-'}</b>${m.n20?` (${m.n20}건, 평균 ${pct(m.avg20,1)})`:''}</span><span>보유 중 <b>${m.open}</b></span><span>진입 전 <b>${m.waiting}</b></span><span>미진입 <b>${m.skipped}</b></span></div>
+   <div class="sec r10"><h3>10일선 청산 기준 손익 <span class="mute">(지금 카드의 청산 규칙)</span></h3>
+    <div class="counts"><span>결과 <b>${m.n10||0}건</b></span><span>합계 <b class="${(m.sum_r10||0)>0?'up':(m.sum_r10||0)<0?'dn':''}">${m.n10?(m.sum_r10>0?'+':'')+f(m.sum_r10,2)+'R':'-'}</b></span><span>건당 <b>${m.n10?(m.avg_r10>0?'+':'')+f(m.avg_r10,2)+'R':'-'}</b></span><span>플러스 <b>${m.n10?f(m.win10,0)+'%':'-'}</b></span><span>보유 중 <b>${m.open10||0}</b></span></div>
+    <p class="mute" style="font-size:13px">같은 진입·손절로, 종가가 10일선 아래면 다음 날 시가에 판 손익이에요. 1R = 진입가에서 손절가까지. 과거 검증(2021-07~2026-12)에서 1.3 신호는 건당 +0.03R, 2025 상승장 +0.35R이었어요.</p></div>
    ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
    <div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
    <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>
@@ -780,8 +811,9 @@ function guide(){return `<div class="panel guide">
  <li><b>대기</b>: ${KDESC.대기}. 아직 진입 전이에요.</li></ul>
  <h3>과거 검증으로 뺀 신호 (전략 1.3)</h3>
  <ul><li>2023년 9월~2026년 12월 모든 신호를 다시 채점해 성적이 나빴던 자리를 뺐어요: 52주 고점에서 15% 넘게 떨어진 종목, 손절폭 3% 미만, 신호일 거래량이 평소 5배를 넘는 과열, 쿨라메기 EP 당일 추격·20일선 눌림, 트렌드 템플릿 7개 미만의 10일선 눌림.</li>
- <li>그 결과 신호 하나의 평균 손익이 −0.12R에서 +0.08R(3R 목표)·+0.20R(10일선 추적)로 바뀌었고, 네 해 모두 플러스였어요. 같은 기간 데이터로 고른 규칙이라 앞으로도 같다는 보장은 없어요.</li>
- <li>청산은 고정 목표보다 '종가가 10일선 아래면 다음 날 판다'가 나았어요. 2R에서 절반 익절 후 10일선 추적도 방법이에요.</li></ul>
+ <li>2021년 7월~2026년 12월(2022 금리인상 하락장 포함)로 다시 검증하면, 1.3은 거르기 없는 1.1보다 하락장 손실을 75~90% 줄이고(매매 수 1/5), 2025 상승장에서는 남긴 종목만으로 +276R을 냈어요(1.1은 −19R). 같은 기간 데이터로 고른 규칙이라 앞으로도 같다는 보장은 없어요.</li>
+ <li><b>청산은 '종가가 10일선 아래면 다음 날 시가'</b>예요. 같은 신호로 10일선 청산 +98R, 3R 목표 −189R, 2R 절반 익절 −33R이었어요. 성과가 소수의 +50% 종목에서 나오기 때문에 고정 목표에서 끊지 않아요. 2R·3R은 손익비를 가늠하는 참고 눈금이에요.</li>
+ <li><b>하락장 경고</b>: 지수가 200일선 아래면 카드에 표시해요. 2021 하반기~2022에는 어떤 필터·청산으로도 건당 −0.2~−0.4R이었어요. 진입은 하되 손절을 꼭 지키세요.</li></ul>
  <h3>실패한 돌파</h3>
  <p>돌파 기준선은 신호일 전날까지의 고가예요 (EP 급등은 제외). 돌파 다음 거래일 <b>확정 종가가 기준선 아래로 내려오면 실패</b>로 표시하고, 저녁 스캔에서 확정해요. 장중 값은 MCP에서 미리 보기로만 보여요.</p>
  <h3>주수 계산</h3>
