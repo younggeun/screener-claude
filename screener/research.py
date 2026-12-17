@@ -300,6 +300,99 @@ def bear_study(rows: list[dict]) -> dict:
     return out
 
 
+# ---------------- A. 국면별 청산: 신호일 지수가 200일선 위면 추세 추적, 아래면 짧게 ----------------
+EXIT_COMBOS = {"모두 3R": ("r3", "r3"), "모두 10일선": ("ma10", "ma10"), "모두 절반익절": ("half", "half"),
+               "위 10일선 / 아래 2R": ("ma10", "r2"), "위 10일선 / 아래 1R·5일": ("ma10", "r1_5"),
+               "위 10일선 / 아래 3일": ("ma10", "t3"), "위 10일선 / 아래 1.5R·5일": ("ma10", "r15_5"),
+               "위 절반익절 / 아래 2R": ("half", "r2"), "위 10일선 / 아래 진입 안 함": ("ma10", None)}
+
+
+def exit_by_regime(rows: list[dict]) -> dict:
+    """같은 신호(겹침 판단은 3R 기준 그대로)에 청산만 국면별로 바꿨을 때. 구간별 총 R·건당 R."""
+    t = pd.DataFrame(rows)
+    out = {}
+    for strat in ("S6 = 1.3 현재 (S3+거래량≤5배)", "S5 S4+거래량≤5배"):
+        g = t[(t["who"] == "S:" + strat) & (t["size"] > 0)]
+        res = {}
+        for name, (up, dn) in EXIT_COMBOS.items():
+            r = np.where(g["above200"], g[up], g[dn] if dn else np.nan)
+            x = pd.Series(r, index=g.index).dropna()
+            dd = g.loc[x.index, "date"]
+            per = {}
+            for pn, a, b in PERIODS:
+                m = (dd >= a) & (dd <= b)
+                if m.any():
+                    per[pn] = {"n": int(m.sum()), "합": round(float(x[m].sum()), 1), "건당": round(float(x[m].mean()), 3)}
+            eq = x.loc[dd.sort_values().index].cumsum()
+            res[name] = {"n": int(len(x)), "합": round(float(x.sum()), 1), "건당": round(float(x.mean()), 3),
+                         "승률": round(float((x > 0).mean() * 100), 1),
+                         "최대낙폭R": round(float((eq.cummax() - eq).max()), 1), "구간": per}
+        out[strat] = res
+    return out
+
+
+# ---------------- C. 조정장에서 버틴 종목이 바닥 이후 더 오르나 ----------------
+def _troughs(ic: pd.Series, drop: float = 15.0, rise: float = 15.0) -> list[pd.Timestamp]:
+    """지수가 직전 고점 대비 drop% 넘게 빠졌다가, 저점에서 rise% 넘게 오른 저점들."""
+    out, peak, low, low_d = [], ic.iloc[0], ic.iloc[0], ic.index[0]
+    state = "up"
+    for d, v in ic.items():
+        if state == "up":
+            peak = max(peak, v)
+            if v <= peak * (1 - drop / 100):
+                state, low, low_d = "down", v, d
+        else:
+            if v < low:
+                low, low_d = v, d
+            if v >= low * (1 + rise / 100):
+                out.append(low_d)
+                state, peak = "up", v
+    return out
+
+
+def survivors(rows: list[dict], prices: dict, meta: dict, index: dict) -> dict:
+    """저점 T에서: (a) 52주 고점 −15% 안을 지킨 종목, (b) T 전 60거래일 안에 1.3 신호가 난 종목, (c) 나머지.
+    T 이후 63·126거래일 수익률 중앙값·지수 이긴 비율. 거래대금 기준 통과 종목만."""
+    t = pd.DataFrame(rows)
+    sig = t[t["who"] == "S:S6 = 1.3 현재 (S3+거래량≤5배)"][["code", "date"]]
+    out = {}
+    for m, idx in index.items():
+        ic = idx["close"]
+        for T in _troughs(ic):
+            if T < G["test0"]:
+                continue
+            pos = ic.index.get_loc(T)
+            if pos + 63 >= len(ic):
+                continue
+            t60 = ic.index[max(0, pos - 60)].strftime("%Y-%m-%d")
+            s_codes = set(sig[(sig["date"] >= t60) & (sig["date"] <= T.strftime("%Y-%m-%d"))]["code"])
+            res = {"near": [], "signal": [], "rest": []}
+            idx_r = {h: float(ic.iloc[min(pos + h, len(ic) - 1)] / ic.iloc[pos] - 1) * 100 for h in (63, 126)}
+            for code, df in prices.items():
+                if meta[code]["market"] != m or T not in df.index:
+                    continue
+                i = df.index.get_loc(T)
+                if i < 252 or i + 63 >= len(df):
+                    continue
+                c = df["close"]
+                if float((c * df["volume"]).iloc[i - 19:i + 1].mean()) < (C.LIQ_KOSPI if m == "KOSPI" else C.LIQ_KOSDAQ):
+                    continue
+                fh = (c.iloc[i] / df["high"].iloc[i - 251:i + 1].max() - 1) * 100
+                r = {h: float(c.iloc[min(i + h, len(c) - 1)] / c.iloc[i] - 1) * 100 for h in (63, 126) if i + h < len(c)}
+                grp = "signal" if code in s_codes else "near" if fh >= -15 else "rest"
+                res[grp].append(r)
+            summ = {}
+            for g, lst in res.items():
+                if not lst:
+                    continue
+                d = pd.DataFrame(lst)
+                summ[g] = {"n": len(d)} | {f"{h}일 중앙값%": round(float(d[h].median()), 1) for h in d.columns} \
+                    | {f"{h}일 지수 이김%": round(float((d[h] > idx_r[h]).mean() * 100), 1) for h in d.columns} \
+                    | {f"{h}일 +50% 이상%": round(float((d[h] >= 50).mean() * 100), 1) for h in d.columns}
+            out[f"{m} {T.strftime('%Y-%m-%d')}"] = {"지수": {f"{h}일%": round(v, 1) for h, v in idx_r.items()}, **summ}
+    return out
+
+
 def stats(t: pd.DataFrame) -> dict:
     out = {"n": int(len(t))}
     if t.empty:
@@ -406,6 +499,8 @@ def run(bars: int, procs: int) -> tuple[dict, list[dict]]:
             rows += res
     rep = summarize(rows)
     rep["bear"] = bear_study(rows)
+    rep["exit_by_regime"] = exit_by_regime(rows)
+    rep["survivors"] = survivors(rows, prices, meta, index)
     rep["seconds"] = {"fetch": round(t1 - t0), "walk": round(time.time() - t1)}
     rep["stocks"] = len(prices)
     return rep, rows
