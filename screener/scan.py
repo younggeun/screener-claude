@@ -176,21 +176,48 @@ class Holiday(Exception):
     pass
 
 
+class Laps:
+    """단계별 걸린 시간. 매 단계 끝에 한 줄씩 바로 출력하고 리포트 seconds.stages 에도 남긴다."""
+
+    def __init__(self):
+        self.t = self.t0 = time.time()
+        self.stages: dict[str, float] = {}
+
+    def __call__(self, name: str, note: str = "") -> None:
+        now = time.time()
+        self.stages[name] = round(now - self.t, 1)
+        print(f"[시간] {name} {now - self.t:.1f}s (누적 {now - self.t0:.0f}s){' · ' + note if note else ''}", flush=True)
+        self.t = now
+
+
+def _kis_calls() -> int:
+    try:
+        import kis
+        return kis.get_client().calls if kis.available() else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def run(out: Path, cache: Path, force: bool = False) -> dict:
     t0 = time.time()
+    lap = Laps()
     data.SERVED.clear()
     index = {m: data.ohlcv(m, C.CANDLES) for m in ("KOSPI", "KOSDAQ")}
+    lap("지수 일봉", f"한투 호출 누적 {_kis_calls()}")
     session = index["KOSPI"].index[-1]
     if not force and session.date() != datetime.now(KST).date():
         raise Holiday(f"오늘 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
     uni = data.universe()
+    lap("종목 목록", f"{len(uni)}종목")
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
             for r in uni.itertuples()}
     prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index)
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
         prices.update(retry)
+    lap("종목 일봉", f"{len(prices)}종목 · 실패 {len(failed)} · 출처 {dict(data.SERVED)} · 한투 호출 누적 {_kis_calls()}")
     data.save_cache(prices, cache)
+    lap("캐시 저장")
     t_fetch = time.time() - t0
 
     live = {k: d for k, d in prices.items() if len(d) >= C.MIN_CANDLES and d.index[-1] == session}
@@ -208,7 +235,9 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
+    lap("RS·주도주·국면")
     market_health = health.compute(live, meta, index, regimes)
+    lap("시장 체력")
 
     cands, nears, liquid = [], [], set()
     for k, d in live.items():
@@ -232,13 +261,17 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             if n:
                 nears.append(n)
 
+    lap("셋업 분석", f"후보 {len(cands)} · 다음 순위 {len(nears)}")
+
     def enrich(s):
         s["fund"] = fundamentals.earnings(s["code"])
         s["inst"] = fundamentals.institutions(s["code"])
         return s
     with ThreadPoolExecutor(4) as ex:
         cands = list(ex.map(enrich, cands))
+    lap("실적·수급 (네이버)", f"{len(cands)}종목")
     sec = sector_context([s["code"] for s in cands], cache.parent / "sector_map.json")
+    lap("업종 강도", f"한투 호출 누적 {_kis_calls()}")
     for s in cands:
         s["sector"] = sectors.lookup(sec, s["code"], s["market"])
     for s in cands:
@@ -251,6 +284,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             print(f"[checklist] {s['code']} 건너뜀: {e!r}")
             s["checklist"], s["breakout"] = None, None
     cands.sort(key=lambda s: s["score"]["total"], reverse=True)
+    lap("점수·근거")
     charts = {s["code"]: evidence.chart(live[s["code"]], s) for s in cands[:C.TOP_N]}
 
     arena = [s for s in cands if s["action"] in ("돌파", "눌림") and regimes[s["market"]]["size"] > 0][:C.ARENA_TOP]
@@ -261,7 +295,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "price_source": dict(data.SERVED),
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
-        "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
+        "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0), "stages": lap.stages},
         "regime": regimes, "health": market_health, "leaders": len(leaders),
         "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
         "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
@@ -281,6 +315,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     failed = {x["code"] for x in ((report["breakout_check"] or {}).get("items") or []) if x["status"] == "실패"}
     report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
     write(out, report, charts)
+    lap("비교·저장")
+    report["seconds"]["total"] = round(time.time() - t0)
     return report
 
 
@@ -412,8 +448,11 @@ if __name__ == "__main__":
         print(e)
         raise SystemExit(0)
     from . import arena, track
+    lap = Laps()
     px = data.load_cache(Path(a.cache))
     arena.update(Path(a.out), Path(a.cache), r, px)
+    lap("세 판 비교")
     t = track.update(Path(a.out), Path(a.cache), r["date"], px)["groups"]["픽"]["all"]
+    lap("실제 승률 채점")
     print(f"[track] 픽 채점 {t['n']}건 · 승 {t['wins']} · 진행 {t['open']} · 대기 {t['waiting']} · 미진입 {t['skipped']}")
     print(json.dumps({k: r[k] for k in ("date", "scanned", "failed", "seconds", "counts")}, ensure_ascii=False))

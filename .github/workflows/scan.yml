@@ -18,7 +18,7 @@ concurrency: { group: nightly-scan, cancel-in-progress: false }
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (약 10분 더)
+    timeout-minutes: 90   # 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +49,7 @@ jobs:
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: |
           rm -f cache/ohlcv.pkl.gz   # 예전 네이버 캐시 (시간외 섞인 종가). 새 캐시 ohlcv-krx는 첫날 전부 다시 받음
-          python -m screener.scan --out site --cache cache/ohlcv-krx.pkl.gz ${{ inputs.force && '--force' || '' }}
+          python -u -m screener.scan --out site --cache cache/ohlcv-krx.pkl.gz ${{ inputs.force && '--force' || '' }}
       - name: 외국인·기관 순위·업종 순위 저장 (한투 키 있을 때, 실패해도 계속)
         if: steps.done.outputs.skip != 'true'
         env:
