@@ -265,7 +265,6 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         ks = [k for k in live if meta[k]["market"] == m]
         above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
-        regimes[m]["below200"] = bool(regimes[m]["close"] < regimes[m]["ma200"])
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
     lap("RS·주도주·국면")
     market_health = health.compute(live, meta, index, regimes)

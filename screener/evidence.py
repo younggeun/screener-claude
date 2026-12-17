@@ -144,7 +144,7 @@ def plan_items(s: dict, regime: dict) -> list[dict]:
         {"label": "참고", "value": f"2R {_w(r['target_2r'])} · 3R {_w(r['target_3r'])} (목표가 아니라 손익비 눈금. 닿아도 팔지 않아요. "
                                   "과거 검증 2021-07~2026-12: 10일선 청산 +98R, 3R 목표 −189R, 2R 절반 익절 −33R)", "ok": None},
     ] + ([{"label": "하락장 경고", "value": "지수가 200일선 아래예요. 과거 하락장(2021 하반기~2022)에서 이 신호들은 건당 −0.2~−0.4R이었어요. "
-                                         "진입은 하되 손절을 꼭 지키세요", "ok": False}] if s.get("bear_market") else []) + [
+                                         "비중을 절반으로 줄였고(현금도 포지션), 진입하면 손절을 꼭 지키세요", "ok": False}] if s.get("bear_market") else []) + [
         {"label": "비중", "value": f"{r['position_pct']}% (기본 10% × 시장 '{regime['state']}' {int(regime['size'] * 100)}%), "
                                   f"계좌 위험 {r['account_risk_pct']}%", "ok": None},
     ]
