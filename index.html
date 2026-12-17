@@ -453,7 +453,7 @@ function head(){
   $('#regime').innerHTML=['KOSPI','KOSDAQ'].map(m=>{const x=R.regime[m];if(!x)return'';
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
-      <b>${STATE[x.state]||''} · 비중 ${f(x.size*100)}%</b>
+      <b>${x.below200&&x.size>0?'하락장 · 현금 비중 확대':STATE[x.state]||''} · 비중 ${f(x.size*100)}%</b>
       <div class="facts">지수 ${f(x.close,2)} · ${ma} · 분포일 ${x.distribution_days.length}일 · 50일선 위 종목 ${f(x.breadth_pct)}%${x.ftd?` · FTD ${md(x.ftd)}`:''}</div>${health((R.health||{})[m])}</div>`}).join('');
   strip();
   $('#src').textContent=`전략 ${R.strategy_version} · 출처 ${R.source} · 스캔 ${f(R.scanned)}종목(실패 ${R.failed})`;
@@ -540,7 +540,7 @@ function ladder(p){const r=p.risk;if(!r||r.entry==null)return'';
 /* 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 눈금일 뿐, 닿아도 팔지 않음) */
 function exitLine(p){if(p.exit_ma10==null)return'';
   return `<p class="exit"><b>청산</b> 종가가 10일선 아래면 다음 날 시가 · 오늘 10일선 <b>${f(p.exit_ma10)}</b><span class="mute"> · 2R·3R은 참고 눈금, 닿아도 팔지 않아요</span></p>`}
-function bearChip(p){return p.bear_market?'<p class="bear">⚠︎ 하락장 진입 · 지수가 200일선 아래예요. 과거 하락장에서 이 신호들은 건당 −0.2~−0.4R이었어요. 손절 꼭 지키기</p>':''}
+function bearChip(p){return p.bear_market?'<p class="bear">⚠︎ 하락장 진입 · 지수가 200일선 아래라 비중을 절반으로 줄였어요(현금도 포지션). 과거 하락장에서 이 신호들은 건당 −0.2~−0.4R이었어요. 손절 꼭 지키기</p>':''}
 function sizeLine(p){const r=p.risk||{};const reg=R.regime[p.market];
   if(r.position_pct===0)return `<p class="size zero">${p.market==='KOSPI'?'코스피':'코스닥'}가 ${reg?.state||''} 국면이라 신규 비중 0%예요.</p>`;
   return `<p class="size">비중 ${f(r.position_pct,1)}% · 계좌 위험 ${f(r.account_risk_pct,2)}%</p>`}
@@ -815,7 +815,7 @@ function guide(){return `<div class="panel guide">
  <ul><li>2023년 9월~2026년 12월 모든 신호를 다시 채점해 성적이 나빴던 자리를 뺐어요: 52주 고점에서 15% 넘게 떨어진 종목, 손절폭 3% 미만, 신호일 거래량이 평소 5배를 넘는 과열, 쿨라메기 EP 당일 추격·20일선 눌림, 트렌드 템플릿 7개 미만의 10일선 눌림.</li>
  <li>2021년 7월~2026년 12월(2022 금리인상 하락장 포함)로 다시 검증하면, 1.3은 거르기 없는 1.1보다 하락장 손실을 75~90% 줄이고(매매 수 1/5), 2025 상승장에서는 남긴 종목만으로 +276R을 냈어요(1.1은 −19R). 같은 기간 데이터로 고른 규칙이라 앞으로도 같다는 보장은 없어요.</li>
  <li><b>청산은 '종가가 10일선 아래면 다음 날 시가'</b>예요. 같은 신호로 10일선 청산 +98R, 3R 목표 −189R, 2R 절반 익절 −33R이었어요. 성과가 소수의 +50% 종목에서 나오기 때문에 고정 목표에서 끊지 않아요. 2R·3R은 손익비를 가늠하는 참고 눈금이에요.</li>
- <li><b>하락장 경고</b>: 지수가 200일선 아래면 카드에 표시해요. 2021 하반기~2022에는 어떤 필터·청산으로도 건당 −0.2~−0.4R이었어요. 진입은 하되 손절을 꼭 지키세요.</li></ul>
+ <li><b>하락장 경고</b>: 지수가 200일선 아래면 카드에 표시하고, 신규 비중을 국면 비중의 절반으로 줄여요(주의 50% → 25%). 현금도 포지션이에요. 2021 하반기~2022에는 어떤 필터·청산으로도 건당 −0.2~−0.4R이었어요. 진입은 하되 손절을 꼭 지키세요.</li></ul>
  <h3>실패한 돌파</h3>
  <p>돌파 기준선은 신호일 전날까지의 고가예요 (EP 급등은 제외). 돌파 다음 거래일 <b>확정 종가가 기준선 아래로 내려오면 실패</b>로 표시하고, 저녁 스캔에서 확정해요. 장중 값은 MCP에서 미리 보기로만 보여요.</p>
  <h3>주수 계산</h3>
