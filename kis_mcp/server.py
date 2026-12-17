@@ -119,9 +119,10 @@ def _phase() -> tuple[str, bool]:
 
 
 def _daily_live(cl, c: str, price: dict | None) -> pd.DataFrame:
-    """종목 일봉 300개. 과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
+    """종목 일봉 260개 (12개월 수익률·200일선 기울기에 충분, 300개보다 한투 호출 1번 적음).
+    과거분은 그날 한 번 받아 두고, 오늘 봉은 현재가(price)로 고쳐 쓴다."""
     d, opened = _phase()
-    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, 300))
+    df = _cached(DAY, ("daily_hist", c, d, opened), lambda: cl.daily(c, 260))
     if price and price.get("price") and price.get("volume") and len(df) and df.index[-1].strftime("%Y-%m-%d") == d:
         df = df.copy()
         for col, k in (("open", "open"), ("high", "high"), ("low", "low"), ("close", "price"), ("volume", "volume"),

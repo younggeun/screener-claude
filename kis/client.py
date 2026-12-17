@@ -173,15 +173,15 @@ class KisClient:
             time.sleep(t - now)
 
     def _paced(self, hit: bool) -> None:
-        """한도 거절이 나면 전체 호출 간격을 넓히고(최대 초당 2건), 성공이 이어지면 천천히 원래대로."""
+        """한도 거절이 나면 전체 호출 간격을 1.5배 넓히고(최대 1초), 성공 몇 번이면 원래대로."""
         with self._rate_lock:
             if hit:
                 self.rate_hits += 1
-                self._interval = min(max(1.0, self._base_interval), self._interval * 2)
+                self._interval = min(max(1.0, self._base_interval), self._interval * 1.5)
                 self._next = max(self._next, time.monotonic() + self._interval)
                 n = self.rate_hits
             else:
-                self._interval = max(self._base_interval, self._interval * 0.97)
+                self._interval = max(self._base_interval, self._interval * 0.85)
                 return
         if n == 1 or n % 50 == 0:
             print(f"[한투] 초당 한도 거절 누적 {n}회 → 호출 간격 {self._interval:.2f}s", file=sys.stderr, flush=True)
