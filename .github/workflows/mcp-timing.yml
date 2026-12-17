@@ -28,4 +28,22 @@ jobs:
           for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
           echo "----- 처음 호출"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
           echo "----- 두 번째 호출 (캐시)"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
-          docker logs kmcp 2>&1 | grep -iE "error|EGW" | head -20 || true
+          echo "----- 서버 로그 (한도 거절)"; docker logs kmcp 2>&1 | grep -E "한투\]|EGW|Error" | head -20 || true
+      - name: 이 앱키의 실제 초당 한도 (같은 토큰 재사용, 새 발급 없음)
+        run: |
+          KIS_CACHE_DIR="$RUNNER_TEMP/kis" python -u - <<'PY'
+          import time
+          from concurrent.futures import ThreadPoolExecutor
+          from kis.client import KisClient
+          for rate in (18, 10, 6, 3):
+              c = KisClient(rate=rate)
+              hits = [0]
+              def paced(hit, c=c):
+                  if hit: hits[0] += 1          # 간격 자동 조절 끄고 거절만 센다
+              c._paced = paced
+              t = time.time()
+              with ThreadPoolExecutor(8) as ex:
+                  list(ex.map(lambda _: c.price("005930"), range(30)))
+              print(f"설정 {rate}/s: 30건 {time.time()-t:.1f}s, 거절 {hits[0]}회, 실제 {c.calls/(time.time()-t):.1f}건/s", flush=True)
+              time.sleep(2)
+          PY
