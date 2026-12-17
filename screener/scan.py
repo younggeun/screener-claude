@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import data, evidence, fundamentals, patterns
+from . import data, evidence, fundamentals, health, patterns
 from .indicators import adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -47,8 +47,8 @@ def risk_plan(setup: dict, close: float, size: float) -> dict | None:
     if setup.get("cap_stop"):               # EP처럼 구조 손절이 원래 넓은 셋업은 기본 손절 -8% 적용
         stop = max(stop, entry * (1 - C.MAX_STOP_PCT / 100))
     stop_pct = (1 - stop / entry) * 100
-    if stop_pct <= 0.5 or stop_pct > C.MAX_STOP_PCT:
-        return None                         # 손절폭이 8%를 넘으면 후보에서 뺀다 (손익비 불리)
+    if stop_pct < C.MIN_STOP_PCT or stop_pct > C.MAX_STOP_PCT:
+        return None                         # 손절폭 3% 미만(흔들림에 잘림)·8% 초과(손익비 불리)는 뺀다
     r = entry - stop
     return {"entry": round(entry), "stop": round(stop), "stop_pct": round(stop_pct, 2),
             "target_2r": round(entry + 2 * r), "target_3r": round(entry + 3 * r),
@@ -111,6 +111,17 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
     if x: setups.append(x)
     x = patterns.turtle(df)
     if x: setups.append(x)
+    # 1.3: 과거 검증에서 성적이 나빴던 셋업 제외
+    base = lambda x: x["setup"].replace(" (EP 후)", "")  # noqa: E731
+    setups = [x for x in setups if base(x) not in C.DROP_SETUPS
+              and not (base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN)]
+    hi252 = float(df["high"].iloc[-252:].max())
+    if setups and (c.iloc[-1] / hi252 - 1) * 100 < C.NEAR_HIGH_MIN:
+        ctx.setdefault("why", {})[code] = f"52주 고점 대비 {C.NEAR_HIGH_MIN:g}% 밖"
+        return None
+    if setups and vol50 and float(v.iloc[-1]) > vol50 * C.CLIMAX_VOL:
+        ctx.setdefault("why", {})[code] = f"거래량 {C.CLIMAX_VOL:g}배 초과 (과열)"
+        return None
     if not setups:
         ctx.setdefault("why", {})[code] = "오늘 셋업 없음"
         return None
@@ -119,7 +130,7 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
     plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
     plans = [p for p in plans if p[0]]
     if not plans:
-        ctx.setdefault("why", {})[code] = f"손절폭 {C.MAX_STOP_PCT:g}% 초과"
+        ctx.setdefault("why", {})[code] = f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖"
         return None
     risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
     idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
@@ -193,6 +204,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
+    market_health = health.compute(live, meta, index, regimes)
 
     cands, nears, liquid = [], [], set()
     for k, d in live.items():
@@ -239,7 +251,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0)},
-        "regime": regimes, "leaders": len(leaders),
+        "regime": regimes, "health": market_health, "leaders": len(leaders),
         "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
         "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
         "near": next_rank(cands[C.WATCH_END:], nears),

@@ -33,7 +33,7 @@ def main() -> int:
         ("kis_minute", {"code": "005930"}), ("kis_flow", {"code": "005930"}),
         ("kis_flow_rank", {"who": "inst", "market": "KOSDAQ", "limit": 3}),
         ("kis_fundamentals", {"code": "005930"}), ("kis_news", {"code": "005930", "limit": 3}),
-        ("kis_market_calendar", {}), ("kis_global", {}), ("kis_sectors", {"live": True}), ("kis_sectors", {}),
+        ("kis_market_calendar", {}), ("kis_global", {}), ("kis_sectors", {"live": True}), ("kis_sectors", {}), ("market_brief", {}),
         ("screener_today", {}), ("screener_stock", {"code": "204620"}), ("screener_changes", {}),
         ("screener_performance", {}), ("kis_analyze", {"code": "005930"}),
         ("kis_analyze", {"code": "247540"}), ("kis_us_price", {"symbol": "AAPL"}),

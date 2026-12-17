@@ -1,0 +1,26 @@
+# 스캔 누락 감시: 21:05 KST까지 오늘 스캔 결과가 gh-pages에 없으면 텔레그램 알림 (휴장일은 코스피 일봉으로 확인, 한투 토큰 안 씀)
+# GitHub가 16:45·18:15·20:30 예약을 모두 빠뜨린 경우까지 잡기 위해 스캔 작업과 따로 돈다.
+name: scan-watch
+on:
+  schedule:
+    - cron: "5 12 * * 1-5"   # 21:05 KST
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 오늘 결과(gh-pages) 받기
+        run: git fetch -q origin gh-pages:gh-pages && git worktree add -q site gh-pages
+      - name: 누락이면 알림
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m screener.telegram missing --site site --why "21시까지 오늘 스캔이 안 돌았어요 (GitHub 예약 누락 또는 실패)."
