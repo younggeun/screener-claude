@@ -18,17 +18,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r kis_mcp/requirements.txt
       - name: MCP 도구 측정
         run: |
           mkdir -p "$RUNNER_TEMP/kis"
-          docker build -q -t kis-mcp .
           export MCP_TOKEN=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
-          docker run -d --name kmcp --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/kis:/cache" -e KIS_CACHE_DIR=/cache -p 10000:10000 -e PORT=10000 -e MCP_TOKEN -e KIS_APP_KEY -e KIS_APP_SECRET -e KIS_ENV kis-mcp
+          (KIS_CACHE_DIR="$RUNNER_TEMP/kis" PORT=10000 PYTHONUNBUFFERED=1 python -m kis_mcp.server > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 30); do curl -sf localhost:10000/healthz >/dev/null && break; sleep 1; done
           echo "----- 처음 호출"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
           echo "----- 두 번째 호출 (캐시)"; MCP_URL=http://127.0.0.1:10000/mcp python -u -m kis_mcp.smoke | grep -E "sec=" | sed -E 's/ keys=.*| rows=.*| market=.*//'
-          echo "----- 서버 로그 (한도 거절)"; docker logs kmcp 2>&1 | grep -E "한투\]|EGW|Error" | head -20 || true
+          echo "----- 서버 로그 (한도 거절)"; grep -E "한투\]|EGW|Error" "$RUNNER_TEMP/server.log" | head -20 || true
       - name: 이 앱키의 실제 초당 한도 (같은 토큰 재사용, 새 발급 없음)
         run: |
           KIS_CACHE_DIR="$RUNNER_TEMP/kis" python -u - <<'PY'
