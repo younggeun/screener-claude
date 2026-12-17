@@ -113,24 +113,44 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict) -> dict | None:
     if x: setups.append(x)
     # 1.3: 과거 검증에서 성적이 나빴던 셋업 제외
     base = lambda x: x["setup"].replace(" (EP 후)", "")  # noqa: E731
+    raw, reasons = list(setups), []
+    for x in raw:
+        if base(x) in C.DROP_SETUPS:
+            reasons.append(f"{base(x)} 제외")
+        elif base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN:
+            reasons.append(f"10일선 눌림: 추세 템플릿 {sum(tt)}/8 < {C.PULLBACK_TT_MIN}")
     setups = [x for x in setups if base(x) not in C.DROP_SETUPS
               and not (base(x) == "10일선 눌림" and sum(tt) < C.PULLBACK_TT_MIN)]
     hi252 = float(df["high"].iloc[-252:].max())
-    if setups and (c.iloc[-1] / hi252 - 1) * 100 < C.NEAR_HIGH_MIN:
-        ctx.setdefault("why", {})[code] = f"52주 고점 대비 {C.NEAR_HIGH_MIN:g}% 밖"
+    from_high = (c.iloc[-1] / hi252 - 1) * 100
+
+    def below(why: str) -> None:
+        """1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목 (매수 대상 아님, 점수·주수 없음)."""
+        ctx.setdefault("why", {})[code] = why
+        if raw:
+            ctx.setdefault("below", {})[code] = {
+                "code": code, "name": meta["name"], "market": meta["market"], "close": float(c.iloc[-1]),
+                "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100), "rs": rs, "tt": int(sum(tt)),
+                "leader": leader, "from_high_pct": safe(from_high),
+                "setups": [x["setup"] for x in raw], "methods": sorted({x["method"] for x in raw}),
+                "reasons": reasons + ([why] if why != "오늘 셋업 없음" else []),
+                "value_eok": round(float(c.iloc[-1] * v.iloc[-1]) / 1e8, 1), "mcap_eok": meta.get("mcap_eok")}
+
+    if setups and from_high < C.NEAR_HIGH_MIN:
+        below(f"52주 고점 대비 {from_high:.0f}% (기준 {C.NEAR_HIGH_MIN:g}% 안)")
         return None
     if setups and vol50 and float(v.iloc[-1]) > vol50 * C.CLIMAX_VOL:
-        ctx.setdefault("why", {})[code] = f"거래량 {C.CLIMAX_VOL:g}배 초과 (과열)"
+        below(f"거래량 {float(v.iloc[-1]) / vol50:.1f}배 (과열, 기준 {C.CLIMAX_VOL:g}배 이하)")
         return None
     if not setups:
-        ctx.setdefault("why", {})[code] = "오늘 셋업 없음"
+        below("오늘 셋업 없음")
         return None
     size = ctx["regimes"][meta["market"]]["size"]
     # 여러 셋업이면 손절폭이 가장 좁은(유효한) 것으로 리스크를 잡는다
     plans = [(risk_plan(x, float(c.iloc[-1]), size), x) for x in setups]
     plans = [p for p in plans if p[0]]
     if not plans:
-        ctx.setdefault("why", {})[code] = f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖"
+        below(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖")
         return None
     risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
     idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
@@ -303,6 +323,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
         "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
         "near": next_rank(cands[C.WATCH_END:], nears),
+        "below": sorted((ctx.get("below") or {}).values(),
+                        key=lambda b: -(b["from_high_pct"] if b["from_high_pct"] is not None else -999))[:C.BELOW_N],
         "arena": [{"code": s["code"], "name": s["name"], "entry_rule": "다음날 시가", "stop": s["risk"]["stop"],
                    "methods": s["methods"], "score": s["score"]["total"]} for s in arena],
         "notes": ["수급(I)·실적(C·A)은 후보 종목만 조회, 실패 시 미확인(중립 점수)",

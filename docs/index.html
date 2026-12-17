@@ -148,6 +148,7 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .dif.new{background:var(--up-wash);color:var(--up)}.dif.upg{background:var(--r-atk-wash);color:var(--r-atk)}.dif.dng{background:var(--dn-wash);color:var(--dn)}
 .since{background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin:0 0 10px;font-size:13.5px}
 .since b{font-size:14px}
+.below{margin-top:14px}.below .lead{margin:10px 0}.below .row{opacity:.85}
 details.since>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 details.since>summary::-webkit-details-marker{display:none}
 details.since>summary .sum{color:var(--mute);font-size:13px;text-align:right}
@@ -569,8 +570,17 @@ function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.cha
   return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
 const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
 const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 바꿔 봤어요. 왼쪽 숫자는 원래 점수 순위예요. 값이 없는 종목은 맨 아래에 둬요.</p>`;
-function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나 손절폭이 8%를 넘는 자리뿐이었어요. 관심 탭에서 대기 종목을 볼 수 있어요.');
-  return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
+function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. 아래 기준 미달 목록에서 어떤 종목이 걸렸는지 볼 수 있어요.')+belowView();
+  return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>${belowView()}`}
+/* 1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목. 매수 대상 아님 (점수·주수·손절 없음, 텔레그램·승률 채점 제외) */
+let belowOpen=false;
+function belowView(){const B=R.below;if(!B||!B.length)return'';
+  return `<details class="since below" id="below"${belowOpen?' open':''}><summary><b>1.3 기준 미달 (매수 대상 아님)</b><span class="sum">${B.length}종목</span></summary>
+  <p class="lead">셋업 모양은 나왔지만 과거 검증에서 성적이 나빠 거르는 조건에 걸린 종목이에요. 52주 고점에 가까운 순이에요. 기준을 통과하면 그때 픽·관심에 올라와요.</p>
+  <div class="list">${B.map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.rs!=null?' · RS '+p.rs:''} · 추세 템플릿 ${p.tt}/8${p.leader?' · 주도주':''}</div></div>
+   <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
+   <div class="s">${(p.setups||[]).map(esc).join(' · ')} · 52주 고점 대비 ${pct(p.from_high_pct)}</div>
+   <div class="s dn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`).join('')}</div></details>`}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
@@ -591,7 +601,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below')belowOpen=e.target.open;if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;

@@ -41,6 +41,8 @@ def main() -> None:
     r = scan.run(out, cache, force=True)
     print(f"=== {a.until} 재현 ({scan.C.STRATEGY_VERSION}): 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
     print("    픽:", [(s.get("name"), s.get("methods")) for s in r["picks"]])
+    if r.get("below") is not None:
+        print("BELOW_JSON", json.dumps(r["below"], ensure_ascii=False))
     shutil.rmtree(tmp, ignore_errors=True)
 
 

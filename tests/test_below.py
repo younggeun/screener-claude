@@ -1,0 +1,54 @@
+"""1.3 기준 미달 목록: 셋업은 있었지만 걸러진 종목을 이유와 함께 남긴다 (매수 대상 아님)."""
+import numpy as np
+import pandas as pd
+
+from screener import patterns, scan
+
+
+def _df(n=300, last=80.0):
+    idx = pd.bdate_range("2025-10-01", periods=n)
+    c = np.linspace(100, last, n)
+    return pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e6}, index=idx)
+
+
+def _ctx(df):
+    return {"rs": {"000001": 90}, "leaders": {"000001"}, "regimes": {"KOSPI": {"size": 0.5}},
+            "index": {"KOSPI": df}}
+
+
+def _patch(monkeypatch, setups):
+    monkeypatch.setattr(patterns, "kullamagi", lambda *a, **k: list(setups))
+    monkeypatch.setattr(patterns, "minervini_vcp", lambda *a, **k: None)
+    monkeypatch.setattr(patterns, "cup_with_handle", lambda *a, **k: None)
+    monkeypatch.setattr(patterns, "flat_base", lambda *a, **k: None)
+    monkeypatch.setattr(patterns, "weinstein", lambda *a, **k: None)
+    monkeypatch.setattr(patterns, "turtle", lambda *a, **k: None)
+
+
+META = {"name": "테스트", "market": "KOSPI", "mcap_eok": 1000}
+
+
+def test_dropped_setup_goes_to_below(monkeypatch):
+    df = _df()
+    _patch(monkeypatch, [{"method": "쿨라메기", "setup": "20일선 눌림 (EP 후)", "kind": "눌림", "pivot": 80.0, "stop": 77.0}])
+    ctx = _ctx(df)
+    assert scan.analyse("000001", META, df, ctx) is None
+    b = ctx["below"]["000001"]
+    assert b["setups"] == ["20일선 눌림 (EP 후)"] and b["reasons"] == ["20일선 눌림 제외"]
+    assert b["methods"] == ["쿨라메기"] and "score" not in b and "risk" not in b
+
+
+def test_far_from_high_goes_to_below(monkeypatch):
+    df = _df(last=60.0)   # 52주 고점에서 40% 아래
+    _patch(monkeypatch, [{"method": "쿨라메기", "setup": "플래그 돌파", "kind": "돌파", "pivot": 60.0, "stop": 57.0}])
+    ctx = _ctx(df)
+    assert scan.analyse("000001", META, df, ctx) is None
+    assert ctx["below"]["000001"]["reasons"][0].startswith("52주 고점 대비 -3")
+
+
+def test_no_setup_is_not_below(monkeypatch):
+    df = _df()
+    _patch(monkeypatch, [])
+    ctx = _ctx(df)
+    assert scan.analyse("000001", META, df, ctx) is None
+    assert "below" not in ctx and ctx["why"]["000001"] == "오늘 셋업 없음"
