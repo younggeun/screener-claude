@@ -21,3 +21,9 @@ def test_uptrend_is_mostly_good_and_downtrend_mostly_weak():
     assert [i["key"] for i in h_up["items"]] == ["trend", "ad", "hl", "breadth", "vol", "dist"]
     assert len(h_up["items"][0]["hist"]) == health.HIST and h_up["stocks"] == 40
     assert health.line(h_up).startswith("양호 ")
+
+
+def test_mcap_parsing():
+    from screener import data, scan
+    assert data._num("4,437,011") == 4437011.0 and data._num(None) is None
+    assert scan._mcap(float("nan")) is None and scan._mcap(0) is None and scan._mcap(1234.0) == 1234.0
