@@ -153,6 +153,9 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .since b{font-size:14px}
 .nearbox .lead{margin:10px 0}
 .exit{margin:8px 0 0;font-size:13px}.exit b{font-weight:700}
+.exit.alt{margin-top:4px;opacity:.85;padding-left:8px;border-left:2px dashed color-mix(in srgb,var(--ink) 30%,transparent)}
+.cmp{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}.cmp th,.cmp td{padding:6px 4px;text-align:right;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+.cmp th:first-child,.cmp td:first-child{text-align:left}.cmp thead th{font-weight:600;color:var(--mute,#888);font-size:12px}
 .ticks .ref{opacity:.7}
 .bear{margin:8px 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);font-size:13px;font-weight:600}
 .below-sep{display:flex;align-items:center;gap:10px;margin:26px 0 12px;color:var(--warn);font-size:13px;font-weight:600}
@@ -540,9 +543,18 @@ function ladder(p){const r=p.risk;if(!r||r.entry==null)return'';
     <div><span class="k">참고 2R</span><b class="up ref">${f(r.target_2r)}</b><span class="up">${pct((r.target_2r/r.entry-1)*100)}</span></div>
     <div><span class="k">참고 3R</span><b class="up ref">${f(r.target_3r)}</b><span class="up">${pct((r.target_3r/r.entry-1)*100)}</span></div>
    </div>${exitLine(p)}</div>`}
+function exitCmp(m){const sg=v=>v==null?'-':(v>0?'+':'')+f(v,2)+'R';
+  const row=(nm,n,sum,avg,win,open)=>`<tr><td>${nm}</td><td>${n||0}건</td><td class="${(sum||0)>0?'up':(sum||0)<0?'dn':''}">${n?sg(sum):'-'}</td><td>${n?sg(avg):'-'}</td><td>${n?f(win,0)+'%':'-'}</td><td>${open||0}</td></tr>`;
+  return `<table class="cmp"><thead><tr><th>청산</th><th>결과</th><th>합계</th><th>건당</th><th>플러스</th><th>보유 중</th></tr></thead><tbody>
+   ${row('10일선 <span class="mute">(지금)</span>',m.n10,m.sum_r10,m.avg_r10,m.win10,m.open10)}
+   ${row('CHoCH 5봉',m.n_ch,m.sum_ch,m.avg_ch,m.win_ch,m.open_ch)}
+   ${row('절반씩',m.n_mix,m.sum_mix,m.avg_mix,m.win_mix,m.open_mix)}</tbody></table>`}
 /* 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 눈금일 뿐, 닿아도 팔지 않음) */
 function exitLine(p){if(p.exit_ma10==null)return'';
-  return `<p class="exit"><b>청산</b> 종가가 10일선 아래면 다음 날 시가 · 오늘 10일선 <b>${f(p.exit_ma10)}</b><span class="mute"> · 2R·3R은 참고 눈금, 닿아도 팔지 않아요</span></p>`}
+  const st=(p.risk||{}).stop,ch=p.exit_choch;
+  const chTxt=ch==null?'':ch<=st?`<p class="exit alt"><b>비교 · CHoCH</b> 마지막 스윙 저점 <b>${f(ch)}</b>이 손절가 아래라 지금은 손절이 먼저예요. 새 스윙 저점이 생기면 올라가요</p>`
+    :`<p class="exit alt"><b>비교 · CHoCH</b> 종가가 마지막 스윙 저점 <b>${f(ch)}</b> 아래면 다음 날 시가 (새 스윙 저점이 생기면 올림)<span class="mute"> · 과거 1.3 신호 건당 +0.16R(10일선 +0.03R), 상승장에 강하고 하락장엔 더 잃어요</span></p>`;
+  return `<p class="exit"><b>청산</b> 종가가 10일선 아래면 다음 날 시가 · 오늘 10일선 <b>${f(p.exit_ma10)}</b><span class="mute"> · 2R·3R은 참고 눈금, 닿아도 팔지 않아요</span></p>${chTxt}`}
 /* 이평 수렴: 5·10·20·50일선 폭 ≤3%. 수렴 후 돌파 = 어제 수렴 + 오늘 20일 고가 돌파 */
 function sqTag(p){const q=p.squeeze;if(!q)return'';
   return `<span class="tag t-sq${q.breakout?' brk':''}" title="5·10·20·50일선 폭 ${q.spread}% (종가 대비)">${q.breakout?'수렴 후 돌파':'이평 수렴'} ${p1(q.spread)}%</span>`}
@@ -773,6 +785,7 @@ function recLine(x){const st=`<span class="stc s-${x.status}">${STX[x.status]}</
     if(x.win_date)d+=` · ${md(x.win_date)} 2R 도달`;
     if(x.exit_date)d+=` · ${x.status==='패'?'손절':'20일째'} ${pct(x.ret20,1)}`;
     if(x.r10!=null)d+=` · 10일선 청산 ${x.r10>0?'+':''}${f(x.r10,2)}R`;else if(x.r10_now!=null)d+=` · 10일선 기준 지금 ${x.r10_now>0?'+':''}${f(x.r10_now,2)}R`;
+    if(x.rch!=null)d+=` · CHoCH ${x.rch>0?'+':''}${f(x.rch,2)}R`;else if(x.rch_now!=null)d+=` · CHoCH 기준 지금 ${x.rch_now>0?'+':''}${f(x.rch_now,2)}R${x.choch?` (기준 ${f(x.choch)})`:''}`;
     else if(x.now!=null)d+=` · 지금 ${pct(x.now_ret,1)} (${x.days}일째)`;}
   return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd k-${x.kind}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
 function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요','다음 스캔 뒤부터 쌓여요.');
@@ -785,9 +798,10 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
    <div class="hero"><span class="big">${m.n?f(m.win_rate,1)+'%':'-'}</span><span>${passBadge(m,L)}</span><span class="lbl">${m.n?`${m.n}건 중 ${m.wins}건 승 · 붉은 선이 30% 기준`:'아직 결과가 난 픽이 없어요 · 붉은 선이 30% 기준'}</span></div>
    ${rbar(m,L)}<div class="rscale"><span>0%</span><span>100%</span></div>
    <div class="counts"><span>${T.hold}거래일 뒤 플러스 <b>${m.n20?f(m.pos20,0)+'%':'-'}</b>${m.n20?` (${m.n20}건, 평균 ${pct(m.avg20,1)})`:''}</span><span>보유 중 <b>${m.open}</b></span><span>진입 전 <b>${m.waiting}</b></span><span>미진입 <b>${m.skipped}</b></span></div>
-   <div class="sec r10"><h3>10일선 청산 기준 손익 <span class="mute">(지금 카드의 청산 규칙)</span></h3>
-    <div class="counts"><span>결과 <b>${m.n10||0}건</b></span><span>합계 <b class="${(m.sum_r10||0)>0?'up':(m.sum_r10||0)<0?'dn':''}">${m.n10?(m.sum_r10>0?'+':'')+f(m.sum_r10,2)+'R':'-'}</b></span><span>건당 <b>${m.n10?(m.avg_r10>0?'+':'')+f(m.avg_r10,2)+'R':'-'}</b></span><span>플러스 <b>${m.n10?f(m.win10,0)+'%':'-'}</b></span><span>보유 중 <b>${m.open10||0}</b></span></div>
-    <p class="mute" style="font-size:13px">같은 진입·손절로, 종가가 10일선 아래면 다음 날 시가에 판 손익이에요. 1R = 진입가에서 손절가까지. 과거 검증(2021-07~2026-12)에서 1.3 신호는 건당 +0.03R, 2025 상승장 +0.35R이었어요.</p></div>
+   <div class="sec r10"><h3>청산 규칙 비교 <span class="mute">(같은 진입·손절, 결과 난 것만)</span></h3>
+    ${exitCmp(m)}
+    <p class="mute" style="font-size:13px"><b>10일선</b>(지금 카드의 청산): 종가가 10일선 아래면 다음 날 시가. <b>CHoCH</b>: 종가가 마지막 스윙 저점(좌우 5봉 최저, 새로 생기면 올림) 아래면 다음 날 시가. <b>절반씩</b>: 두 규칙에 절반씩. 1R = 진입가에서 손절가까지.
+    과거 1.3 신호(2021-07~2026-12): 10일선 건당 +0.03R · CHoCH +0.16R · 2025 상승장 +0.35R vs +0.89R · 2022 하락장 −0.38R vs −0.46R. 실제 픽으로 쌓아서 정해요.</p></div>
    ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
    <div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
    <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>
