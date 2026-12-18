@@ -42,6 +42,13 @@
 - 배포: `render.yaml` Blueprint, `kis/` `kis_mcp/` `Dockerfile` 바뀔 때만 자동 재배포. 깨우기: `kis-mcp-keepalive` 10분마다
 - 검증: Actions에서 Render와 같은 Docker 이미지로 실데이터 10개 도구 성공 (2026-12-16)
 
+## 디스코드 포럼 게시 `kis_mcp/discord.py` (2026-12-19)
+- 도구: `discord_post(code, name, content, image_id|svg)` — 사용자가 "올려"라고 할 때만. 종목마다 포럼 글 하나: 있으면 새 메시지로 달아 포럼 맨 위로, 없으면 `종목명 (코드)` 글을 새로 세움. 2000자 넘으면 나눠 올림
+- 그림: `discord_image_slot` → 셸에서 `curl --data-binary @level_map.png <upload_url>` → `image_id`로 게시 (10분·1회·8MB). 셸에서 서버 주소로 못 나가면 `svg=` 원문을 넘기면 서버가 PNG(2배, Noto CJK 글꼴)로 바꿔 붙임
+- 종목→글 목록: 웹훅은 글 목록을 못 읽고 무료 Render는 디스크가 없어서, 포럼 안 `📒 종목 목록 (자동)` 글의 첫 메시지에 붙은 `index.json`을 저장소로 씀 (웹훅은 자기 메시지를 읽고 고칠 수 있음, 고쳐도 순서는 안 바뀜)
+- 환경변수: `DISCORD_WEBHOOK_URL`(비밀, 응답·오류 문구에 안 남김), `DISCORD_INDEX_THREAD`(첫 게시 때 응답 notes로 알려 주는 목록 글 id. 안 넣으면 서버가 잠들 때마다 목록을 새로 만듦)
+- 예전 글이 지워졌거나 닫혀(잠겨) 있으면 새 글을 세우고 목록을 고침
+
 ## 남은 일
 - `kis-probe.yml`의 push 트리거는 작업 브랜치 전용 (main엔 영향 없음)
 - Claude Code에서 직접 호출 경로 결정 (프록시가 계속 막으면 443 중계 필요)

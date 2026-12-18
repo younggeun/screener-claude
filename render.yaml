@@ -21,3 +21,6 @@ services:
         value: prod
       - key: MCP_TOKEN
         generateValue: true
+      # 디스코드 게시(discord_post)를 쓸 때만 대시보드에서 직접 넣는다 (비밀값이라 여기 적지 않음):
+      #   DISCORD_WEBHOOK_URL   포럼 채널 웹훅 주소
+      #   DISCORD_INDEX_THREAD  첫 게시 때 서버가 알려 주는 '종목 목록' 글 id

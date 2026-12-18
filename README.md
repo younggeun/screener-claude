@@ -58,6 +58,7 @@ python -m screener.scan --out site --force   # 한투 키(KIS_APP_KEY/SECRET) �
 - `screener_today(date, tier, limit, loss_budget=0, cost_pct=0.25)`: 픽마다 `checks`(통과·실패·모름 개수와 실패·모름 조건), `breakout`, `breakout_followup`, `sizing`. 날짜를 비우면 `breakout_live`로 오늘 장중 가격의 기준선 위·아래를 미리 보여 줌(확정은 저녁 스캔의 종가)
 - `screener_stock(code, date, loss_budget=0, cost_pct=0.25)`: `detail.checklist` 전체와 `breakout_followup`, `sizing`
 - 주수 = floor(손실 한도 / (|진입 − 손절| + 진입 × 왕복 비용%)). 손실 한도는 기본값 없음(0이면 계산 안 함), 왕복 비용 기본 0.25%(백테스트 가정), 고정 수수료 없음
+- 디스코드 포럼 게시 `discord_post`: 자세한 건 `KIS.md`의 '디스코드 포럼 게시'
 
 ## 페이지 (`docs/`)
 - 오늘 픽 위 '주수 계산'에 손실 한도·왕복 비용을 넣으면 카드마다 주수·투입 금액·손절 시 손실이 나옴 (입력값은 그 기기 localStorage에만)
