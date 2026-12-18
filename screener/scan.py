@@ -272,6 +272,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
         prices.update(retry)
+    data.krx_close_fix(prices, session)                 # 네이버로 채운 종목도 오늘 봉은 KRX 15:30 종가로
     lap("종목 일봉", f"{len(prices)}종목 · 실패 {len(failed)} · 출처 {dict(data.SERVED)} · 한투 호출 누적 {_kis_calls()}")
     data.save_cache(prices, cache)
     lap("캐시 저장")
