@@ -24,7 +24,7 @@ import pandas as pd
 from screener import config
 from screener.indicators import zigzag
 
-COL = {"res": "#E24B4A", "stop": "#E24B4A", "pivot": "#BA7517", "ma": "#BA7517", "sup": "#1D9E75",
+COL = {"fib": "#1D9E75", "res": "#E24B4A", "stop": "#E24B4A", "pivot": "#BA7517", "ma": "#BA7517", "sup": "#1D9E75",
        "choch": "#1D9E75", "vp": "#7F77DD", "now": "#5E5E5E"}
 W, PAD_L, PAD_R = 1000, 56, 196
 TOP, MAIN_H, GAP, VOL_H, RS_H, FOOT = 64, 400, 30, 70, 80, 46
@@ -97,11 +97,14 @@ def contractions(df: pd.DataFrame, lookback: int = 60) -> list[dict]:
 
 def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, code: str, asof: str,
            source: str, index: pd.DataFrame | None = None, index_name: str = "KOSPI", bars: int = 40,
-           title_note: str = "") -> str:
+           title_note: str = "", fibs: list[dict] | None = None, vcp: bool = True, vp_on: bool = True, marks: list[dict] | None = None) -> str:
+    """fibs: [{"a": 날짜, "b": 날짜, "kind": "down"|"up", "label": str}] — a→b 스윙의 되돌림 선.
+    down = 고점(a)→저점(b) 하락의 되돌림(반등 저항 후보), up = 저점(a)→고점(b) 반등의 되돌림(눌림 지지 후보, 50~61.8% 음영).
+    marks: [{"date": 날짜, "price": 가격, "text": str}] — 점 + 글씨."""
     d = df.iloc[-bars:]
     n = len(d)
     vp = volume_profile(df)
-    levels = list(levels) + [(vp["vah"], "VAH(20일)", "vp"), (vp["poc"], "POC(20일)", "vp"), (vp["val"], "VAL(20일)", "vp")]
+    levels = list(levels) + ([(vp["vah"], "VAH(20일)", "vp"), (vp["poc"], "POC(20일)", "vp"), (vp["val"], "VAL(20일)", "vp")] if vp_on else [])
     close = float(d["close"].iloc[-1])
     lo = min(float(d["low"].min()), *(p for p, _, _ in levels))
     hi = max(float(d["high"].max()), *(p for p, _, _ in levels))
@@ -129,7 +132,7 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
         t += st
     # VCP 수축 음영
     pos = {dt: i for i, dt in enumerate(d.index)}
-    for k, c in enumerate(contractions(df), 1):
+    for k, c in enumerate(contractions(df) if vcp else [], 1):
         if c["l"] not in pos and c["h"] not in pos:
             continue
         i0, i1 = pos.get(c["h"], 0), pos.get(c["l"], n - 1)
@@ -137,6 +140,29 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
         s.append(f'<rect x="{x0:.1f}" y="{y(c["hi"]):.1f}" width="{x1 - x0:.1f}" height="{y(c["lo"]) - y(c["hi"]):.1f}" '
                  f'fill="#7F77DD" fill-opacity="0.10" stroke="#7F77DD" stroke-opacity="0.35" stroke-dasharray="3 3"/>'
                  f'<text x="{x0 + 4:.1f}" y="{y(c["hi"]) - 5:.1f}" font-size="11.5" font-weight="700" fill="#5d56b8">T{k} −{c["depth"]:.1f}%{" (진행 중)" if c["open"] else ""}</text>')
+    # 피보나치 되돌림
+    FIB = (0.382, 0.5, 0.618, 0.786)
+    fib_txt, fib_side = [], []                       # 하락 라벨은 가격선 위에, 반등 눌림 라벨은 오른쪽 라벨 열
+    for f in fibs or []:
+        a, b = pd.Timestamp(f["a"]), pd.Timestamp(f["b"])
+        pa = float(d.loc[a, "high" if f["kind"] == "down" else "low"])
+        pb = float(d.loc[b, "low" if f["kind"] == "down" else "high"])
+        col = "#C0392B" if f["kind"] == "down" else "#1D9E75"
+        xa, xb, xr = x(pos[a]), x(pos[b]), PAD_L + pw
+        s.append(f'<line x1="{xa:.1f}" y1="{y(pa):.1f}" x2="{xb:.1f}" y2="{y(pb):.1f}" stroke="{col}" stroke-width="1.2" stroke-dasharray="2 3"/>')
+        if f["kind"] == "up":                        # 눌림 핵심 구간 50~61.8%
+            z1, z2 = pb - (pb - pa) * 0.5, pb - (pb - pa) * 0.618
+            s.append(f'<rect x="{xb:.1f}" y="{y(z1):.1f}" width="{xr - xb:.1f}" height="{y(z2) - y(z1):.1f}" fill="{col}" fill-opacity="0.10"/>')
+        down = f["kind"] == "down"                   # 라벨: 스윙 끝 지점에서 오른쪽으로
+        for r in FIB:
+            lv = pb + (pa - pb) * r if down else pb - (pb - pa) * r
+            w = 1.6 if r in (0.5, 0.618) else 0.9
+            s.append(f'<line x1="{xb:.1f}" x2="{xr:.1f}" y1="{y(lv):.1f}" y2="{y(lv):.1f}" stroke="{col}" stroke-width="{w}" stroke-opacity="0.75"/>')
+            if not down:
+                fib_side.append((lv, f"{f['label']} {r * 100:.1f}%", "fib"))
+                continue
+            fib_txt.append(f'<text x="{xb + 6:.1f}" y="{y(lv) - 3:.1f}" font-size="11" font-weight="600" fill="{col}" '
+                           f'paint-order="stroke" stroke="#fff" stroke-width="3">{escape(f["label"])} {r * 100:.1f}% {lv:,.0f}</text>')
     # 고저 막대 + 종가선
     for i, (_, r) in enumerate(d.iterrows()):
         s.append(f'<rect x="{x(i) - bw / 2:.1f}" y="{y(r["high"]):.1f}" width="{bw:.1f}" height="{max(1, y(r["low"]) - y(r["high"])):.1f}" fill="#cfcfcf" rx="1"/>')
@@ -146,8 +172,16 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
             s.append(f'<polyline points="{mp}" fill="none" stroke="{MA_COL[k]}" stroke-width="1.4" stroke-opacity="0.75" clip-path="url(#pa)"/>')
     pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(d["close"]))
     s.append(f'<polyline points="{pts}" fill="none" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/>')
+    s += fib_txt
+    for m in marks or []:
+        i = pos[pd.Timestamp(m["date"])]
+        ty = y(m["price"]) + (-12 if m.get("above") else 20)
+        if m.get("right"):
+            ty = y(m["price"]) + 4
+        s.append(f'<circle cx="{x(i):.1f}" cy="{y(m["price"]):.1f}" r="5" fill="none" stroke="#111" stroke-width="2"/>'
+                 f'<text x="{x(i) + (10 if m.get("right") else 0):.1f}" y="{ty:.1f}" font-size="11.5" font-weight="700" fill="#111" text-anchor="{"start" if m.get("right") else "middle"}" paint-order="stroke" stroke="#fff" stroke-width="3">{escape(m["text"])}</text>')
     # 레벨 + 라벨 (겹치면 아래로)
-    items = sorted(levels + [(close, "현재가", "now")], key=lambda z: -z[0])
+    items = sorted(levels + fib_side + [(close, "현재가", "now")], key=lambda z: -z[0])
     last = -1e9
     for p, lab, kind in items:
         col = COL.get(kind, "#5E5E5E")
@@ -155,7 +189,8 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
         ly = max(yy, last + 19)
         last = ly
         dash = "" if kind == "now" else ' stroke-dasharray="5 4"'
-        s.append(f'<line x1="{PAD_L}" x2="{PAD_L + pw}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="{col}" stroke-width="1.3"{dash}/>')
+        if kind != "fib":                          # 피보 선은 위에서 스윙 끝부터 이미 그림
+            s.append(f'<line x1="{PAD_L}" x2="{PAD_L + pw}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="{col}" stroke-width="1.3"{dash}/>')
         if abs(ly - yy) > 1:
             s.append(f'<polyline points="{PAD_L + pw},{yy:.1f} {PAD_L + pw + 6},{ly:.1f}" fill="none" stroke="{col}"/>')
         txt = f"{lab} {p:,.0f}"
@@ -199,7 +234,9 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
             s.append(f'<circle cx="{x(n - 1):.1f}" cy="{ry(rs.iloc[-1]):.1f}" r="4" fill="#1D9E75"/>'
                      f'<text x="{x(n - 1) - 6:.1f}" y="{ry(rs.iloc[-1]) - 7:.1f}" font-size="11" fill="#1D9E75" text-anchor="end">창 안 RS 신고가</text>')
         yb = top + RS_H
-    s.append(f'<text x="{PAD_L}" y="{yb + 28}" font-size="11.5" fill="#777">기준 {escape(asof)} · 출처 {escape(source)} · 매물대 20일 일봉 근사 · 수축 = 스윙 반전 ADR20×2% 기준 · 매수 추천 아님</text>')
+    s.append(f'<text x="{PAD_L}" y="{yb + 28}" font-size="11.5" fill="#777">기준 {escape(asof)} · 출처 {escape(source)}'
+             f'{" · 매물대 20일 일봉 근사" if vp_on else ""}{" · 수축 = 스윙 반전 ADR20×2% 기준" if vcp else ""}'
+             f'{" · 피보나치 = 고저 기준" if fibs else ""} · 매수 추천 아님</text>')
     s.append("</svg>")
     return "\n".join(s)
 
