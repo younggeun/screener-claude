@@ -27,4 +27,5 @@ def test_render_static_svg():
     d = _df()
     svg = L.render(d, [(85000, "저항", "res")], "가나", "000001", "2026-12-18", "KIS", index=d[["close"]] * 0 + 5000, bars=70)
     assert svg.startswith("<svg") and "<script" not in svg and "T1" in svg and "RS선" in svg and "POC" in svg
+    assert "거래량" in svg and "10일선" in svg
     assert L.nice_step(43000) in (5000, 10000)

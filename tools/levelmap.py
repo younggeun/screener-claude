@@ -27,7 +27,8 @@ from screener.indicators import zigzag
 COL = {"res": "#E24B4A", "stop": "#E24B4A", "pivot": "#BA7517", "ma": "#BA7517", "sup": "#1D9E75",
        "choch": "#1D9E75", "vp": "#7F77DD", "now": "#5E5E5E"}
 W, PAD_L, PAD_R = 1000, 56, 196
-TOP, MAIN_H, GAP, RS_H, FOOT = 64, 400, 34, 90, 46
+TOP, MAIN_H, GAP, VOL_H, RS_H, FOOT = 64, 400, 30, 70, 80, 46
+MA_COL = {10: "#E0A030", 20: "#3FA79B", 50: "#6E8FB8"}   # 흐린 이평선 (레벨 색과 구분)
 FONT = "'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif"
 
 
@@ -110,11 +111,15 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
     x = lambda i: PAD_L + (i + 0.5) * pw / n  # noqa: E731
     y = lambda p: TOP + (hi - p) / (hi - lo) * MAIN_H  # noqa: E731
     bw = max(2.0, pw / n * 0.45)
-    H = TOP + MAIN_H + (GAP + RS_H if index is not None else 0) + FOOT
+    H = TOP + MAIN_H + GAP + VOL_H + (12 + RS_H if index is not None else 0) + FOOT
+    mas = {k: df["close"].rolling(k).mean().iloc[-bars:] for k in MA_COL}
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="{FONT}">',
          f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
          f'<text x="{PAD_L}" y="30" font-size="20" font-weight="700" fill="#111">{escape(name)} ({code}) · 가격 레벨 지도</text>',
-         f'<text x="{PAD_L}" y="50" font-size="12.5" fill="#666">최근 {n}거래일 고저 막대 + 종가선 · 종가 {close:,.0f}{escape(title_note)}</text>']
+         f'<text x="{PAD_L}" y="50" font-size="12.5" fill="#666">최근 {n}거래일 고저 막대 + 종가선 · 종가 {close:,.0f}{escape(title_note)}'
+         + "".join(f'<tspan fill="{MA_COL[k]}" font-weight="700"> · {k}일선 {v.iloc[-1]:,.0f}</tspan>' for k, v in mas.items() if not pd.isna(v.iloc[-1]))
+         + '</text>',
+         f'<defs><clipPath id="pa"><rect x="{PAD_L}" y="{TOP}" width="{W - PAD_L - PAD_R}" height="{MAIN_H}"/></clipPath></defs>']
     # 눈금
     st = nice_step(hi - lo)
     t = math.ceil(lo / st) * st
@@ -135,6 +140,10 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
     # 고저 막대 + 종가선
     for i, (_, r) in enumerate(d.iterrows()):
         s.append(f'<rect x="{x(i) - bw / 2:.1f}" y="{y(r["high"]):.1f}" width="{bw:.1f}" height="{max(1, y(r["low"]) - y(r["high"])):.1f}" fill="#cfcfcf" rx="1"/>')
+    for k, m in mas.items():                       # 흐린 10·20·50일선 (기울기·정배열·수렴 확인용)
+        mp = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(m) if not pd.isna(v))
+        if mp:
+            s.append(f'<polyline points="{mp}" fill="none" stroke="{MA_COL[k]}" stroke-width="1.4" stroke-opacity="0.75" clip-path="url(#pa)"/>')
     pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(d["close"]))
     s.append(f'<polyline points="{pts}" fill="none" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/>')
     # 레벨 + 라벨 (겹치면 아래로)
@@ -156,6 +165,22 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
     for i in (0, n // 2, n - 1):
         s.append(f'<text x="{x(i):.1f}" y="{TOP + MAIN_H + 16}" font-size="11" fill="#888" text-anchor="middle">{d.index[i]:%m-%d}</text>')
     yb = TOP + MAIN_H
+    # 거래량 띠: 양봉 빨강·음봉 파랑(흐리게), 50일 평균 점선, 평균 절반 이하로 마른 날은 초록
+    v50 = df["volume"].rolling(50).mean().iloc[-bars:]
+    vt = yb + GAP
+    vmax = float(max(d["volume"].max(), v50.max() if not v50.isna().all() else 0)) or 1
+    vy = lambda v: vt + VOL_H - v / vmax * (VOL_H - 18)  # noqa: E731  (위 18px는 제목 자리)
+    rv = float(d["volume"].iloc[-1] / v50.iloc[-1]) if not pd.isna(v50.iloc[-1]) else None
+    s.append(f'<text x="{PAD_L + 6}" y="{vt + 12}" font-size="11.5" font-weight="600" fill="#555">거래량'
+             f'{f" · 오늘 50일 평균의 {rv:.2f}배" if rv is not None else ""} · <tspan fill="#1D9E75">초록 = 평균 절반 이하(마름)</tspan></text>')
+    for i, (dt, r) in enumerate(d.iterrows()):
+        dry = not pd.isna(v50.iloc[i]) and r["volume"] <= v50.iloc[i] * 0.5
+        col = "#1D9E75" if dry else ("#E24B4A" if r["close"] >= r["open"] else "#4A7BD0")
+        s.append(f'<rect x="{x(i) - bw / 2:.1f}" y="{vy(r["volume"]):.1f}" width="{bw:.1f}" height="{vt + VOL_H - vy(r["volume"]):.1f}" fill="{col}" fill-opacity="{0.85 if dry else 0.45}"/>')
+    vp50 = " ".join(f"{x(i):.1f},{vy(v):.1f}" for i, v in enumerate(v50) if not pd.isna(v))
+    if vp50:
+        s.append(f'<polyline points="{vp50}" fill="none" stroke="#555" stroke-width="1.2" stroke-dasharray="4 3"/>')
+    yb = vt + VOL_H
     # RS 띠
     if index is not None:
         ic = index["close"].reindex(d.index).ffill()
@@ -163,7 +188,7 @@ def render(df: pd.DataFrame, levels: list[tuple[float, str, str]], name: str, co
         rs = rs / rs.iloc[0] * 100
         r0, r1 = float(rs.min()), float(rs.max())
         r0, r1 = r0 - (r1 - r0) * 0.1 - 0.5, r1 + (r1 - r0) * 0.1 + 0.5
-        top = yb + GAP
+        top = yb + 12
         ry = lambda v: top + (r1 - v) / (r1 - r0) * RS_H  # noqa: E731
         s.append(f'<rect x="{PAD_L}" y="{top}" width="{pw}" height="{RS_H}" fill="#fafafa" stroke="#eee"/>'
                  f'<text x="{PAD_L + 6}" y="{top + 14}" font-size="11.5" font-weight="600" fill="#BA7517">RS선 ({index_name} 대비, 시작=100) {rs.iloc[-1]:.0f}</text>'
