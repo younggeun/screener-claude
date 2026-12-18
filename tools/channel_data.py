@@ -2,8 +2,8 @@
 
 python -m tools.channel_data --out site   →  site/channel/data.json
 
-출처마다 받아 보고, 마지막 봉이 최근인 것 중 가장 오래된 기록부터 있는 월봉을 고른다
-(전체 채널은 첫 월봉부터 계산하므로 기록이 길수록 아티팩트(트레이딩뷰)와 가깝다).
+출처마다 받아 보고, 빠진 달이 없고 마지막 봉이 최근인 것 중 가장 오래된 기록부터 있는 월봉을 고른다.
+전체 채널은 첫 월봉부터 계산하므로, 아티팩트(트레이딩뷰)의 첫 달("start")보다 앞선 달은 잘라 같은 구간으로 맞춘다.
 주봉은 정해 둔 순서대로 처음 되는 출처를 쓴다. 한 종목이 모든 출처에서 실패하면 이전 값을 그대로 둔다.
 채널 계산은 하지 않는다. 페이지가 아티팩트와 같은 코드로 브라우저에서 계산한다.
 """
@@ -24,15 +24,15 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; claude-screener/1.0)"}
 # key: 페이지 버튼과 주소(#key)에 쓰는 이름
 SYMBOLS = [
     {"key": "nasdaq", "tv": "NASDAQ:IXIC", "name": "나스닥 종합지수", "short": "나스닥",
-     "yahoo": "^IXIC", "kis": ("index_us", "COMP")},
+     "yahoo": "^IXIC", "kis": ("index_us", "COMP"), "start": "1971-02"},
     {"key": "spy", "tv": "AMEX:SPY", "name": "SPY", "short": "SPY",
-     "yahoo": "SPY", "kis": ("us", "SPY", "AMS")},
+     "yahoo": "SPY", "kis": ("us", "SPY", "AMS"), "start": "1993-01"},
     {"key": "soxx", "tv": "NASDAQ:SOXX", "name": "SOXX", "short": "SOXX",
-     "yahoo": "SOXX", "kis": ("us", "SOXX", "NAS")},
+     "yahoo": "SOXX", "kis": ("us", "SOXX", "NAS"), "start": "2001-07"},
     {"key": "kospi", "tv": "KRX:KOSPI", "name": "코스피", "short": "코스피",
-     "yahoo": "^KS11", "kis": ("index_kr", "0001"), "naver": "KOSPI"},
+     "yahoo": "^KS11", "kis": ("index_kr", "0001"), "naver": "KOSPI", "start": "1980-01"},
     {"key": "kosdaq", "tv": "KRX:KOSDAQ", "name": "코스닥", "short": "코스닥",
-     "yahoo": "^KQ11", "kis": ("index_kr", "1001"), "naver": "KOSDAQ"},
+     "yahoo": "^KQ11", "kis": ("index_kr", "1001"), "naver": "KOSDAQ", "start": "2004-02"},
 ]
 WEEKS = 156
 
@@ -77,12 +77,14 @@ def _weekly(pairs) -> list[tuple[str, float]]:
 
 # ---------- 출처: 야후 ----------
 def yahoo(sym: str, interval: str) -> list[tuple[dt.date, float]]:
-    rng = {"1mo": "max", "1wk": "5y"}[interval]
+    """일봉을 받아 월봉·주봉으로 묶는다 (야후 월봉은 오래된 구간에 빠진 달이 있다)."""
+    first = 0 if interval == "1mo" else int(time.time()) - (WEEKS * 7 + 60) * 86400
     j, err = None, None
     for host in ("query1", "query2"):
         try:
             j = _get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
-                     {"interval": interval, "range": rng, "includePrePost": "false"}).json()
+                     {"interval": "1d", "period1": first, "period2": int(time.time()) + 86400,
+                      "includePrePost": "false"}).json()
             break
         except Exception as e:  # noqa: BLE001
             err = e
@@ -143,29 +145,42 @@ def kis(spec: tuple, period: str) -> list[tuple[dt.date, float]]:
     raise ValueError(kind)
 
 
+def _span(a: str, b: str) -> int:
+    ya, ma = map(int, a.split("-"))
+    yb, mb = map(int, b.split("-"))
+    return (yb - ya) * 12 + (mb - ma) + 1
+
+
 def collect(s: dict, log: list[str]) -> dict | None:
     have_kis = bool(os.environ.get("KIS_APP_KEY") and os.environ.get("KIS_APP_SECRET"))
     today = dt.datetime.now(KST).date()
     fresh = (today - dt.timedelta(days=45)).strftime("%Y-%m")
 
     monthly_cands = []
-    tries = [("yahoo", lambda: yahoo(s["yahoo"], "1mo"))]
+    # 같은 시작이면 앞 순서: 국내는 KRX 종가인 한투 → 네이버 → 야후, 미국은 야후 → 한투
     if "naver" in s:
-        tries.append(("naver", lambda: naver(s["naver"], "month")))
-    if have_kis:
-        tries.append(("kis", lambda: kis(s["kis"], "M")))
+        tries = ([("kis", lambda: kis(s["kis"], "M"))] if have_kis else []) + [
+            ("naver", lambda: naver(s["naver"], "month")), ("yahoo", lambda: yahoo(s["yahoo"], "1mo"))]
+    else:
+        tries = [("yahoo", lambda: yahoo(s["yahoo"], "1mo"))] + (
+            [("kis", lambda: kis(s["kis"], "M"))] if have_kis else [])
     for name, fn in tries:
         try:
-            m = _monthly(fn())
-            log.append(f"{s['key']} 월봉 {name}: {len(m)}개 {m[0][0] if m else '-'}~{m[-1][0] if m else '-'}")
-            if len(m) > 24 and m[-1][0] >= fresh:
+            m = [x for x in _monthly(fn()) if x[0] >= s["start"]]
+            span = _span(m[0][0], m[-1][0]) if m else 0
+            ok = len(m) > 24 and m[-1][0] >= fresh and len(m) >= 0.97 * span
+            log.append(f"{s['key']} 월봉 {name}: {len(m)}개/{span}달 {m[0][0] if m else '-'}~{m[-1][0] if m else '-'}"
+                       f"{'' if ok else ' (안 씀)'}")
+            if ok:
                 monthly_cands.append((name, m))
         except Exception as e:  # noqa: BLE001
             log.append(f"{s['key']} 월봉 {name} 실패: {str(e)[:160]}")
     if not monthly_cands:
         return None
-    # 가장 오래된 기록부터 있는 것. 같으면 위 순서(야후 → 네이버 → 한투).
+    # 가장 오래된 기록부터 있는 것 (min은 같으면 앞 순서를 고른다)
     mname, monthly = min(monthly_cands, key=lambda x: x[1][0][0])
+    if monthly[0][0] != s["start"]:
+        log.append(f"{s['key']} 월봉 시작 {monthly[0][0]} (아티팩트는 {s['start']})")
 
     # 주봉: 국내는 KRX 종가인 한투 → 네이버 → 야후, 미국은 야후 → 한투
     wtries = []
