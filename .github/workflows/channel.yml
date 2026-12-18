@@ -29,12 +29,13 @@ jobs:
         run: python -u -m tools.channel_data --out site
       - name: 게시 (채널 데이터와 페이지만)
         run: |
-          mkdir -p site/channel
+          mkdir -p site/channel site/vendor
           cp -r docs/channel/. site/channel/
+          cp docs/vendor/d3-* site/vendor/
           cd site
           git config user.name "claude-screener-bot"
           git config user.email "claude-screener-bot@users.noreply.github.com"
-          git add channel
+          git add channel vendor
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "channel data $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
           git push origin gh-pages
