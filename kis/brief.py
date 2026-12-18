@@ -67,65 +67,110 @@ def _w(x) -> str:
     return "-" if x is None else f"{x:,.0f}"
 
 
+# 텔레그램 글은 parse_mode=HTML 로 보낸다 (screener.telegram.send). 섹션 제목은 <b>, 항목은 • 한 줄, 섹션 사이 빈 줄 하나.
+def _e(x) -> str:
+    from html import escape
+    return escape(str(x if x is not None else "-"), quote=False)
+
+
+def _b(x: str) -> str:
+    return f"<b>{x}</b>"
+
+
+def _link(site: str) -> list[str]:
+    if not site:
+        return []
+    from html import escape
+    shown = site.split("://", 1)[-1].rstrip("/")
+    return ["", f'🔗 <a href="{escape(site)}">{escape(shown)}</a>']
+
+
+def _fit(lines: list[str]) -> str:
+    """4000자 안으로. 태그는 한 줄 안에서 닫히므로 줄 단위로 자르면 HTML이 깨지지 않는다."""
+    text = "\n".join(lines)
+    if len(text) <= 4000:
+        return text
+    out, n = [], 0
+    for ln in lines:
+        if n + len(ln) + 1 > 3980:
+            break
+        out.append(ln)
+        n += len(ln) + 1
+    return "\n".join(out) + "\n…"
+
+
+def _pct(x) -> str:
+    return f"{x:g}%" if isinstance(x, (int, float)) else f"{x}%"
+
+
 def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
-    """저녁 스캔 요약 (텔레그램 한 통, 4096자 안)."""
+    """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
     wd = "월화수목금토일"
     import datetime as dt
     day = dt.date.fromisoformat(d)
-    lines = ["🤖 Claude 스크리너", f"📊 {day.month}/{day.day}({wd[day.weekday()]}) 장 마감 스캔"]
+    lines = [f"🤖 {_b(f'Claude 스크리너 · {day.month}/{day.day}({wd[day.weekday()]}) 마감')}", ""]
     rg = regime(rep)
     if rg:
-        lines.append(" · ".join(f"{MKT.get(m, m)} {g['state']}(비중 {int((g['size'] or 0) * 100)}%)" for m, g in rg.items()))
+        lines.append(_b("시장") + " " + " · ".join(f"{MKT.get(m, m)} {_e(g['state'])} {int((g['size'] or 0) * 100)}%"
+                                                 for m, g in rg.items()))
         hh = [(m, g["health"]) for m, g in rg.items() if g.get("health")]
         if hh:
-            lines.append("체력 " + " · ".join(f"{MKT.get(m, m)} 양호 {h['good']}·약화 {h['weak']}/{h['n']}" for m, h in hh))
+            ns = {h["n"] for _, h in hh}
+            tail = f" (/{ns.pop()})" if len(ns) == 1 else ""
+            lines.append(_b("체력") + " " + " · ".join(
+                f"{MKT.get(m, m)} 양호 {h['good']}·약화 {h['weak']}" + ("" if tail else f"/{h['n']}") for m, h in hh) + tail)
 
     bo = breakouts(rep)
-    lines += ["", f"🚀 오늘 돌파 {len(bo)}종목"]
-    if not bo:
-        lines.append("없음")
-    for b in bo[:12]:
-        lines.append(f"· {b['name']} ({MKT.get(b['market'], '')}) {b['tier']} {b['rank']}위 · {b['setup']}"
-                     f"\n   진입 {_w(b['entry'])} 손절 {_w(b['stop'])} (−{b['stop_pct']}%)")
-    if len(bo) > 12:
-        lines.append(f"…외 {len(bo) - 12}종목")
+    pk = picks(rep)
+    lines.append(f"{_b('돌파')} {len(bo) or '없음'} · {_b('픽')} {len(pk) or '없음'}")
+
+    if bo:
+        lines += ["", _b(f"🚀 오늘 돌파 {len(bo)}종목")]
+        for b in bo[:12]:
+            lines.append(f"• {_b(_e(b['name']))} {MKT.get(b['market'], '')} {b['tier']} {b['rank']}위 · {_e(b['setup'])}")
+            lines.append(f"   진입 {_w(b['entry'])} · 손절 {_w(b['stop'])} (−{b['stop_pct']}%)")
+        if len(bo) > 12:
+            lines.append(f"…외 {len(bo) - 12}종목")
 
     bc = rep.get("breakout_check") or {}
     done = [x for x in bc.get("items") or [] if x.get("status") in ("실패", "유지")]
     if done:
         fd = bc["from_date"]
-        lines += ["", f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 다음 날 종가 확인: {len(done)}종목 중 실패 {sum(x['status'] == '실패' for x in done)}"]
+        lines += ["", _b(f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 다음 날 종가 확인")
+                  + f" {len(done)}종목 중 실패 {sum(x['status'] == '실패' for x in done)}"]
         for x in done:
             mark = "❌ 실패" if x["status"] == "실패" else "✅ 유지"
-            lines.append(f"· {x['name']} {mark} · 종가 {_w(x['next_close'])} / 기준선 {_w(x['level'])} ({x['gap_pct']:+.1f}%)")
+            lines.append(f"• {_e(x['name'])} {mark} · 종가 {_w(x['next_close'])} / 기준선 {_w(x['level'])} ({x['gap_pct']:+.1f}%)")
+
+    if pk:
+        lines += ["", _b(f"⭐ 오늘 픽 {len(pk)}")]
+        if any(p.get("bear") for p in pk):
+            lines.append("⚠️ 지수 200일선 아래 (하락장): 진입은 하되 손절 엄수")
+        for p in pk:
+            tag = "·".join(p["kinds"]) or "-"
+            lines.append(f"{p['rank']}. {_b(_e(p['name']))} {p['score']}점 {_e(p['grade'])} · {tag}"
+                         + (" · ⚠️하락장" if p.get("bear") else ""))
+            lines.append(f"   진입 {_w(p['entry'])} · 손절 {_w(p['stop'])}"
+                         + (f" · 청산 10일선 {_w(p['exit_ma10'])} 아래" if p.get("exit_ma10") is not None else ""))
+            extra = []
+            if p.get("sector_tier"):
+                extra.append(f"{_e(p['sector'])} {_e(p['sector_tier'])}")
+            sq = p.get("squeeze")
+            if sq:
+                extra.append(f"🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%")
+            if extra:
+                lines.append("   " + " · ".join(extra))
 
     ss = sectors(sec)
     if ss:
-        lines += ["", "🏭 주도 업종 (1·3개월 강도)"]
+        lines += ["", _b("🏭 주도 업종") + " (1·3개월 강도)"]
         for m, v in ss.items():
-            names = ", ".join(r["name"] + (f"↑{r['rank_prev'] - r['rank']}" if (r.get("rank_prev") or r["rank"]) - r["rank"] >= 3 else "")
+            names = ", ".join(_e(r["name"]) + (f"↑{r['rank_prev'] - r['rank']}" if (r.get("rank_prev") or r["rank"]) - r["rank"] >= 3 else "")
                               for r in v["leaders"])
-            lines.append(f"{MKT.get(m, m)}: {names or '-'}")
-
-    pk = picks(rep)
-    lines += ["", f"⭐ 오늘 픽 {len(pk)}"]
-    if any(p.get("bear") for p in pk):
-        lines.append("⚠️ 지수 200일선 아래 (하락장): 진입은 하되 손절 엄수")
-    if not pk:
-        lines.append("없음 (조건 통과 종목 없음)")
-    for p in pk:
-        tag = "·".join(p["kinds"]) or "-"
-        st = f" · {p['sector']} {p['sector_tier']}" if p.get("sector_tier") else ""
-        sq = p.get("squeeze")
-        sq = f" · 🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%" if sq else ""
-        lines.append(f"{p['rank']}. {p['name']} {p['score']}점 {p['grade']} · {tag}{st}{sq}"
-                     f"\n   진입 {_w(p['entry'])} 손절 {_w(p['stop'])} · 청산 10일선 {_w(p['exit_ma10'])} 아래"
-                     + (" · ⚠️하락장" if p.get("bear") else ""))
-    if site:
-        lines += ["", site]
-    text = "\n".join(lines)
-    return text if len(text) <= 4000 else text[:3990] + "\n…"
+            lines.append(f"• {MKT.get(m, m)}: {names or '-'}")
+    lines += _link(site)
+    return _fit(lines)
 
 
 # ---------------- 금요일 주간 요약 ----------------
@@ -134,55 +179,72 @@ def _md(d: str | None) -> str:
 
 
 def _eok(v) -> str:
-    return "-" if v is None else f"{v / 100:+,.0f}억"
+    return "-" if v is None else f"{v / 100:,.0f}억"
+
+
+def _by_date(xs: list[dict], key: str, per_line: int = 3) -> list[str]:
+    """날짜별(최근 먼저)로 묶어 • 한 줄씩. 한 날짜에 종목이 많으면 per_line개씩 다음 줄로 이어 쓴다."""
+    out = []
+    for d in sorted({x.get(key) for x in xs}, key=lambda d: d or "", reverse=True):
+        names = [_e(x["name"]) for x in xs if x.get(key) == d]
+        for i in range(0, len(names), per_line):
+            head = f"• {_md(d)} " if i == 0 else "   "
+            out.append(head + ", ".join(names[i:i + per_line]))
+    return out
 
 
 def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: dict | None, site: str = "") -> str:
     """week: 이번 주 스캔 날짜들(오름차순). track: track.json, sec: 오늘 업종 저장분, flows: 오늘 수급 저장분(cum5)."""
     lo, hi = week[0], week[-1]
     inw = lambda d: bool(d) and lo <= d <= hi  # noqa: E731
-    lines = ["🤖 Claude 스크리너", f"📅 {_md(lo)}~{_md(hi)} 주간 요약 (스캔 {len(week)}일)"]
+    lines = [f"🤖 {_b(f'Claude 스크리너 · 주간 {_md(lo)}~{_md(hi)}')} ({len(week)}일)", ""]
 
     recs = [x for x in (track or {}).get("records", []) if x.get("tier") == "픽"]
     new = [x for x in recs if inw(x.get("date"))]
     wins = [x for x in recs if inw(x.get("win_date"))]
     stops = [x for x in recs if x.get("status") == "패" and inw(x.get("exit_date"))]
     expired = [x for x in recs if x.get("status") == "만기" and inw(x.get("exit_date"))]
-    lines += ["", f"📈 이번 주 픽 {len({x['code'] for x in new})}종목"]
-    lines.append(f"2R 도달 {len(wins)} · 손절 {len(stops)} · 20일 만기 {len(expired)}")
-    for tag, xs, key in (("✅ 2R", wins, "win_date"), ("❌ 손절", stops, "exit_date")):
-        if xs:
-            lines.append(f"{tag}: " + ", ".join(f"{x['name']}({_md(x.get(key))})" for x in xs[:8]) + (" …" if len(xs) > 8 else ""))
     opn = [x for x in recs if x.get("status") == "진행중"]
     wait = [x for x in recs if x.get("status") == "대기중"]
-    lines.append(f"보유 중 {len(opn)} · 진입 전 {len(wait)}")
+
     m = (((track or {}).get("groups") or {}).get("픽") or {}).get("all") or {}
     if m.get("n"):
-        lines.append(f"누적 실제 승률 {m['win_rate']}% ({m['n']}건{', 표본 적음' if m.get('small') else ''}, 기준 {track.get('line', 30)}%)")
+        lines.append(f"{_b('실제 승률')} {_pct(m['win_rate'])} ({m['n']}건) · 기준 {_pct(track.get('line', 30))}"
+                     + (" ⚠ 표본 적음" if m.get("small") else ""))
+    summ = [f"{_b('이번 주 픽')} {len({x['code'] for x in new})}", f"2R {len(wins)}", f"손절 {len(stops)}"]
+    if expired:
+        summ.append(f"만기 {len(expired)}")
+    summ.append(f"보유 {len(opn)}")
+    if wait:
+        summ.append(f"진입 전 {len(wait)}")
+    lines.append(" · ".join(summ))
+
+    for tag, xs, key in (("✅ 2R 도달", wins, "win_date"), ("❌ 손절", stops, "exit_date"), ("⏱ 20일 만기", expired, "exit_date")):
+        if xs:
+            lines += ["", _b(tag)] + _by_date(xs, key)
 
     if sec and sec.get("markets"):
-        lines += ["", "🏭 업종 (이번 주 강도 순위 변화)"]
+        ch_lines = []
         for mk, v in sec["markets"].items():
             rows = [r for r in v.get("sectors") or [] if r.get("rank")]
-            lead = [r["name"] for r in sorted(rows, key=lambda r: r["rank"]) if r.get("tier") == "주도"][:5]
             ch = sorted((r for r in rows if r.get("rank_prev")), key=lambda r: r["rank_prev"] - r["rank"], reverse=True)
-            up = [f"{r['name']} {r['rank_prev']}→{r['rank']}" for r in ch if r["rank_prev"] - r["rank"] >= 3][:3]
-            dn = [f"{r['name']} {r['rank_prev']}→{r['rank']}" for r in ch[::-1] if r["rank"] - r["rank_prev"] >= 3][:3]
-            lines.append(f"{MKT.get(mk, mk)} 주도: {', '.join(lead) or '-'}")
+            up = [f"{_e(r['name'])} {r['rank_prev']}→{r['rank']}" for r in ch if r["rank_prev"] - r["rank"] >= 3][:3]
+            dn = [f"{_e(r['name'])} {r['rank_prev']}→{r['rank']}" for r in ch[::-1] if r["rank"] - r["rank_prev"] >= 3][:3]
             if up:
-                lines.append(f"  ▲ {', '.join(up)}")
+                ch_lines.append(f"• {MKT.get(mk, mk)} ▲ {', '.join(up)}")
             if dn:
-                lines.append(f"  ▼ {', '.join(dn)}")
+                ch_lines.append(f"• {MKT.get(mk, mk)} ▼ {', '.join(dn)}")
+        lines += ["", _b("🏭 업종 순위 변화")] + (ch_lines or ["• 큰 변화 없음"])
 
     cum = (flows or {}).get("cum5") or {}
     if cum.get("lists"):
-        lines += ["", f"💰 5일 누적 순매수 상위 ({_md(cum.get('from'))}~{_md(cum.get('to'))})"]
+        fl = []
         for mk in ("KOSPI", "KOSDAQ"):
             for w, wn, col in (("foreign", "외국인", "foreign_amt"), ("inst", "기관", "inst_amt")):
                 L = cum["lists"].get(f"{w}_{mk}") or []
                 if L:
-                    lines.append(f"{MKT[mk]} {wn}: " + ", ".join(f"{x['name']} {_eok(x.get(col))}" for x in L[:5]))
-    if site:
-        lines += ["", site]
-    text = "\n".join(lines)
-    return text if len(text) <= 4000 else text[:3990] + "\n…"
+                    fl.append(f"• {MKT[mk]} {wn}: " + ", ".join(f"{_e(x['name'])} {_eok(x.get(col))}" for x in L[:3]))
+        if fl:
+            lines += ["", _b("💰 5일 순매수 상위") + f" ({_md(cum.get('from'))}~{_md(cum.get('to'))})"] + fl
+    lines += _link(site)
+    return _fit(lines)
