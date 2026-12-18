@@ -11,6 +11,25 @@ def sma(s: pd.Series, n: int) -> pd.Series:
     return s.rolling(n).mean()
 
 
+def swing_lows(low, k: int = 5) -> list[tuple[int, float, int]]:
+    """스윙 저점: 좌우 k봉 중 가장 낮은 저점. (위치, 값, 확정 위치 = 위치 + k). 확정 전에는 쓰지 않는다."""
+    a = np.asarray(low, float)
+    out = []
+    for j in range(k, len(a) - k):
+        if a[j] == a[j - k:j + k + 1].min():
+            out.append((j, float(a[j]), j + k))
+    return out
+
+
+def choch_level(low, upto: int, k: int = 5) -> float | None:
+    """upto 위치까지 확정된 마지막 스윙 저점 (CHoCH 기준선: 종가가 이 아래면 상승 구조가 깨짐)."""
+    ref = None
+    for _, v, cf in swing_lows(low, k):
+        if cf <= upto:
+            ref = v
+    return ref
+
+
 def atr(df: pd.DataFrame, n: int = 14) -> pd.Series:
     pc = df["close"].shift()
     tr = pd.concat([df["high"] - df["low"], (df["high"] - pc).abs(), (df["low"] - pc).abs()], axis=1).max(axis=1)

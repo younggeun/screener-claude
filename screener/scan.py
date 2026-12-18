@@ -15,7 +15,7 @@ import pandas as pd
 
 from . import config as C
 from . import data, evidence, fundamentals, health, patterns
-from .indicators import adr_pct, safe, sma, weighted_return
+from .indicators import choch_level, adr_pct, safe, sma, weighted_return
 from .regime import regime
 
 try:                                   # 한투 업종 강도 (키가 없으면 None → 업종 점수 0)
@@ -181,6 +181,10 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     s["exit_ma10"] = round(float(sma(c, 10).iloc[-1]))
     s["bear_market"] = bool(ctx["regimes"][meta["market"]].get("below200"))
     s["squeeze"] = squeeze(df)
+    # 비교용 두 번째 청산: CHoCH 5봉 = 마지막 확정 스윙 저점. 종가가 이 아래면 다음 날 시가 (새 스윙 저점이 생기면 올림)
+    lo = df["low"].iloc[-130:].to_numpy(float)
+    ch = choch_level(lo, len(lo) - 1, 5)
+    s["exit_choch"] = round(ch) if ch is not None else None
     return s
 
 

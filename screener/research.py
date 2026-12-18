@@ -32,7 +32,9 @@ from . import data, scan
 from .indicators import adr_pct, sma
 
 COST = B.COST
-EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10", "t1", "t3", "r1_5", "r15_5")
+EXITS = ("r3", "r2", "r3_10", "be_r3", "half", "ma10", "t1", "t3", "r1_5", "r15_5",
+         "ma10_60", "ma20", "ch2c", "ch3c", "ch5c", "ch3i", "psh")
+STRUCT = ("ma10_60", "ma20", "ch2c", "ch3c", "ch5c", "ch3i", "psh")   # 스윙 구조 청산 비교 (60일 보유 한도)
 SHORT = ("t1", "t3", "r1_5", "r15_5")   # 단타: 다음날 종가 · 3일 종가 · 1R/5일 · 1.5R/5일 (모두 손절 포함)
 G = B.G
 
@@ -82,9 +84,68 @@ def exits(df: pd.DataFrame, ma10: pd.Series, i: int, stop0: float) -> dict | Non
             return None
         return got + rest * R(c[i + hold])
 
+    def pivots(kk, kind):
+        """스윙 저점/고점: 좌우 kk봉 중 극값. (봉 위치, 값, 확정일=위치+kk). 확정 전엔 쓰지 않음 (미래 참조 없음)."""
+        a = l if kind == "low" else h
+        lo, hi = max(kk, i - 120), min(n - kk, i + 62)
+        out = []
+        for j in range(lo, hi):
+            w = a[j - kk:j + kk + 1]
+            if (a[j] == w.min()) if kind == "low" else (a[j] == w.max()):
+                out.append((j, a[j], j + kk))
+        return out
+
+    def choch(kk, close_based=True, hold=60):
+        """CHoCH: 상승 구조의 마지막 스윙 저점(HL)을 깨면 청산. 새 스윙 저점이 확정될 때마다 기준을 올림."""
+        piv = pivots(kk, "low")
+        ref, pi = None, 0
+        while pi < len(piv) and piv[pi][2] <= i:            # 진입 전 확정된 마지막 스윙 저점
+            ref = piv[pi][1]
+            pi += 1
+        for k in range(i + 1, min(i + 1 + hold, n)):
+            if l[k] <= stop:
+                return R(min(stop, o[k]) if k > i + 1 else stop), k - i
+            if ref is not None and ref > stop:
+                if close_based and c[k] < ref:
+                    return (R(o[k + 1]), k - i) if k + 1 < n else (None, 0)
+                if not close_based and l[k] < ref:
+                    return R(min(ref, o[k]) if k > i + 1 else ref), k - i
+            while pi < len(piv) and piv[pi][2] <= k:          # 오늘 확정된 새 스윙 저점 → 기준 올림 (내리진 않음)
+                ref = piv[pi][1] if ref is None else max(ref, piv[pi][1])
+                pi += 1
+        return (None, 0) if i + hold >= n else (R(c[i + hold]), hold)
+
+    def ma_trail(ma, hold=60):
+        m = ma
+        for k in range(i + 1, min(i + 1 + hold, n)):
+            if l[k] <= stop:
+                return R(min(stop, o[k]) if k > i + 1 else stop), k - i
+            if c[k] < m[k]:
+                return (R(o[k + 1]), k - i) if k + 1 < n else (None, 0)
+        return (None, 0) if i + hold >= n else (R(c[i + hold]), hold)
+
+    def prev_swing_high(hold=60):
+        """이전 스윙 고점 익절: 진입가 위에 있는 가장 가까운 과거 스윙 고점(5봉)에서 매도, 없으면 10일선 추적."""
+        tgt = [v for j, v, cf in pivots(5, "high") if cf <= i and v > e * 1.02]
+        if not tgt:
+            return ma_trail(m10, hold)
+        t = min(tgt)
+        for k in range(i + 1, min(i + 1 + hold, n)):
+            if l[k] <= stop:
+                return R(min(stop, o[k]) if k > i + 1 else stop), k - i
+            if h[k] >= t:
+                return R(max(t, o[k]) if k > i + 1 else t), k - i
+            if c[k] < m10[k]:
+                return (R(o[k + 1]), k - i) if k + 1 < n else (None, 0)
+        return (None, 0) if i + hold >= n else (R(c[i + hold]), hold)
+
+    m20 = pd.Series(c).rolling(20).mean().to_numpy()
+    st_ = {"ma10_60": ma_trail(m10), "ma20": ma_trail(m20), "ch2c": choch(2), "ch3c": choch(3), "ch5c": choch(5),
+           "ch3i": choch(3, False), "psh": prev_swing_high()}
     out = {"r3": target(3, 20), "r2": target(2, 20), "r3_10": target(3, 10), "be_r3": target(3, 20, True),
            "half": trail(True), "ma10": trail(False), "stop_pct": round(sp, 2),
-           "t1": target(99, 1), "t3": target(99, 3), "r1_5": target(1, 5), "r15_5": target(1.5, 5)}
+           "t1": target(99, 1), "t3": target(99, 3), "r1_5": target(1, 5), "r15_5": target(1.5, 5),
+           **{k: v[0] for k, v in st_.items()}, **{f"d_{k}": v[1] for k, v in st_.items()}}
     if any(out[k] is None for k in EXITS):
         return None
     # 겹침 판단용: r3 규칙이 끝난 날 (backtest와 같은 기준)
@@ -400,6 +461,11 @@ def stats(t: pd.DataFrame) -> dict:
     for k in EXITS:
         out[k] = round(float(t[k].mean()), 3)
     out["win_r3"] = round(float((t["r3"] > 0).mean() * 100), 1)
+    for k in ("ma10_60", "ch3c", "ma20"):
+        if k in t:
+            out[f"win_{k}"] = round(float((t[k] > 0).mean() * 100), 1)
+            out[f"big_{k}"] = round(float((t[k] >= 3).mean() * 100), 1)        # 3R 이상 큰 수익 비율
+            out[f"days_{k}"] = float(t[f"d_{k}"].median())
     out["win_half"] = round(float((t["half"] > 0).mean() * 100), 1)
     return out
 
@@ -443,6 +509,8 @@ def summarize(rows: list[dict]) -> dict:
     strat = {k: stats(g) | {"per_year_n": {y: int((g["date"].str[:4] == y).sum()) for y in yrs},
                             "per_year_ma10": {y: round(float(g[g["date"].str[:4] == y]["ma10"].mean()), 3) for y in yrs
                                               if (g["date"].str[:4] == y).any()},
+                            "per_year_struct": {y: {k: round(float(g[g["date"].str[:4] == y][k].mean()), 3) for k in STRUCT}
+                                                for y in yrs if (g["date"].str[:4] == y).any()},
                             "per_year_r3": {y: round(float(g[g["date"].str[:4] == y]["r3"].mean()), 3) for y in yrs
                                             if (g["date"].str[:4] == y).any()},
                             "by_method": {m: stats(x) for m, x in g.groupby("method") if len(x) >= 20},
