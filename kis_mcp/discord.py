@@ -284,8 +284,9 @@ class Poster:
         return f"https://discord.com/channels/{self.guild}/{thread}" if self.guild else ""
 
     def post(self, code: str, name: str, content: str, image: bytes | None = None,
-             author: str = "Claude", new_post: bool = False) -> dict:
+             author: str = "Claude", new_post: bool = False, details: str = "") -> dict:
         chunks = split_content(content)
+        followups = chunks[1:] + (split_content(details) if details.strip() else [])
         if not chunks[0] and not image:
             raise DiscordError("본문이나 그림 중 하나는 있어야 해요")
         notes: list[str] = []
@@ -313,11 +314,27 @@ class Poster:
                 except DiscordError as e:
                     notes.append(f"글은 올라갔지만 종목 목록을 못 고쳤어요: {e}")
             sent = 1
-            for part in chunks[1:]:
-                self._ok(self._send(part, thread_id=thread, username=author), "이어지는 본문")
+            for part in followups:
+                try:
+                    self._ok(self._send(part, thread_id=thread, username=author), "이어지는 본문")
+                except DiscordError as error:
+                    if not details.strip():
+                        raise
+                    notes.append(f"요약은 게시됐어요. 이어지는 메시지의 게시 여부를 확인한 뒤 필요한 부분만 올려 주세요: {error}")
+                    break
                 sent += 1
         out = {"action": action, "title": f"{name} ({code})", "thread_id": thread, "messages": sent,
                "image": bool(image), "url": self._jump(thread)}
+        if details.strip():
+            out["message_id"] = first.get("id")
+            out["messages_expected"] = 1 + len(followups)
+            out["publication_status"] = "posted" if sent == out["messages_expected"] else "partial"
+            if image:
+                out["attachment_id"] = next((item.get("id") for item in first.get("attachments", [])
+                                             if item.get("filename", "").startswith(f"{code}.")), None)
+                if not out["attachment_id"]:
+                    out["publication_status"] = "partial"
+                    notes.append("게시 응답에서 차트 첨부를 확인하지 못했어요.")
         if notes:
             out["notes"] = notes
         return out
