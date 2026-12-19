@@ -741,11 +741,12 @@ async def market_brief() -> dict:
 # ---------- 디스코드 포럼 게시 ----------
 @mcp.tool()
 async def discord_post(code: str, name: str, content: str, image_id: str = "", svg: str = "",
-                       author: str = "Claude", new_post: bool = False) -> dict:
+                       author: str = "Claude", new_post: bool = False, details: str = "") -> dict:
     """분석 글을 디스코드 포럼 채널에 올린다. 사용자가 "올려"라고 했을 때만 부른다.
     종목마다 포럼 글 하나: 그 종목 글이 있으면 새 메시지로 달아 포럼 맨 위로 올리고, 없으면 '종목명 (코드)' 글을 새로 세운다.
     code: 국내 6자리(005930) 또는 미국 티커(AAPL). name: 종목명(글 제목에 씀).
     content: 본문 마크다운. 2000자가 넘으면 줄 단위로 나눠 이어 올린다.
+    details: 선택. 요약과 그림 뒤에 같은 종목 글의 별도 메시지로 세부 매매 조건을 이어 붙인다.
     그림(가격 레벨 지도)은 둘 중 하나로 붙인다:
       image_id = discord_image_slot로 받은 칸에 PNG/JPG를 올린 뒤 그 id (가볍다. 셸에서 서버 주소로 나갈 수 있을 때)
       svg = 레벨 지도 SVG 원문. 서버가 PNG(2배)로 바꿔 붙인다 (셸에서 서버로 못 올릴 때)
@@ -763,7 +764,7 @@ async def discord_post(code: str, name: str, content: str, image_id: str = "", s
 
     def go():
         image = dc.take_slot(image_id.strip()) if image_id.strip() else (dc.render_svg(svg) if svg.strip() else None)
-        return dc.poster.post(c, name, content, image=image, author=author, new_post=new_post)
+        return dc.poster.post(c, name, content, image=image, author=author, new_post=new_post, details=details)
 
     try:
         return await anyio.to_thread.run_sync(go)
