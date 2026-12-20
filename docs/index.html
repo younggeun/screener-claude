@@ -427,9 +427,8 @@ footer p{margin:4px 0}
 <nav class="tabs wrap" aria-label="보기">
   <div class="seg" role="tablist">
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
-    <button role="tab" data-t="watch" aria-selected="false">관심<span class="n" id="n-watch"></span></button>
-    <button role="tab" data-t="near" aria-selected="false">다음 순위<span class="n" id="n-near"></span></button>
-    <button role="tab" data-t="mine" aria-selected="false">내 관종<span class="n" id="n-mine"></span></button>
+    <button role="tab" data-t="cand" aria-selected="false">후보<span class="n" id="n-cand"></span></button>
+    <button role="tab" data-t="mine" aria-selected="false">★ 담은 종목<span class="n" id="n-mine"></span></button>
     <button role="tab" data-t="flow" aria-selected="false">수급</button>
     <button role="tab" data-t="sector" aria-selected="false">업종</button>
     <button role="tab" data-t="wr" aria-selected="false">승률</button>
@@ -479,7 +478,7 @@ function head(){
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
   const t=g?` · ${+g[1]}월 ${+g[2]}일 ${g[3]} 갱신`:'';
   $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${R.near?` · 다음 순위 ${nearN()}`:''}${R.below&&R.below.length?` · 기준 미달 ${R.below.length}`:''}${t}`;
-  $('#n-picks').textContent=R.picks.length; $('#n-watch').textContent=R.watch.length; $('#n-near').textContent=R.near?nearN():''; wlSave();
+  $('#n-picks').textContent=R.picks.length; $('#n-cand').textContent=R.watch.length+(R.near?nearN():0)+((R.below||[]).length); wlSave();
   $('#regime').innerHTML=['KOSPI','KOSDAQ'].map(m=>{const x=R.regime[m];if(!x)return'';
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
     return `<div class="mkt"><div class="state st-${x.state}">${x.state}<span>${m==='KOSPI'?'코스피':'코스닥'}</span></div>
@@ -628,7 +627,7 @@ function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.cha
   return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
 const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
 const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 바꿔 봤어요. 왼쪽 숫자는 원래 점수 순위예요. 값이 없는 종목은 맨 아래에 둬요.</p>`;
-function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 다음 순위 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
+function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
 /* 1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목. 매수 대상 아님 (점수·주수·손절 없음, 텔레그램·승률 채점 제외) */
 let belowOpen=(()=>{try{return localStorage.getItem('below')==='1'}catch(e){return false}})();
@@ -717,7 +716,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below'){belowOpen=e.target.open;try{localStorage.setItem('below',belowOpen?'1':'0')}catch(x){}}if(e.target.id==='nearbox'){nearOpen=e.target.open;try{localStorage.setItem('nearbox',nearOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below'){belowOpen=e.target.open;try{localStorage.setItem('below',belowOpen?'1':'0')}catch(x){}}if(e.target.id==='watchbox'){watchOpen=e.target.open;try{localStorage.setItem('watchbox',watchOpen?'1':'0')}catch(x){}}if(e.target.id==='nearbox'){nearOpen=e.target.open;try{localStorage.setItem('nearbox',nearOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -758,20 +757,26 @@ async function drawChart(det){
 }
 
 /* ---------- 관심 ---------- */
-function watch(){if(!R.watch.length)return empty('관심 종목이 없어요','');
-  return `${kleg()}${sortBar()}${sortNote()}<div class="list">${sorted(R.watch).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
+function watchList(){
+  return `<div class="list">${sorted(R.watch).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
    <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
    <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
    <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`).join('')}</div>`}
 
 /* ---------- 다음 순위 ---------- */
-function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
-  const bl=new Set((R.below||[]).map(p=>p.code)),N=R.near.filter(p=>!bl.has(p.code));
-  return (N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}<button type="button" class="foldend" data-fold="nearbox">▲ 다음 순위 접기</button></details>`:empty('다음 순위 종목이 없어요',''))+belowView()}
+/* 후보 = 관심(픽 다음 점수 순위) → 다음 순위 → 1.3 기준 미달. 정렬은 관심·다음 순위에 같이 적용 */
+let watchOpen=(()=>{try{return localStorage.getItem('watchbox')!=='0'}catch(e){return true}})();
+function cand(){const N=R.near?R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)):[];
+  if(!R.watch.length&&!N.length&&!(R.below||[]).length)return empty('후보 종목이 없어요','');
+  return `<p class="lead">오늘 픽 다음 순서예요. 관심(셋업이 있고 점수가 픽 다음) → 다음 순위(지켜볼 종목) → 1.3 기준 미달(매수 대상 아님) 순이에요.</p>
+  ${kleg()}${sortBar()}${sortNote()}
+  ${R.watch.length?`<details class="since nearbox" id="watchbox"${watchOpen?' open':''}><summary><b>관심</b><span class="sum">${R.watch.length}종목 · 셋업 있음, 점수 픽 다음</span></summary>${watchList()}<button type="button" class="foldend" data-fold="watchbox">▲ 관심 접기</button></details>`:''}
+  ${!R.near?'<p class="lead">다음 순위는 이 날짜 결과에 없어요.</p>':N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}<button type="button" class="foldend" data-fold="nearbox">▲ 다음 순위 접기</button></details>`:''}
+  ${belowView()}`}
 let nearOpen=(()=>{try{return localStorage.getItem('nearbox')==='1'}catch(e){return false}})();
 function nearList(N){
-  return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
-  ${kleg()}${sortBar(true)}${sortNote()}<div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'N')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
+  return `<p class="lead">관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
+  <div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'N')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
    ${(p.leader||(p.methods||[]).length||p.squeeze)?`<div class="tags">${kbadges(p.kinds||[])}${sqTag(p)}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
@@ -937,7 +942,7 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='watch'?watch():tab==='near'?near():tab==='mine'?mineView():tab==='flow'?flowView():tab==='sector'?sectorView():tab==='wr'?wrView():tab==='arena'?arena():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?flowView():tab==='sector'?sectorView():tab==='wr'?wrView():tab==='arena'?arena():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
