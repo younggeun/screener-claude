@@ -3,7 +3,7 @@
 미너비니(트렌드 템플릿·VCP) · 오닐(CAN SLIM·컵핸들·플랫베이스) · 쿨라메기(주도 모멘텀주 눌림·하이타이트 플래그·EP) ·
 와인스타인(30주선 위 2단계 돌파) · 터틀(55일 신고가)을 한 번에 스캔하고, 시장 국면(오닐의 M)과 손절폭(최대 8%)으로 걸러 하루 10개만 보여준다.
 
-- 매 거래일 16:45 KST GitHub Actions 실행 (`.github/workflows/scan.yml`), 결과는 같은 저장소 gh-pages 브랜치 → GitHub Pages
+- 매 거래일 16:47 KST 실행: GitHub 예약이 몇 시간씩 늦어서 `scan-wake.yml`이 낮에 미리 떠 있다가 16:47에 `scan.yml`을 부름 (16:45·18:15·20:30 예약은 예비). 결과는 같은 저장소 gh-pages 브랜치 → GitHub Pages
 - 공개 저장소면 Actions 시간 무제한, 토큰·Secret 불필요
 - 데이터: 한투(KIS) 일봉(KRX 종가·수정주가, 키 없거나 실패하면 네이버 일봉), 종목 목록 FinanceDataReader → 네이버, 실적·수급은 후보 종목만 네이버 금융
   - 네이버 일봉은 넥스트레이드 시간외 거래가 섞여 종가가 KRX 공식 종가와 대부분 날짜에서 다르다 (평균 0.9%, 최대 약 4%). 그래서 2026-12-17부터 한투를 먼저 쓴다. 리포트 `price_source`에 출처별 건수
@@ -58,6 +58,8 @@ python -m screener.scan --out site --force   # 한투 키(KIS_APP_KEY/SECRET) �
 - `screener_today(date, tier, limit, loss_budget=0, cost_pct=0.25)`: 픽마다 `checks`(통과·실패·모름 개수와 실패·모름 조건), `breakout`, `breakout_followup`, `sizing`. 날짜를 비우면 `breakout_live`로 오늘 장중 가격의 기준선 위·아래를 미리 보여 줌(확정은 저녁 스캔의 종가)
 - `screener_stock(code, date, loss_budget=0, cost_pct=0.25)`: `detail.checklist` 전체와 `breakout_followup`, `sizing`
 - 주수 = floor(손실 한도 / (|진입 − 손절| + 진입 × 왕복 비용%)). 손실 한도는 기본값 없음(0이면 계산 안 함), 왕복 비용 기본 0.25%(백테스트 가정), 고정 수수료 없음
+- 디스코드 포럼 게시 `discord_post`: 자세한 건 `KIS.md`의 '디스코드 포럼 게시'
+- Claude 전용 Slack 봇 게시 `slack_bot_post`·`slack_bot_health`: 자세한 건 `KIS.md`의 'Claude 전용 Slack 봇'
 
 ## 페이지 (`docs/`)
 - 오늘 픽 위 '주수 계산'에 손실 한도·왕복 비용을 넣으면 카드마다 주수·투입 금액·손절 시 손실이 나옴 (입력값은 그 기기 localStorage에만)

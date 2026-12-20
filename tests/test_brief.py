@@ -36,9 +36,11 @@ def test_sectors_leaders_laggards_rising():
 
 def test_telegram_text_has_three_parts():
     t = brief.telegram_text(_rep(), _sec(), "https://x")
-    assert t.startswith("🤖 Claude 스크리너\n")
+    assert t.startswith("🤖 <b>Claude 스크리너 · 12/17(목) 마감</b>\n\n")
+    assert "<b>돌파</b> 2 · <b>픽</b> 2" in t
     assert "오늘 돌파 2종목" in t and "주도 업종" in t and "오늘 픽 2" in t
-    assert "S2↑5" in t and "기계·장비 주도" in t and t.endswith("https://x")
+    assert "S2↑5" in t and "기계·장비 주도" in t and t.endswith('<a href="https://x">x</a>')
+    assert "\n\n\n" not in t                            # 섹션 사이 빈 줄은 하나
     assert len(brief.telegram_text(_rep(), None)) < 4000
 
 
@@ -74,10 +76,11 @@ def test_weekly_text_sections():
     flows = {"cum5": {"from": "2026-12-15", "to": "2026-12-19",
                       "lists": {"foreign_KOSPI": [{"name": "삼성전기", "foreign_amt": 103000.0}]}}}
     t = brief.weekly_text(["2026-12-15", "2026-12-16", "2026-12-18", "2026-12-19"], track, _sec(), flows, "https://x")
-    assert t.startswith("🤖 Claude 스크리너\n📅 12/15~12/19 주간 요약 (스캔 4일)")
-    assert "이번 주 픽 3종목" in t and "2R 도달 1 · 손절 1" in t
-    assert "에이(12/17)" in t and "비(12/18)" in t and "디" not in t
-    assert "S2 7→2" in t and "삼성전기 +1,030억" in t and "표본 적음" in t
+    assert t.startswith("🤖 <b>Claude 스크리너 · 주간 12/15~12/19</b> (4일)\n\n<b>실제 승률</b> 25%")
+    assert "<b>이번 주 픽</b> 3 · 2R 1 · 손절 1 · 보유 1" in t
+    assert "• 12/17 에이" in t and "• 12/18 비" in t and "디" not in t
+    assert "• 코스피 ▲ S2 7→2" in t and "삼성전기 1,030억" in t and "표본 적음" in t
+    assert "주도:" not in t                              # 주간 글엔 주도 업종 목록 없음
 
 
 def test_missing_alert_skips_when_report_or_holiday(tmp_path, monkeypatch):
@@ -106,7 +109,7 @@ def test_health_in_brief_and_telegram():
                                 "items": [{"label": "지수 추세", "value": "4/4", "sub": "", "state": "양호", "hist": [1, 2]}]}}}
     rg = brief.regime(rep)
     assert rg["KOSPI"]["health"]["good"] == 4 and "hist" not in rg["KOSPI"]["health"]["items"][0]
-    assert "체력 코스피 양호 4·약화 1/6" in brief.telegram_text(rep, None)
+    assert "<b>체력</b> 코스피 양호 4·약화 1 (/6)" in brief.telegram_text(rep, None)
 
 
 def test_telegram_breakout_followup():
@@ -114,4 +117,28 @@ def test_telegram_breakout_followup():
         {"name": "한국피아이엠", "status": "실패", "next_close": 91600, "level": 92000, "gap_pct": -0.43},
         {"name": "가", "status": "확인 전", "next_close": None, "level": 1, "gap_pct": None}]}}
     t = brief.telegram_text(rep, None)
-    assert "12/16 돌파 다음 날 종가 확인: 1종목 중 실패 1" in t and "한국피아이엠 ❌ 실패 · 종가 91,600 / 기준선 92,000 (-0.4%)" in t
+    assert "12/16 돌파 다음 날 종가 확인</b> 1종목 중 실패 1" in t and "한국피아이엠 ❌ 실패 · 종가 91,600 / 기준선 92,000 (-0.4%)" in t
+
+
+def test_telegram_html_escape_and_plain_fallback(monkeypatch):
+    from screener import telegram as tg
+    rep = _rep()
+    rep["picks"][0]["name"] = "A&B<우>"
+    t = brief.telegram_text(rep, None, "https://x/?a=1&b=2")
+    assert "A&amp;B&lt;우&gt;" in t and "A&B<우>" not in t and 'href="https://x/?a=1&amp;b=2"' in t
+    plain = tg._plain(t)
+    assert "A&B<우>" in plain and "<b>" not in plain and plain.endswith("🔗 https://x/?a=1&b=2")
+    calls = []
+
+    def fake(method, tok, **p):
+        calls.append(p)
+        return {"ok": "parse_mode" not in p, "description": "can't parse entities"}
+    monkeypatch.setattr(tg, "call", fake)
+    assert tg.send(t, "tok", "1", html=True)
+    assert calls[0]["parse_mode"] == "HTML" and "parse_mode" not in calls[1] and "<b>" not in calls[1]["text"]
+    assert tg._test_mark(t).startswith("🤖 <b>Claude 스크리너 [테스트] · ")
+
+
+def test_long_text_cut_on_line_boundary():
+    t = brief._fit(["<b>제목</b>"] + [f"• <b>종목{i}</b> 진입 1,000 · 손절 950" for i in range(400)])
+    assert len(t) <= 4000 and t.endswith("\n…") and t.count("<b>") == t.count("</b>")

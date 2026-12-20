@@ -47,15 +47,33 @@ def chat_id(tok: str) -> tuple[str | None, str]:
     return str(chats[-1]["id"]), "updates"
 
 
-def send(text: str, tok: str | None = None, cid: str | None = None) -> bool:
+def _plain(html_text: str) -> str:
+    import html
+    import re
+    t = re.sub(r'<a href="([^"]*)">[^<]*</a>', lambda m: html.unescape(m.group(1)), html_text)
+    return html.unescape(re.sub(r"</?b>", "", t))
+
+
+def send(text: str, tok: str | None = None, cid: str | None = None, html: bool = False) -> bool:
+    """html=True 면 parse_mode=HTML 로 보내고, 텔레그램이 서식을 못 읽으면 태그를 뺀 일반 글로 한 번 더 보낸다."""
     tok = tok or token()
     if not tok:
         return False
     cid = cid or chat_id(tok)[0]
     if not cid:
         return False
+    if html:
+        j = call("sendMessage", tok, chat_id=cid, text=text, parse_mode="HTML", disable_web_page_preview=True)
+        if j.get("ok"):
+            return True
+        print(f"[telegram] 서식 적용 실패 → 일반 글로 다시 보냄: {j.get('description')}")
+        text = _plain(text)
     j = call("sendMessage", tok, chat_id=cid, text=text, disable_web_page_preview=True)
     return bool(j.get("ok"))
+
+
+def _test_mark(text: str) -> str:
+    return text.replace("Claude 스크리너", "Claude 스크리너 [테스트]", 1)
 
 
 def mask(x: str) -> str:
@@ -114,7 +132,7 @@ def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
     text = telegram_text(rep, sec, SITE_URL)
-    ok = send((text.replace("🤖 Claude 스크리너", "🤖 Claude 스크리너 [테스트]", 1)) if test else text)
+    ok = send(_test_mark(text) if test else text, html=True)
     print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
     return 0
 
@@ -153,11 +171,11 @@ def weekly(site: Path, force: bool = False, test: bool = False) -> int:
             return None
     text = weekly_text(week, load("track.json"), load(f"sectors/{last}.json"), load(f"flows/{last}.json"), SITE_URL)
     if test:
-        text = text.replace("🤖 Claude 스크리너", "🤖 Claude 스크리너 [테스트]", 1)
+        text = _test_mark(text)
     if not token():
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
-    print(f"[telegram] 주간 요약 {'보냄' if send(text) else '실패'}")
+    print(f"[telegram] 주간 요약 {'보냄' if send(text, html=True) else '실패'}")
     return 0
 
 

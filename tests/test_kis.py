@@ -339,3 +339,37 @@ def test_rate_limit_slows_then_recovers(client, monkeypatch):
     for _ in range(200):
         client._paced(False)
     assert client._interval == base                          # 성공이 이어지면 원래대로
+
+
+def test_krx_close_fix_replaces_naver_today_bar(monkeypatch):
+    """네이버 오늘 봉(넥스트레이드 애프터마켓 섞임)을 한투 정규장 시세로 바꾼다 — 2026-12-17 안랩 사례."""
+    import pandas as pd
+    import kis as kis_pkg
+    from screener import data
+    days = pd.to_datetime(["2026-12-16", "2026-12-17"])
+    naver = pd.DataFrame({"open": [277000.0, 250500.0], "high": [297000.0, 318500.0], "low": [230500.0, 241500.0],
+                          "close": [245000.0, 318500.0], "volume": [1.0, 2.0]}, index=days)
+    kisbar = pd.DataFrame({"open": [1.0, 1.0], "high": [1.0, 1.0], "low": [1.0, 1.0], "close": [1.0, 1.0],
+                           "volume": [1.0, 1.0]}, index=days)
+
+    class Fake:
+        def multi_price(self, codes):
+            assert codes == ["053800"]                    # 한투로 받은 종목은 건드리지 않음
+            return {"053800": {"open": 250500, "high": 309500, "low": 241500, "close": 308000,
+                               "volume": 1383847, "value": 1, "prev_close": 245000}}
+
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.setattr(kis_pkg, "get_client", lambda: Fake())
+    data.SERVED.clear()
+    data.NAVER_CODES.clear()
+    data.NAVER_CODES.add("053800")
+    prices = {"053800": naver, "000660": kisbar}
+    assert data.krx_close_fix(prices, days[-1]) == 1
+    last = prices["053800"].iloc[-1]
+    assert last["close"] == 308000 and last["high"] == 309500
+    assert round((last["close"] / prices["053800"]["close"].iloc[-2] - 1) * 100, 2) == 25.71
+    assert naver["close"].iloc[-1] == 318500                 # 원본 프레임은 그대로
+    assert prices["000660"] is kisbar and not data.NAVER_CODES
+    data.SERVED["한투"] += 5
+    data.SERVED["네이버"] += 1
+    assert "1건은 오늘 봉을 한투 정규장 시세로 교체" in data.source_note()

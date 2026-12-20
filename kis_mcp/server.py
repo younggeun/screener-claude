@@ -25,7 +25,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 import kis
 from kis.client import KST, KisError
 
+from . import discord as dc
 from . import screener as scr
+from . import slack as sb
 from .analysis import flow_summary, summarize
 
 INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주문 불가).
@@ -36,7 +38,10 @@ INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주�
 추가 확인만 개별 도구로: kis_daily(300개까지는 kis_report가 받아 둔 것을 재사용해 즉시), kis_minute, kis_sectors.
 Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
 실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar.
-"오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽)."""
+"오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽).
+디스코드 게시는 사용자가 "올려"라고 할 때만 discord_post로 (종목마다 포럼 글 하나, 새 분석은 그 글에 달려 맨 위로 올라감).
+Slack 읽기·검색은 기존 Slack 커넥터로, Slack에 글·댓글을 쓸 때는 slack_bot_post(Claude 전용 봇 명의)로 한다.
+slack_bot_post가 실패하면 그 오류를 사용자에게 알리고, 다른 계정(Slack 커넥터의 사용자 계정)으로 대신 보내지 않는다."""
 
 mcp = FastMCP("kis", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
               streamable_http_path="/mcp",
@@ -736,6 +741,109 @@ async def market_brief() -> dict:
     return out
 
 
+# ---------- 디스코드 포럼 게시 ----------
+@mcp.tool()
+async def discord_post(code: str, name: str, content: str, image_id: str = "", svg: str = "",
+                       author: str = "Claude", new_post: bool = False, details: str = "") -> dict:
+    """분석 글을 디스코드 포럼 채널에 올린다. 사용자가 "올려"라고 했을 때만 부른다.
+    종목마다 포럼 글 하나: 그 종목 글이 있으면 새 메시지로 달아 포럼 맨 위로 올리고, 없으면 '종목명 (코드)' 글을 새로 세운다.
+    code: 국내 6자리(005930) 또는 미국 티커(AAPL). name: 종목명(글 제목에 씀).
+    content: 본문 마크다운. 2000자가 넘으면 줄 단위로 나눠 이어 올린다.
+    details: 선택. 요약과 그림 뒤에 같은 종목 글의 별도 메시지로 세부 매매 조건을 이어 붙인다.
+    그림(가격 레벨 지도)은 둘 중 하나로 붙인다:
+      image_id = discord_image_slot로 받은 칸에 PNG/JPG를 올린 뒤 그 id (가볍다. 셸에서 서버 주소로 나갈 수 있을 때)
+      svg = 레벨 지도 SVG 원문. 서버가 PNG(2배)로 바꿔 붙인다 (셸에서 서버로 못 올릴 때)
+    author: 디스코드에 보일 작성자 이름. new_post=True면 기존 글이 있어도 새 글을 세운다.
+    반환: action(appended=기존 글에 달림 / created=새 글), thread_id, url, notes(설정 안내가 있으면 꼭 사용자에게 전달)."""
+    c = code.strip().upper()
+    if not (CODE.match(c) or SYMBOL.match(c)):
+        raise ValueError("code는 국내 6자리(005930) 또는 미국 티커(AAPL)")
+    name = re.sub(r"\s+", " ", name or "").strip()
+    if not name or len(name) > 80:
+        raise ValueError("name(종목명)은 1~80자")
+    if image_id and svg:
+        raise ValueError("그림은 image_id와 svg 중 하나만")
+    author = re.sub(r"\s+", " ", author or "").strip()[:80] or "Claude"
+
+    def go():
+        image = dc.take_slot(image_id.strip()) if image_id.strip() else (dc.render_svg(svg) if svg.strip() else None)
+        return dc.poster.post(c, name, content, image=image, author=author, new_post=new_post, details=details)
+
+    try:
+        return await anyio.to_thread.run_sync(go)
+    except dc.DiscordError as e:
+        raise ValueError(str(e)) from None
+
+
+@mcp.tool()
+async def discord_image_slot() -> dict:
+    """discord_post에 붙일 그림(PNG/JPG, 8MB 이하)을 올릴 1회용 칸을 만든다. 10분 안에 한 번 쓴다.
+    셸에서 upload 명령으로 그림을 올린 뒤 discord_post(image_id=...)로 게시한다."""
+    base = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    if not base:
+        raise ValueError("서버 공개 주소(RENDER_EXTERNAL_URL)를 몰라요. svg로 넘겨 주세요")
+    sid = dc.new_slot()
+    url = f"{base}/discord/upload/{sid}"
+    return {"image_id": sid, "upload_url": url, "expires_in_sec": dc.SLOT_TTL,
+            "upload": f"curl -fsS --max-time 120 --data-binary @level_map.png {url}",
+            "note": "서버가 잠들어 있으면 첫 요청이 수십 초 걸릴 수 있음. 셸에서 이 주소로 못 나가면 svg로 게시"}
+
+
+# ---------- Claude 전용 Slack 봇 ----------
+@mcp.tool()
+async def slack_bot_health() -> dict:
+    """Claude 전용 Slack 봇 토큰이 살아 있는지 auth.test로 확인한다.
+    반환: ok, team, team_id, url, bot_id, user_id(봇 사용자), allowed_channels(올려도 되는 채널 id).
+    토큰 값은 돌려주지 않는다."""
+    try:
+        return await anyio.to_thread.run_sync(sb.bot.health)
+    except sb.SlackError as e:
+        raise ValueError(str(e)) from None
+
+
+@mcp.tool()
+async def slack_bot_post(channel_id: str, text: str, idempotency_key: str, thread_ts: str = "",
+                         reply_broadcast: bool = False) -> dict:
+    """Claude 전용 Slack 봇 명의로 글을 올리거나 기존 스레드에 댓글을 단다 (chat.postMessage).
+    허용 목록(CLAUDE_SLACK_ALLOWED_CHANNELS)에 있는 채널만 올린다.
+    channel_id: 채널 id (예: C0CTZ9HNN75). text: 본문 (Slack mrkdwn).
+    idempotency_key: 글마다 새로 만드는 고유 키 (영문·숫자·_ . : -, 1~128자). 같은 키로 다시 부르면
+      보내지 않고 처음 결과를 duplicate=true로 돌려준다 (서버가 재시작하면 기억이 지워짐).
+    thread_ts: 댓글을 달 스레드의 첫 글 ts (예: 1797727045.882209). 비우면 채널에 새 글.
+    reply_broadcast: 스레드 댓글을 채널에도 함께 보일지 (기본 false).
+    반환: ok, channel, ts, thread_ts, bot_id, permalink(메시지 링크), duplicate.
+    실패하면 오류를 그대로 돌려준다. 그때 Slack 커넥터(사용자 계정)로 대신 보내지 말 것.
+    '발송 여부 불확실' 오류면 스레드를 먼저 읽어 확인한 뒤, 안 올라갔을 때만 새 키로 다시 보낸다."""
+    def go():
+        return sb.bot.post(channel_id, text, thread_ts=thread_ts, reply_broadcast=reply_broadcast,
+                           idempotency_key=idempotency_key)
+
+    try:
+        return await anyio.to_thread.run_sync(go)
+    except sb.SlackError as e:
+        raise ValueError(str(e)) from None
+
+
+UPLOAD_PREFIX = "/discord/upload/"
+
+
+async def _upload(scope, receive, send):
+    if scope.get("method") not in ("POST", "PUT"):
+        return await _plain(send, 405, b"use POST")
+    sid = scope["path"][len(UPLOAD_PREFIX):].strip("/")
+    body, more = bytearray(), True
+    while more:
+        msg = await receive()
+        body += msg.get("body", b"")
+        more = msg.get("more_body", False)
+        if len(body) > dc.MAX_IMAGE:
+            return await _plain(send, 413, b"too large (max 8MB)")
+    res = dc.fill_slot(sid, bytes(body))
+    status = {"ok": 200, "unknown": 404, "size": 413, "type": 415}[res]
+    text = {"ok": b"ok", "unknown": b"not found", "size": b"too large or empty", "type": b"png/jpg/webp only"}[res]
+    return await _plain(send, status, text)
+
+
 # ---------- 접속 비밀값 확인 ----------
 class TokenGate:
     """/mcp/<token> 또는 Authorization: Bearer <token> 만 통과. 그 밖은 404. /healthz 는 열어 둠."""
@@ -750,6 +858,8 @@ class TokenGate:
         path = scope.get("path", "")
         if path == "/healthz":
             return await _plain(send, 200, b"ok")
+        if path.startswith(UPLOAD_PREFIX):   # 1회용 칸 id가 곧 비밀값 (10분, 한 번)
+            return await _upload(scope, receive, send)
         ok = False
         if path.startswith("/mcp/"):
             # Render가 만든 값은 base64라 + / = 가 섞일 수 있음 → 원문과 URL-safe 형태 모두 허용

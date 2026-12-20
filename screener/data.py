@@ -99,6 +99,7 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
 # ---------- 일봉 ----------
 SERVED: Counter = Counter()          # 출처별 일봉 응답 수 ("한투" / "네이버")
 _served_lock = threading.Lock()
+NAVER_CODES: set[str] = set()        # 이번 실행에서 네이버 일봉으로 받은 종목 (krx_close_fix 대상)
 
 
 def source_note() -> str:
@@ -110,7 +111,9 @@ def source_note() -> str:
     if n and not k:
         return "네이버 일봉(수정주가, 시간외 섞임)"
     if k and n:
-        return f"한투 일봉(KRX 종가·수정주가), {n}건은 네이버 대체"
+        fixed = SERVED.get("네이버→KRX 종가", 0)
+        tail = f" (그중 {fixed}건은 오늘 봉을 한투 정규장 시세로 교체)" if fixed else ""
+        return f"한투 일봉(KRX 종가·수정주가), {n}건은 네이버 대체{tail}"
     return "일봉 없음"
 
 
@@ -146,6 +149,8 @@ def ohlcv(symbol: str, count: int = config.CANDLES) -> pd.DataFrame:
             if not df.empty:
                 with _served_lock:
                     SERVED[name] += 1
+                    if name == "네이버" and symbol not in ("KOSPI", "KOSDAQ"):
+                        NAVER_CODES.add(symbol)
                 return df
             errors.append(f"{name}: empty")
         except Exception as e:  # noqa: BLE001
@@ -230,6 +235,46 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
         SERVED["한투 묶음"] += len(out)
     print(f"[quick] 멀티 시세로 오늘 봉만 붙임 {len(out)}/{len(want)} (호출 {-(-len(want) // 30)}번)")
     return out
+
+
+def krx_close_fix(prices: dict[str, pd.DataFrame], today: pd.Timestamp) -> int:
+    """네이버로 받은 종목의 오늘 봉을 한투 멀티 시세(KRX 정규장, 15:30 종가)로 바꾼다. 바꾼 종목 수.
+
+    네이버 일봉의 오늘 봉은 받는 시각의 통합 시세라 장 마감 뒤엔 넥스트레이드 애프터마켓(~20:00) 가격이
+    종가·고가·저가에 들어간다 (2026-12-17 안랩: 네이버 318,500 = 상한가 / KRX 종가 308,000).
+    한투 시간 예산을 넘겨 네이버로 채운 종목도 종가·등락률·돌파·손절 추적이 KRX 종가 기준이 되게 한다.
+    전일 종가도 KRX 전일 종가로 맞춘다 (등락률 기준). 30종목/호출이라 1,000종목에 ~34번.
+    """
+    codes = sorted(c for c in NAVER_CODES if c in prices and len(prices[c]) and prices[c].index[-1] == today)
+    NAVER_CODES.clear()
+    if not codes or not _kis_ready():
+        return 0
+    try:
+        import kis
+        q = kis.get_client().multi_price(codes)
+    except Exception as e:  # noqa: BLE001
+        print(f"[KRX 보정] 한투 멀티 시세 실패 → 네이버 오늘 봉 그대로 ({len(codes)}종목): {e}")
+        return 0
+    fixed = 0
+    for c in codes:
+        r = q.get(c)
+        if not r or not r.get("volume") or None in (r["open"], r["high"], r["low"], r["close"]):
+            continue
+        df = prices[c].copy()
+        for f in ("open", "high", "low", "close", "volume"):
+            df.loc[today, f] = float(r[f])
+        pc = r.get("prev_close")
+        if pc and len(df) >= 2:
+            p = df.index[-2]
+            df.loc[p, "close"] = float(pc)
+            df.loc[p, "high"] = max(df.loc[p, "high"], float(pc))
+            df.loc[p, "low"] = min(df.loc[p, "low"], float(pc))
+        prices[c] = df
+        fixed += 1
+    with _served_lock:
+        SERVED["네이버→KRX 종가"] += fixed
+    print(f"[KRX 보정] 네이버로 받은 {len(codes)}종목 중 {fixed}종목의 오늘 봉을 한투 정규장 시세로 교체")
+    return fixed
 
 
 QUICK_CHECK = 5   # 묶음으로 붙인 봉 중 몇 종목을 종목별 일봉과 대조할지

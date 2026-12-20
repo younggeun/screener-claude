@@ -99,7 +99,8 @@ def main(argv=None) -> int:
     ap.add_argument("--dry", action="store_true", help="저장하지 않고 업종 이름만 출력")
     a = ap.parse_args(argv)
     out = Path(a.out)
-    today = dt.datetime.now(KST).date().isoformat()
+    from screener.day import label
+    today = label()  # 자정 넘어 늦게 돈 예약이면 전날 장 날짜
     try:
         latest = json.loads((out / "dates.json").read_text())[0]
     except (OSError, ValueError, IndexError):

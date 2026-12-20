@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import data, evidence, fundamentals, health, patterns
+from . import data, day, evidence, fundamentals, health, patterns
 from .indicators import choch_level, adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -258,8 +258,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     index = {m: data.ohlcv(m, C.CANDLES) for m in ("KOSPI", "KOSDAQ")}
     lap("지수 일봉", f"한투 호출 누적 {_kis_calls()}")
     session = index["KOSPI"].index[-1]
-    if not force and session.date() != datetime.now(KST).date():
-        raise Holiday(f"오늘 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
+    if not force:
+        want = day.scan_day()
+        if want is None:
+            raise Holiday("장중이라 오늘 봉이 아직 안 끝났어요 (15:40 이후나 다음 날 09:00 전에 스캔) — 건너뜀")
+        if session.date() != want:
+            raise Holiday(f"{want} 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
     uni = data.universe()
     lap("종목 목록", f"{len(uni)}종목")
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
@@ -268,6 +272,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
         prices.update(retry)
+    data.krx_close_fix(prices, session)                 # 네이버로 채운 종목도 오늘 봉은 KRX 15:30 종가로
     lap("종목 일봉", f"{len(prices)}종목 · 실패 {len(failed)} · 출처 {dict(data.SERVED)} · 한투 호출 누적 {_kis_calls()}")
     data.save_cache(prices, cache)
     lap("캐시 저장")
