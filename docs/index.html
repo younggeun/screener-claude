@@ -381,9 +381,17 @@ details.ckl[open]>summary:after{transform:translateY(2px) rotate(-135deg)}
 .shares .lnk{background:none;border:0;padding:0;color:var(--dn);font-weight:600;cursor:pointer;font-size:13px}
 footer{padding:16px 0 calc(24px + env(safe-area-inset-bottom));font-size:12.5px;color:var(--faint)}
 footer p{margin:4px 0}
+/* 긴 목록: 맨 위로 + 펼친 목록 끝의 접기 */
+.totop{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--rule);background:var(--surface);color:var(--ink);font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,.18);
+  opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .15s,transform .15s}
+.totop.on{opacity:1;pointer-events:auto;transform:none}
+.foldend{display:block;width:100%;margin:8px 0 2px;padding:10px;border:1px solid var(--rule);border-radius:10px;background:var(--wash);
+  color:var(--mute);font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
+<button type="button" class="totop" id="totop" aria-label="맨 위로">↑</button>
 <header class="wrap">
   <div class="top">
     <h1><small>Claude판 국장 스캔</small><span id="title">불러오는 중</span></h1>
@@ -622,7 +630,7 @@ function belowView(){const B=R.below;if(!B||!B.length)return'';
   <div class="list">${bsorted(B).map(p=>`<div class="row"><div><div class="name">${esc(p.name)}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.rs!=null?' · RS '+p.rs:''} · 추세 템플릿 ${p.tt}/8${p.leader?' · 주도주':''}${sizeTxt(p)?' · '+sizeTxt(p):''}</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${(p.setups||[]).map(esc).join(' · ')} · 52주 고점 대비 ${pct(p.from_high_pct)}</div>
-   <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`).join('')}</div></details>`}
+   <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`).join('')}</div><button type="button" class="foldend" data-fold="below">▲ 기준 미달 접기</button></details>`}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
@@ -693,7 +701,7 @@ function watch(){if(!R.watch.length)return empty('관심 종목이 없어요',''
 /* ---------- 다음 순위 ---------- */
 function near(){if(!R.near)return empty('다음 순위는 다음 스캔부터 보여요','이 날짜 결과에는 아직 없어요.');
   const bl=new Set((R.below||[]).map(p=>p.code)),N=R.near.filter(p=>!bl.has(p.code));
-  return (N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}</details>`:empty('다음 순위 종목이 없어요',''))+belowView()}
+  return (N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}<button type="button" class="foldend" data-fold="nearbox">▲ 다음 순위 접기</button></details>`:empty('다음 순위 종목이 없어요',''))+belowView()}
 let nearOpen=(()=>{try{return localStorage.getItem('nearbox')==='1'}catch(e){return false}})();
 function nearList(N){
   return `<p class="lead">픽·관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
@@ -874,6 +882,8 @@ function render(){
   document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{sm=b.dataset.sm;render()});
   document.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{sk=b.dataset.sk;render()});
   document.querySelectorAll('[data-ord]').forEach(b=>b.onclick=()=>{ord=b.dataset.ord;render()});
+  document.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.fold);if(!d)return;d.open=false;
+    const s=d.querySelector('summary');if(s&&s.getBoundingClientRect().top<0)s.scrollIntoView({block:'start'})});
   document.querySelectorAll('[data-bord]').forEach(b=>b.onclick=()=>{bord=b.dataset.bord;try{localStorage.setItem('bord',bord)}catch(e){}render()});
   bindSizer();
 }
@@ -926,6 +936,8 @@ function drawCal(){const [y,m]=calYM.split('-').map(Number);const set=new Set(DA
   const cnt=DATES.filter(x=>ym(x)===calYM).length;
   $('#cal').innerHTML=`<div class="cal-h"><button type="button" data-m="-1" aria-label="이전 달"${calYM<=oldest?' disabled':''}>‹</button><b>${y}년 ${m}월</b><button type="button" data-m="1" aria-label="다음 달"${calYM>=newest?' disabled':''}>›</button></div>
    <div class="cal-g">${g}</div><div class="cal-f"><span>이 달 스캔 ${cnt}일 · 전체 ${DATES.length}일</span>${CUR!==DATES[0]?'<button type="button" data-latest="1">최신으로</button>':''}</div>`}
+{const tb=document.getElementById('totop');const f=()=>tb.classList.toggle('on',window.scrollY>window.innerHeight*1.5);
+  window.addEventListener('scroll',f,{passive:true});tb.onclick=()=>window.scrollTo({top:0,behavior:'smooth'})}
 async function load(d){
   setDate(d);
   $('#view').innerHTML='<div class="skel"></div>';
