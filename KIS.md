@@ -49,6 +49,14 @@
 - 환경변수: `DISCORD_WEBHOOK_URL`(비밀, 응답·오류 문구에 안 남김), `DISCORD_INDEX_THREAD`(첫 게시 때 응답 notes로 알려 주는 목록 글 id. 안 넣으면 서버가 잠들 때마다 목록을 새로 만듦)
 - 예전 글이 지워졌거나 닫혀(잠겨) 있으면 새 글을 세우고 목록을 고침
 
+## Claude 전용 Slack 봇 `kis_mcp/slack.py` (2026-12-20)
+- 목적: Claude가 Slack에 쓰는 글을 Young 계정이 아니라 'Claude' 봇 명의로 → 휴대폰 알림이 오고 bot_id로 AI 발신자 구분. 읽기·검색은 기존 Slack 커넥터 그대로
+- 도구: `slack_bot_health()` (auth.test: team_id, bot_id, user_id, 허용 채널), `slack_bot_post(channel_id, text, idempotency_key, thread_ts="", reply_broadcast=False)` (chat.postMessage, 성공 시 ts·permalink·bot_id)
+- 허용 채널만 게시 (`CLAUDE_SLACK_ALLOWED_CHANNELS`, 비면 전부 거절). 실패는 오류 그대로 돌려줌, 다른 계정으로 대신 보내는 길 없음
+- 중복 방지: 같은 idempotency_key는 다시 안 보내고 첫 결과를 `duplicate=true`로 돌려줌. 같은 키에 다른 내용은 거절. 보낸 뒤 응답을 못 받으면 '불확실'로 기억해 같은 키로는 재발송 안 함. 기억은 서버 메모리(24시간)라 무료 서버가 잠들거나 재배포되면 지워짐 → 글마다 metadata(`claude_bot_post`, idempotency_key)를 실어 둠
+- 환경변수: `CLAUDE_SLACK_BOT_TOKEN`(xoxb-, 비밀: 응답·오류 문구에 안 남김), `CLAUDE_SLACK_ALLOWED_CHANNELS`(쉼표 구분 채널 id)
+- 봇 스코프: `chat:write`만 (auth.test·chat.getPermalink는 스코프 불필요)
+
 ## 남은 일
 - `kis-probe.yml`의 push 트리거는 작업 브랜치 전용 (main엔 영향 없음)
 - Claude Code에서 직접 호출 경로 결정 (프록시가 계속 막으면 443 중계 필요)

@@ -27,6 +27,7 @@ from kis.client import KST, KisError
 
 from . import discord as dc
 from . import screener as scr
+from . import slack as sb
 from .analysis import flow_summary, summarize
 
 INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주문 불가).
@@ -38,7 +39,9 @@ INSTRUCTIONS = """한국투자증권 Open API 시세 조회 (조회 전용, 주�
 Claude판 국장 스캔 결과(오늘 픽·관심·빠진 이유·실제 승률)는 screener_* 도구로 본다.
 실적·컨센서스는 kis_fundamentals, 뉴스 제목은 kis_news, 미국 지수·환율은 kis_global, 업종 강도는 kis_sectors, 개장일은 kis_market_calendar.
 "오늘 시장 어때" 같은 시장 점검은 market_brief 한 번으로 (개장·미국 지수·환율·국면·주도 업종·외국인 기관 상위·오늘 돌파·픽).
-디스코드 게시는 사용자가 "올려"라고 할 때만 discord_post로 (종목마다 포럼 글 하나, 새 분석은 그 글에 달려 맨 위로 올라감)."""
+디스코드 게시는 사용자가 "올려"라고 할 때만 discord_post로 (종목마다 포럼 글 하나, 새 분석은 그 글에 달려 맨 위로 올라감).
+Slack 읽기·검색은 기존 Slack 커넥터로, Slack에 글·댓글을 쓸 때는 slack_bot_post(Claude 전용 봇 명의)로 한다.
+slack_bot_post가 실패하면 그 오류를 사용자에게 알리고, 다른 계정(Slack 커넥터의 사용자 계정)으로 대신 보내지 않는다."""
 
 mcp = FastMCP("kis", instructions=INSTRUCTIONS, stateless_http=True, json_response=True,
               streamable_http_path="/mcp",
@@ -784,6 +787,41 @@ async def discord_image_slot() -> dict:
     return {"image_id": sid, "upload_url": url, "expires_in_sec": dc.SLOT_TTL,
             "upload": f"curl -fsS --max-time 120 --data-binary @level_map.png {url}",
             "note": "서버가 잠들어 있으면 첫 요청이 수십 초 걸릴 수 있음. 셸에서 이 주소로 못 나가면 svg로 게시"}
+
+
+# ---------- Claude 전용 Slack 봇 ----------
+@mcp.tool()
+async def slack_bot_health() -> dict:
+    """Claude 전용 Slack 봇 토큰이 살아 있는지 auth.test로 확인한다.
+    반환: ok, team, team_id, url, bot_id, user_id(봇 사용자), allowed_channels(올려도 되는 채널 id).
+    토큰 값은 돌려주지 않는다."""
+    try:
+        return await anyio.to_thread.run_sync(sb.bot.health)
+    except sb.SlackError as e:
+        raise ValueError(str(e)) from None
+
+
+@mcp.tool()
+async def slack_bot_post(channel_id: str, text: str, idempotency_key: str, thread_ts: str = "",
+                         reply_broadcast: bool = False) -> dict:
+    """Claude 전용 Slack 봇 명의로 글을 올리거나 기존 스레드에 댓글을 단다 (chat.postMessage).
+    허용 목록(CLAUDE_SLACK_ALLOWED_CHANNELS)에 있는 채널만 올린다.
+    channel_id: 채널 id (예: C0CTZ9HNN75). text: 본문 (Slack mrkdwn).
+    idempotency_key: 글마다 새로 만드는 고유 키 (영문·숫자·_ . : -, 1~128자). 같은 키로 다시 부르면
+      보내지 않고 처음 결과를 duplicate=true로 돌려준다 (서버가 재시작하면 기억이 지워짐).
+    thread_ts: 댓글을 달 스레드의 첫 글 ts (예: 1797727045.882209). 비우면 채널에 새 글.
+    reply_broadcast: 스레드 댓글을 채널에도 함께 보일지 (기본 false).
+    반환: ok, channel, ts, thread_ts, bot_id, permalink(메시지 링크), duplicate.
+    실패하면 오류를 그대로 돌려준다. 그때 Slack 커넥터(사용자 계정)로 대신 보내지 말 것.
+    '발송 여부 불확실' 오류면 스레드를 먼저 읽어 확인한 뒤, 안 올라갔을 때만 새 키로 다시 보낸다."""
+    def go():
+        return sb.bot.post(channel_id, text, thread_ts=thread_ts, reply_broadcast=reply_broadcast,
+                           idempotency_key=idempotency_key)
+
+    try:
+        return await anyio.to_thread.run_sync(go)
+    except sb.SlackError as e:
+        raise ValueError(str(e)) from None
 
 
 UPLOAD_PREFIX = "/discord/upload/"
