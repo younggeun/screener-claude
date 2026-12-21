@@ -27,3 +27,19 @@ def test_build_ranks_strong_group_first(tmp_path):
     assert g[1]["stocks"][0]["why"] == "" or g[1]["stocks"][0]["why"] == "오늘 셋업 없음"
     groups.write(tmp_path, "2026-12-21", rep)
     assert json.loads((tmp_path / "groups" / "dates.json").read_text()) == ["2026-12-21"]
+
+
+def test_write_detail(tmp_path):
+    import json
+    import numpy as np
+    import pandas as pd
+    from screener import groups
+    n = 300
+    idx = pd.bdate_range("2025-01-01", periods=n)
+    c = pd.Series(np.linspace(1000, 2000, n), index=idx)
+    d = pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e5}, index=idx)
+    groups.write_detail(tmp_path, {"000001": d, "000002": d.iloc[:30]}, {"000001": 88}, "2026-01-01")
+    j = json.loads((tmp_path / "snap" / "detail.json").read_text())
+    row = dict(zip(j["k"], j["c"]["000001"]))
+    assert row["close"] == 2000 and row["rs"] == 88 and row["ma200"] < row["ma50"] < row["close"]
+    assert row["hi52"] == 2020 and row["stage"] in (1, 2, 3, 4)

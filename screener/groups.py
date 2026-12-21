@@ -107,6 +107,36 @@ def stock_detail(df: pd.DataFrame, rs: int | None) -> dict:
     }
 
 
+DETAIL_KEYS = ["close", "chg", "ma10", "ma20", "ma50", "ma150", "ma200", "ma200_1m", "hi52", "lo52",
+               "stage", "r1m", "r3m", "vol", "adr", "value_eok"]
+
+
+def detail_row(df: pd.DataFrame) -> list:
+    """사이트 종목 근거 창용 숫자 한 줄 (DETAIL_KEYS 순서). 트렌드 템플릿 8조건은 사이트가 이 숫자와 RS로 다시 판정."""
+    c, v = df["close"], df["volume"]
+    last = float(c.iloc[-1])
+    px = lambda x: None if x != x else (round(float(x)) if abs(x) >= 100 else round(float(x), 2))  # noqa: E731
+    m200 = sma(c, 200)
+    v50 = float(v.iloc[-51:-1].mean()) if len(v) > 51 else None
+    return [px(last), _pct(last, float(c.iloc[-2])), *(px(sma(c, n).iloc[-1]) for n in (10, 20, 50, 150, 200)),
+            px(m200.iloc[-22]), px(df["high"].iloc[-252:].max()), px(df["low"].iloc[-252:].min()), stage(df),
+            _pct(last, float(c.iloc[-22])) if len(c) > 22 else None, _pct(last, float(c.iloc[-64])) if len(c) > 64 else None,
+            round(float(v.iloc[-1]) / v50, 2) if v50 else None, round(adr_pct(df, 20), 1), round(last * float(v.iloc[-1]) / 1e8, 1)]
+
+
+def write_detail(out: Path, live: dict, rs: dict, date: str) -> None:
+    """전 종목 근거 숫자 snap/detail.json (최신 하루치만 덮어씀). 어느 탭이든 종목 이름을 누르면 나오는 근거 창이 쓴다."""
+    c = {}
+    for code, d in live.items():
+        try:
+            c[code] = [None if isinstance(x, float) and x != x else x for x in detail_row(d) + [rs.get(code)]]
+        except Exception:  # noqa: BLE001
+            continue
+    (out / "snap").mkdir(parents=True, exist_ok=True)
+    (out / "snap" / "detail.json").write_text(json.dumps({"date": date, "k": DETAIL_KEYS + ["rs"], "c": c},
+                                                        separators=(",", ":"), default=str))
+
+
 def _rank_pct(s: pd.Series) -> pd.Series:
     return s.rank(pct=True) if len(s) > 1 else s * 0 + 0.5
 
