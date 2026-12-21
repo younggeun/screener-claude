@@ -74,6 +74,9 @@ def _setup_item(x: dict, close: float) -> dict:
                f"피벗 {_w(x['pivot'])}, 현재 {_p(dist)}")
     elif setup.startswith("EP"):
         txt = f"오늘 {_p(d.get('상승률'))}, 거래량 50일 평균의 {d.get('거래량배수')}배 (기준 +{C.EP_GAIN:.0f}% · {C.EP_VOL:.0f}배)"
+    elif setup.startswith("눌림 진입"):
+        txt = (f"{d.get('눌림 대기 시작')}에 손절폭만 8%를 넘어 눌림 대기였던 {x.get('origin')} 셋업. "
+               f"오늘 종가가 눌림 구간까지 내려와 같은 손절가로 손절폭이 3~8% 안에 들어옴")
     elif "눌림" in setup:
         txt = (f"정배열(10일 > 20일, 20일선 상승) 중 {d.get('이평선')} {_w(d.get('이평선 값', 0))} 근처로 눌린 뒤 "
                f"종가가 {d.get('이평선 이격')}% 위에서 마감 (기준 0~{C.PULLBACK_MAX_ABOVE_MA:.0f}%)")

@@ -81,7 +81,8 @@ def pullback_plan(setup: dict, close: float, size: float) -> dict | None:
     """손절폭만 8%를 넘은 돌파·눌림 셋업의 눌림 진입 구간 (1.3.1).
 
     손절가(구조 손절 살짝 아래)는 그대로 두고, 손절폭이 3~8% 안에 드는 진입가 범위를 구한다.
-    위쪽 끝 = 손절폭 8%가 되는 가격, 아래쪽 끝 = 돌파 셋업은 돌파 기준선(그 아래는 돌파 실패), 그 밖은 손절폭 3%.
+    위쪽 끝 = 손절폭 8%가 되는 가격, 아래쪽 끝 = 돌파 셋업은 돌파 기준선 −PULLBACK_PIVOT_TOL%(되시험 허용,
+    그 아래 종가는 돌파 실패), 그 밖은 손절폭 3%.
     구간이 없거나 위쪽 끝이 종가에서 PULLBACK_ZONE_MAX% 넘게 아래면 None. 8% 상한 자체는 바꾸지 않는다."""
     if setup["kind"] not in ("돌파", "눌림") or setup.get("cap_stop") or not setup.get("stop"):
         return None
@@ -90,8 +91,9 @@ def pullback_plan(setup: dict, close: float, size: float) -> dict | None:
         return None
     hi = math.floor(stop / (1 - C.MAX_STOP_PCT / 100))
     lo, floor = stop / (1 - C.MIN_STOP_PCT / 100), f"손절폭 {C.MIN_STOP_PCT:g}%"
-    if setup["kind"] == "돌파" and setup.get("pivot") and setup["pivot"] > lo:
-        lo, floor = float(setup["pivot"]), "돌파 기준선"
+    level = setup.get("floor_level") or (setup.get("pivot") if setup["kind"] == "돌파" else None)
+    if level and level * (1 - C.PULLBACK_PIVOT_TOL / 100) > lo:
+        lo, floor = level * (1 - C.PULLBACK_PIVOT_TOL / 100), f"돌파 기준선 {level:,.0f} −{C.PULLBACK_PIVOT_TOL:g}%"
     lo = math.ceil(lo)
     dist = (1 - hi / close) * 100
     if lo >= hi or dist > C.PULLBACK_ZONE_MAX:
@@ -103,8 +105,31 @@ def pullback_plan(setup: dict, close: float, size: float) -> dict | None:
             "position_pct": round(C.ALLOCATION * size * 100, 1),
             "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
     zone = {"low": lo, "high": hi, "floor": floor, "stop": round(stop), "stop_pct_now": round(now, 2),
-            "dist_pct": round(-dist, 2), "setup": setup["setup"], "method": setup["method"], "trigger": setup["kind"]}
+            "dist_pct": round(-dist, 2), "setup": setup.get("origin", setup["setup"]), "method": setup["method"],
+            "trigger": setup.get("trigger", setup["kind"]), "stop_struct": setup["stop"],
+            "level": round(level) if level else None, "since": setup.get("since")}
     return {"risk": risk, "zone": zone}
+
+
+def carry_setup(z: dict, df: pd.DataFrame) -> dict | None:
+    """직전 스캔의 눌림 대기를 오늘 다시 본다 (PULLBACK_WAIT_DAYS 거래일까지).
+
+    원래 셋업·구조 손절은 그대로, 진입은 오늘 종가(눌림). 종가가 구간 안이면 손절폭 3~8%라 보통 셋업처럼 점수를 받아
+    픽·관심 후보가 되고, 아직 구간 위면 다시 눌림 대기. 그 사이 저가가 손절가에 닿았거나 종가가 구간 아래(돌파 실패)면 끝."""
+    since = pd.Timestamp(z["since"])
+    after = df[df.index > since]
+    if after.empty or len(after) > C.PULLBACK_WAIT_DAYS:
+        return None
+    close = float(df["close"].iloc[-1])
+    if float(after["low"].min()) <= z["stop_struct"] * 0.995 or close < z["low"]:
+        return None
+    inside = close <= z["high"]
+    checks = [patterns.ck("눌림 대기 시작", f"{z['since']} · {z['setup']}", True),
+              patterns.ck(f"종가가 눌림 구간 {z['low']:,}~{z['high']:,} 안", f"종가 {close:,.0f}", inside),
+              patterns.ck("그 사이 손절가에 안 닿음", f"최저 {float(after['low'].min()):,.0f} / 손절 {z['stop']:,}", True)]
+    return {"method": z["method"], "setup": f"눌림 진입 ({z['setup']})", "kind": "눌림", "pivot": close,
+            "stop": z["stop_struct"], "floor_level": z.get("level"), "since": z["since"], "origin": z["setup"],
+            "trigger": z.get("trigger"), "checks": checks, "detail": {"눌림 대기 시작": z["since"]}}
 
 
 def score(s: dict) -> dict:
@@ -166,6 +191,10 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     if x: setups.append(x)
     x = patterns.turtle(df)
     if x: setups.append(x)
+    z = (ctx.get("carry") or {}).get(code) if pullback else None
+    if z and not any(x["method"] == z["method"] and x["kind"] != "대기" for x in setups):   # 오늘 같은 기법 새 신호가 있으면 그걸 씀
+        x = carry_setup(z, df)
+        if x: setups.append(x)
     # 1.3: 과거 검증에서 성적이 나빴던 셋업 제외
     base = lambda x: x["setup"].replace(" (EP 후)", "")  # noqa: E731
     raw, reasons = list(setups), []
@@ -240,7 +269,7 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     }
     s["adr_contracting"] = s["adr"][5] < s["adr"][10] < s["adr"][20]
     if wait:
-        s["pullback"] = wait[0]["zone"]
+        s["pullback"] = wait[0]["zone"] | {"since": wait[0]["zone"]["since"] or df.index[-1].strftime("%Y-%m-%d")}
     # 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 참고 눈금). 지수가 200일선 아래면 하락장 경고
     s["exit_ma10"] = round(float(sma(c, 10).iloc[-1]))
     s["bear_market"] = bool(ctx["regimes"][meta["market"]].get("below200"))
@@ -357,6 +386,8 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         above = [live[k]["close"].iloc[-1] > sma(live[k]["close"], 50).iloc[-1] for k in ks]
         regimes[m] = regime(index[m], round(100 * sum(above) / max(len(above), 1), 1))
     ctx = {"rs": rs, "leaders": leaders, "regimes": regimes, "index": index}
+    prev = previous(out, session.strftime("%Y-%m-%d"))
+    ctx["carry"] = carry_from(prev)
     lap("RS·주도주·국면")
     market_health = health.compute(live, meta, index, regimes)
     lap("시장 체력")
@@ -432,7 +463,6 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
                   "거래대금은 종가×거래량 추정치",
                   "차트 데이터는 reports/DATE.charts.json (상위 종목만, 30일 보관)"],
     }
-    prev = previous(out, date)
     try:
         report["breakout_check"] = evidence.breakout_followup(prev, live)
     except Exception as e:  # noqa: BLE001
@@ -460,6 +490,12 @@ def previous(out: Path, date: str) -> dict | None:
         if f.exists():
             return json.loads(f.read_text())
     return None
+
+
+def carry_from(prev: dict | None) -> dict:
+    """직전 스캔 관심의 눌림 대기 → {code: 구간}. 구조 손절 원값이 없는 옛 리포트는 건너뜀."""
+    return {s["code"]: s["pullback"] for s in (prev or {}).get("watch") or []
+            if (s.get("pullback") or {}).get("stop_struct") and s["pullback"].get("since")}
 
 
 def _tiers(r: dict) -> dict:

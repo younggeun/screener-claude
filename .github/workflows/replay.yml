@@ -23,5 +23,5 @@ jobs:
           git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
           ls -la cache
           echo "--- 지금 코드 + 캐시: 손절폭만 걸린 종목 (눌림 대기) 재현"
-          for d in 2026-12-18 2026-12-21; do PYTHONPATH=. python -u tools/replay.py --cache cache/ohlcv-krx.pkl.gz --hist site/data/hist.json --until $d \
+          for d in 2026-12-18,2026-12-21; do PYTHONPATH=. python -u tools/replay.py --cache cache/ohlcv-krx.pkl.gz --hist site/data/hist.json --until $d \
             --codes 028050,053800,150900,008930,036710,204620 | grep -E "===|픽:|눌림 대기|^    [0-9]{6}:"; done

@@ -40,7 +40,8 @@ def test_stop_only_breakout_becomes_pullback_wait(monkeypatch):
     z = s["pullback"]
     stop = 90.0 * 0.995
     assert z["stop_pct_now"] > C.MAX_STOP_PCT and z["stop"] == round(stop)
-    assert z["high"] == int(stop / 0.92) and z["low"] == 96 and z["floor"] == "돌파 기준선"   # 위 끝 = 손절폭 8%, 아래 끝 = 기준선
+    assert z["high"] == int(stop / 0.92) and z["low"] == 95 and z["floor"].startswith("돌파 기준선 96")   # 위 끝 = 손절폭 8%, 아래 끝 = 기준선 −2%
+    assert z["since"] == df.index[-1].strftime("%Y-%m-%d") and z["stop_struct"] == 90.0
     assert z["low"] < z["high"] < close
     assert C.MIN_STOP_PCT <= s["risk"]["stop_pct"] <= C.MAX_STOP_PCT and s["risk"]["entry"] == z["high"]
     assert "below" not in ctx                                # 기준 미달 목록엔 안 감
@@ -123,3 +124,52 @@ def test_telegram_and_mcp_show_the_zone():
     assert "눌림 대기 1" in t and "눌림 진입 94~96" in t and "지금 손절 −11.6%" in t
     row = ms.pick_row(rep, w, 1)
     assert row["kinds"] == ["눌림 대기"] and "94~96 눌림 진입" in row["pullback_wait"]
+
+
+def _carry_df(closes):
+    """_df() 뒤에 며칠 이어 붙임 (종가 = 지정값, 고저 ±0.3%)."""
+    df = _df()
+    idx = pd.bdate_range(df.index[-1] + pd.Timedelta(days=1), periods=len(closes))
+    c = np.array(closes, float)
+    add = pd.DataFrame({"open": c, "high": c * 1.003, "low": c * 0.997, "close": c, "volume": 1e6}, index=idx)
+    return df, pd.concat([df, add])
+
+
+def _zone(monkeypatch, df):
+    _patch(monkeypatch, [_brk(stop=90.0, pivot=96.0)])
+    return scan.analyse("000001", META, df, _ctx(df), pullback=True)["pullback"]
+
+
+def test_wait_becomes_pick_candidate_when_price_enters_zone(monkeypatch):
+    df0, df = _carry_df([98.5, 96.5])                     # 다음 날 98.5(아직 위), 그다음 96.5 (구간 95~97 안)
+    z = _zone(monkeypatch, df0)
+    _patch(monkeypatch, [])                               # 오늘은 새 신호 없음
+    ctx = _ctx(df) | {"carry": {"000001": z}}
+    s = scan.analyse("000001", META, df, ctx, pullback=True)
+    assert s is not None and not s.get("pullback") and s["action"] == "눌림"     # 픽 후보 (보통 셋업처럼 점수)
+    assert s["main_setup"] == "눌림 진입 (55일 신고가 돌파)" and s["methods"] == ["터틀"]
+    assert C.MIN_STOP_PCT <= s["risk"]["stop_pct"] <= C.MAX_STOP_PCT and s["risk"]["stop"] == z["stop"]
+    s["score"] = scan.score(s | {"fund": {}, "inst": {}})
+    rep = {"date": "x", "picks": [s], "watch": []}
+    assert [c["kind"] for c in track._cands(rep)] == ["눌림"]                    # 픽이 되면 승률에 들어감
+
+
+def test_wait_carries_while_above_zone_and_ends_on_stop_or_failure(monkeypatch):
+    df0, df = _carry_df([98.5])
+    z = _zone(monkeypatch, df0)
+    _patch(monkeypatch, [])
+    s = scan.analyse("000001", META, df, _ctx(df) | {"carry": {"000001": z}}, pullback=True)
+    assert s["pullback"]["since"] == z["since"] and s["pullback"]["low"] == z["low"] and s["pullback"]["high"] == z["high"]
+    assert s["pullback"]["setup"] == "55일 신고가 돌파"                         # 원래 셋업 이름 유지
+    _, df_fail = _carry_df([93.0])                        # 구간 아래 = 돌파 실패
+    assert scan.analyse("000001", META, df_fail, _ctx(df_fail) | {"carry": {"000001": z}}, pullback=True) is None
+    _, df_stop = _carry_df([88.0, 96.0])                  # 손절가에 닿은 뒤 구간 복귀 → 끝
+    assert scan.analyse("000001", META, df_stop, _ctx(df_stop) | {"carry": {"000001": z}}, pullback=True) is None
+    _, df_old = _carry_df([98.5] * (C.PULLBACK_WAIT_DAYS + 1))
+    assert scan.analyse("000001", META, df_old, _ctx(df_old) | {"carry": {"000001": z}}, pullback=True) is None
+
+
+def test_carry_from_previous_report():
+    z = dict(ZONE, stop_struct=88.4, since="2026-12-18")
+    prev = {"watch": [_slim("900001", 80, z), _slim("900002", 80, ZONE), _slim("000001", 80)]}
+    assert scan.carry_from(prev) == {"900001": z} and scan.carry_from(None) == {}
