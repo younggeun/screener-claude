@@ -504,6 +504,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         write_snap(out, snapshot(report, live, meta, liquid, ctx.get("why", {})))
+        write_hist(out, live, report["date"])
     except Exception as e:  # noqa: BLE001
         print(f"[snap] 건너뜀: {e!r}")
     lap("비교·저장")
@@ -650,8 +651,23 @@ def write_snap(out: Path, snap: dict) -> None:
     d = out / "snap"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{snap['date']}.json").write_text(json.dumps(snap, ensure_ascii=False, separators=(",", ":")))
-    for f in sorted(d.glob("*.json"))[:-SNAP_KEEP]:
+    for f in sorted(d.glob("20*.json"))[:-SNAP_KEEP]:
         f.unlink()
+
+
+HIST_BARS = 60
+
+
+def write_hist(out: Path, live: dict, date: str) -> None:
+    """전 종목 최근 60거래일 종가 (최신 하루치만 덮어씀). '담은 종목' 작은 차트가 담기 전 흐름까지 그리는 데 쓴다."""
+    days = sorted({x for d in live.values() for x in d.index[-HIST_BARS:]})[-HIST_BARS:]
+    c = {}
+    for code, d in live.items():
+        s = d["close"].reindex(days)
+        c[code] = [None if v != v else (round(float(v)) if v >= 100 else round(float(v), 2)) for v in s]
+    (out / "snap").mkdir(parents=True, exist_ok=True)
+    (out / "snap" / "hist.json").write_text(json.dumps({"date": date, "d": [x.strftime("%Y-%m-%d") for x in days], "c": c},
+                                                      separators=(",", ":")))
 
 
 def write(out: Path, report: dict, charts: dict | None = None) -> None:

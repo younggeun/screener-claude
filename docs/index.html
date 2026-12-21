@@ -392,7 +392,7 @@ footer p{margin:4px 0}
 .star{border:0;background:none;padding:0 2px 0 6px;font-size:18px;line-height:1;color:var(--faint);vertical-align:1px;cursor:pointer}
 .star.on{color:#E0A030}
 .mine .row{grid-template-columns:1fr auto}
-.mine .spark{grid-column:1/-1;width:100%;height:46px;margin:6px 0 2px}
+.mine .spark{grid-column:1/-1;width:100%;height:56px;margin:6px 0 2px}
 .mine .hist{grid-column:1/-1;font-size:12.5px;color:var(--mute);line-height:1.5}
 .mine .hist b{color:var(--ink);font-weight:600}
 .stp{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--wash);color:var(--mute);white-space:nowrap}
@@ -682,12 +682,26 @@ function mSeries(w){const pts=[];
   if(!pts.length||pts[0].d!==w.added)pts.unshift({d:w.added,c:w.px,st:w.st,why:''});
   if(pts.length===1&&R.date>w.added){const q=inReport(w.code);if(q)pts.push({d:R.date,c:q.close,st:q.st,why:''})}
   return pts}
-function mSpark(pts,px){if(pts.length<2)return'';const W=320,H=46,P=3;const cs=pts.map(p=>p.c).concat(px);const lo=Math.min(...cs),hi=Math.max(...cs),sp=hi-lo||1;
-  const X=i=>P+(W-2*P)*i/(pts.length-1),Y=v=>H-P-(H-2*P)*(v-lo)/sp;const last=pts[pts.length-1].c;
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(px).toFixed(1)}" y2="${Y(px).toFixed(1)}" stroke="var(--faint)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
-   <polyline fill="none" stroke="${last>=px?'var(--up)':'var(--dn)'}" stroke-width="1.8" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.c).toFixed(1)).join(' ')}"/></svg>`}
+/* 작은 차트: 최근 60거래일 종가(snap/hist.json) + 담은 뒤 기록. 담은 날 세로 점선, 담은 가격 가로 점선, 담기 전은 흐리게 */
+let HI;
+function histLoad(){if(HI!==undefined)return;HI=null;j('snap/hist.json').then(x=>{HI=x}).catch(()=>{HI=false}).then(()=>{if(tab==='mine')render()})}
+function mChart(w,pts){const M={};
+  if(HI&&HI.c&&HI.c[w.code])HI.d.forEach((d,i)=>{const v=HI.c[w.code][i];if(v!=null)M[d]=v});
+  pts.forEach(p=>{M[p.d]=p.c});
+  let ds=Object.keys(M).sort();let ia=ds.indexOf(w.added);if(ia<0){ds.push(w.added);ds.sort();ia=ds.indexOf(w.added);M[w.added]=w.px}
+  const s=Math.max(0,ia-40);ds=ds.slice(s);ia-=s;if(ds.length<2)return'';
+  const W=320,H=56,P=3;const cs=ds.map(d=>M[d]).concat(w.px);const lo=Math.min(...cs),hi=Math.max(...cs),sp=hi-lo||1;
+  const X=i=>P+(W-2*P)*i/(ds.length-1),Y=v=>H-P-(H-2*P)*(v-lo)/sp;const last=M[ds[ds.length-1]];
+  const pl=(a,b)=>ds.slice(a,b+1).map((d,k)=>X(a+k).toFixed(1)+','+Y(M[d]).toFixed(1)).join(' ');
+  const xa=X(ia).toFixed(1),ya=Y(w.px).toFixed(1);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+   <line x1="${xa}" x2="${W}" y1="${ya}" y2="${ya}" stroke="var(--faint)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+   <line x1="${xa}" x2="${xa}" y1="0" y2="${H}" stroke="var(--faint)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>
+   ${ia>0?`<polyline fill="none" stroke="var(--faint)" stroke-width="1.4" vector-effect="non-scaling-stroke" points="${pl(0,ia)}"/>`:''}
+   ${ia<ds.length-1?`<polyline fill="none" stroke="${last>=w.px?'var(--up)':'var(--dn)'}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pl(ia,ds.length-1)}"/>`:''}
+   <circle cx="${xa}" cy="${ya}" r="2.6" fill="var(--ink)"/></svg>`}
 function mTrans(pts){const o=[];for(let i=1;i<pts.length;i++)if(pts[i].st!==pts[i-1].st)o.push(`${md(pts[i].d)} <b>${MST[pts[i].st]??'-'}</b>${pts[i].st===''&&pts[i].why?` (${esc(pts[i].why)})`:''}`);return o}
-function mineView(){const loading=snapLoad();
+function mineView(){const loading=snapLoad();histLoad();
   const latest=DATES.find(d=>SN[d]&&SN[d].c);const hits=mq&&latest?Object.entries(SN[latest].c).filter(([c,r])=>c.includes(mq)||r[0].toLowerCase().includes(mq.toLowerCase())).slice(0,6):[];
   const bar=`<div class="minebar"><input id="mq" type="search" placeholder="종목명·코드로 담기" value="${esc(mq)}" autocomplete="off"></div>
    ${mq?(hits.length?`<div class="minehit">${hits.map(([c,r])=>`${esc(r[0])} ${c} ${star({code:c,name:r[0],close:r[1]},r[3],latest)}`).join(' · ')}</div>`:`<div class="minehit">${latest?'찾는 종목이 없어요':'아직 전 종목 기록이 없어요. 다음 스캔부터 검색할 수 있어요. 그 전엔 목록의 ☆로 담아 주세요.'}</div>`):''}`;
@@ -701,7 +715,7 @@ function mineView(){const loading=snapLoad();
   <div class="list mine">${rows.map(({w,pts,now,r,hi,lo})=>{const tr=mTrans(pts);return `<div class="row"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="sub">${w.code} · ${md(w.added)} 담음 ${f(w.px)}원 (${MST[w.st]??'-'})</div></div>
    <div class="r"><b>${f(now.c)}</b><br><span class="${r>0?'up':r<0?'dn':''}">${pct(r)}</span></div>
-   ${mSpark(pts,w.px)}
+   ${mChart(w,pts)}
    <div class="hist">지금 <span class="stp ${now.st}">${MST[now.st]??'-'}</span>${pts.length>1?` · 담은 뒤 최고 ${pct(hi)} · 최저 ${pct(lo)} · ${pts.length-1}거래일`:' · 다음 스캔부터 따라가요'}${tr.length?`<br>변화: ${tr.slice(-4).join(' → ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
   <p class="note">이 기기에만 저장돼요 (폰·PC 따로). 기기를 바꾸기 전에 내보내기로 복사해 두세요. ★를 누르면 빠져요.</p>`}

@@ -20,3 +20,11 @@ def test_snapshot_status_priority_and_why(tmp_path):
     assert s["c"]["D"][3] == "L"
     write_snap(tmp_path, s)
     assert json.loads((tmp_path / "snap" / "2026-12-18.json").read_text())["c"]["A"][3] == "P"
+
+
+def test_write_hist(tmp_path):
+    from screener.scan import write_hist
+    live = {"A": _df([100, 110, 120]), "B": _df([5.5, 6.0])}
+    write_hist(tmp_path, live, "2026-12-03")
+    h = json.loads((tmp_path / "snap" / "hist.json").read_text())
+    assert h["d"][-1] == "2026-12-03" and h["c"]["A"] == [100, 110, 120] and h["c"]["B"] == [5.5, 6.0, None]
