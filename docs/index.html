@@ -403,6 +403,9 @@ footer p{margin:4px 0}
 .minetools{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
 .minehit{font-size:13px;color:var(--mute);margin:-4px 0 10px}
 .rm{border:0;background:none;color:var(--faint);font-size:12.5px;padding:0;margin-left:8px;text-decoration:underline}
+.grp{font-size:11.5px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.grp.g-W{background:#BA751722;color:#BA7517}.grp.g-N{background:#3FA79B22;color:#2F8A7F}.grp.g-B{background:var(--wash);color:var(--mute)}
+.row.brow{background:var(--paper);border:1px dashed var(--rule)}
 </style>
 </head>
 <body>
@@ -629,23 +632,33 @@ const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=n
 const sortNote=()=>ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 바꿔 봤어요. 왼쪽 숫자는 원래 점수 순위예요. 값이 없는 종목은 맨 아래에 둬요.</p>`;
 function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}${kleg()}${sortBar()}${sortNote()}<div class="list picks">${sorted(R.picks).map(({p,i})=>pickCard(p,i)).join('')}</div>`}
-/* 1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목. 매수 대상 아님 (점수·주수·손절 없음, 텔레그램·승률 채점 제외) */
-let belowOpen=(()=>{try{return localStorage.getItem('below')==='1'}catch(e){return false}})();
+/* ---------- 후보: 관심 · 다음 순위 · 1.3 기준 미달을 칩으로 골라 한 목록으로 합쳐 정렬 ---------- */
 const nearN=()=>R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)).length;
-/* 기준 미달 목록은 위 다음 순위와 따로 정렬 (기본: 52주 고점 근접) */
-const BORD={high:'신고가 근접',mcap:'시가총액',value:'거래대금',chg:'등락률',rs:'RS',tt:'추세 템플릿'};
-let bord=(()=>{try{const v=localStorage.getItem('bord');return BORD[v]?v:'high'}catch(e){return'high'}})();
-function bsorted(B){const v={high:p=>p.from_high_pct,mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.change_pct,rs:p=>p.rs,tt:p=>p.tt}[bord];
-  return B.map((p,i)=>({p,i})).sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return (Y-X)||x.i-y.i}).map(z=>z.p)}
-function belowView(){const B=R.below;if(!B||!B.length)return'';
-  return `<div class="below-sep" role="separator"><span>여기부터 매수 대상 아님</span></div>
-  <details class="below" id="below"${belowOpen?' open':''}><summary><b>⚠︎ 1.3 기준 미달</b><span class="sum">${B.length}종목 · 매수 대상 아님</span></summary>
-  <p class="lead">셋업 모양은 나왔지만 과거 검증에서 성적이 나빠 거르는 조건에 걸린 종목이에요. 위 다음 순위와 겹치는 종목은 여기에만 있어요. 기본은 52주 고점에 가까운 순이고, 기준을 통과하면 그때 픽·관심에 올라와요.</p>
-  <div class="sortbar" role="group" aria-label="기준 미달 정렬"><span class="lb">정렬</span>${Object.keys(BORD).map(k=>`<button data-bord="${k}" aria-pressed="${k===bord}">${BORD[k]} 순</button>`).join('')}</div>
-  <div class="list">${bsorted(B).map(p=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'B')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.rs!=null?' · RS '+p.rs:''} · 추세 템플릿 ${p.tt}/8${p.leader?' · 주도주':''}${sizeTxt(p)?' · '+sizeTxt(p):''}</div></div>
+const CG={W:'관심',N:'다음 순위',B:'기준 미달'};
+let CF=(()=>{try{const v=JSON.parse(localStorage.getItem('cf'));if(v&&typeof v==='object')return{W:!!v.W,N:!!v.N,B:!!v.B}}catch(e){}return{W:true,N:true,B:false}})();
+const grp=g=>`<span class="grp g-${g}">${g==='B'?'⚠︎ ':''}${CG[g]}${g==='B'?' · 매수 대상 아님':''}</span>`;
+function wRow(p){return `<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}${grp('W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
+   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
+   <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
+   <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`}
+function nRow(p){return `<div class="row"><div><div class="name">${esc(p.name)}${star(p,'N')}${grp('N')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
+   <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
+   <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
+   ${(p.leader||(p.methods||[]).length||p.squeeze)?`<div class="tags">${kbadges(p.kinds||[])}${sqTag(p)}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`}
+function bRow(p){return `<div class="row brow"><div><div class="name">${esc(p.name)}${star(p,'B')}${grp('B')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code}${p.rs!=null?' · RS '+p.rs:''} · 추세 템플릿 ${p.tt}/8${p.leader?' · 주도주':''}${sizeTxt(p)?' · '+sizeTxt(p):''}</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
    <div class="s">${(p.setups||[]).map(esc).join(' · ')} · 52주 고점 대비 ${pct(p.from_high_pct)}</div>
-   <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`).join('')}</div><button type="button" class="foldend" data-fold="below">▲ 기준 미달 접기</button></details>`}
+   <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`}
+function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
+  return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
+function cand(){const G=candGroups();
+  if(!G.W.length&&!G.N.length&&!G.B.length)return empty('후보 종목이 없어요','');
+  const L=[];['W','N','B'].forEach(g=>{if(CF[g])G[g].forEach(p=>L.push(Object.assign({},p,{_g:g})))});
+  const chips=`<div class="sortbar cf" role="group" aria-label="후보 고르기"><span class="lb">보기</span>${['W','N','B'].map(g=>`<button data-cf="${g}" aria-pressed="${CF[g]}">${CF[g]?'✓ ':''}${CG[g]} ${G[g].length}</button>`).join('')}</div>`;
+  const row=p=>p._g==='W'?wRow(p):p._g==='N'?nRow(p):bRow(p);
+  return `<p class="lead">오늘 픽 다음 순서예요. <b>관심</b>은 셋업이 있고 점수가 픽 다음인 종목, <b>다음 순위</b>는 지켜볼 종목(관심 밖으로 밀린 셋업 → 셋업은 없지만 추세 템플릿 6/8·RS 80 이상), <b>기준 미달</b>은 셋업 모양은 있지만 1.3 기준에 걸려 매수 대상이 아닌 종목이에요. 켠 것끼리 한 목록으로 합쳐 정렬해요.</p>
+  ${chips}${kleg()}${sortBar()}${ord==='score'?'':`<p class="lead" style="margin-top:0">${ORD[ord]} 순으로 합쳐 봤어요. 값이 없는 종목은 맨 아래에 둬요.</p>`}
+  ${L.length?`<div class="list">${sorted(L).map(({p})=>row(p)).join('')}</div>`:empty('보기에서 하나 이상 켜 주세요','')}`}
 /* ---------- 내 관종: 이 기기(localStorage)에만 저장. 매일 스캔의 snap/DATE.json(전 종목 종가·상태)으로 담은 뒤를 따라감 ---------- */
 const MST={P:'오늘 픽',W:'관심',N:'다음 순위',B:'1.3 기준 미달','':'목록 밖',L:'거래대금 부족'};
 let WL=(()=>{try{return JSON.parse(localStorage.getItem('mywl')||'[]')}catch(e){return[]}})(),SN={},mord='added',mq='';
@@ -716,7 +729,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='below'){belowOpen=e.target.open;try{localStorage.setItem('below',belowOpen?'1':'0')}catch(x){}}if(e.target.id==='watchbox'){watchOpen=e.target.open;try{localStorage.setItem('watchbox',watchOpen?'1':'0')}catch(x){}}if(e.target.id==='nearbox'){nearOpen=e.target.open;try{localStorage.setItem('nearbox',nearOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -755,31 +768,6 @@ async function drawChart(det){
   if(mk.length)cd.setMarkers(mk);
   const n=T.length,show=el.clientWidth<520?70:n;ch.timeScale().setVisibleLogicalRange({from:n-show,to:n+2});
 }
-
-/* ---------- 관심 ---------- */
-function watchList(){
-  return `<div class="list">${sorted(R.watch).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
-   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
-   <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
-   <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`).join('')}</div>`}
-
-/* ---------- 다음 순위 ---------- */
-/* 후보 = 관심(픽 다음 점수 순위) → 다음 순위 → 1.3 기준 미달. 정렬은 관심·다음 순위에 같이 적용 */
-let watchOpen=(()=>{try{return localStorage.getItem('watchbox')!=='0'}catch(e){return true}})();
-function cand(){const N=R.near?R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)):[];
-  if(!R.watch.length&&!N.length&&!(R.below||[]).length)return empty('후보 종목이 없어요','');
-  return `<p class="lead">오늘 픽 다음 순서예요. 관심(셋업이 있고 점수가 픽 다음) → 다음 순위(지켜볼 종목) → 1.3 기준 미달(매수 대상 아님) 순이에요.</p>
-  ${kleg()}${sortBar()}${sortNote()}
-  ${R.watch.length?`<details class="since nearbox" id="watchbox"${watchOpen?' open':''}><summary><b>관심</b><span class="sum">${R.watch.length}종목 · 셋업 있음, 점수 픽 다음</span></summary>${watchList()}<button type="button" class="foldend" data-fold="watchbox">▲ 관심 접기</button></details>`:''}
-  ${!R.near?'<p class="lead">다음 순위는 이 날짜 결과에 없어요.</p>':N.length?`<details class="since nearbox" id="nearbox"${nearOpen?' open':''}><summary><b>다음 순위</b><span class="sum">${N.length}종목 · 지켜볼 목록</span></summary>${nearList(N)}<button type="button" class="foldend" data-fold="nearbox">▲ 다음 순위 접기</button></details>`:''}
-  ${belowView()}`}
-let nearOpen=(()=>{try{return localStorage.getItem('nearbox')==='1'}catch(e){return false}})();
-function nearList(N){
-  return `<p class="lead">관심 다음 순위예요. 관심 밖으로 밀린 셋업 종목이 먼저, 그다음은 오늘 셋업은 없지만 추세 템플릿 6/8 이상·RS 80 이상인 종목이에요. 진입 자리가 아니라 지켜볼 목록이에요.</p>
-  <div class="list">${sorted(N).map(({p})=>`<div class="row"><div><div class="name">${esc(p.name)}${star(p,'N')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
-   <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
-   <div class="s">${p.setup?`${esc(p.setup)} · ${f(p.score,1)}점 ${p.grade}`:esc(p.why)} · 52주 고점 대비 ${pct(p.from_high_pct)}${p.ma50_pct!=null?` · 50일선 대비 ${pct(p.ma50_pct)}`:''}</div>
-   ${(p.leader||(p.methods||[]).length||p.squeeze)?`<div class="tags">${kbadges(p.kinds||[])}${sqTag(p)}${p.leader?'<span class="tag t-lead">주도주</span>':''}${mtags(p.methods)}</div>`:''}</div>`).join('')}</div>`}
 
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
@@ -955,7 +943,7 @@ function render(){
   document.querySelectorAll('[data-ord]').forEach(b=>b.onclick=()=>{ord=b.dataset.ord;render()});
   document.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.fold);if(!d)return;d.open=false;
     const s=d.querySelector('summary');if(s&&s.getBoundingClientRect().top<0)s.scrollIntoView({block:'start'})});
-  document.querySelectorAll('[data-bord]').forEach(b=>b.onclick=()=>{bord=b.dataset.bord;try{localStorage.setItem('bord',bord)}catch(e){}render()});
+  document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const g=b.dataset.cf;CF[g]=!CF[g];try{localStorage.setItem('cf',JSON.stringify(CF))}catch(e){}render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()});
   if(tab==='mine')bindMine();
   bindSizer();
