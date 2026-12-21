@@ -60,6 +60,8 @@ button,select{font:inherit;color:inherit}
 header{padding:calc(14px + env(safe-area-inset-top)) 0 4px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 h1{margin:0;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+h1{white-space:nowrap}
+@media (max-width:480px){.theme span{display:none}.theme{padding:7px 9px}}
 h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0;margin-bottom:2px}
 .ctl{display:flex;gap:6px;align-items:center}
 .theme{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap}
@@ -454,7 +456,7 @@ body.noscroll{overflow:hidden}
 <div class="dsh-bg" id="dshbg" hidden></div><div class="dsh" id="dsh" role="dialog" aria-modal="true" aria-labelledby="dsht" hidden></div>
 <header class="wrap">
   <div class="top">
-    <h1><small>Claude판 국장 스캔</small><span id="title">불러오는 중</span></h1>
+    <h1><small>Claude판</small><span id="title">국장 스캔</span></h1>
     <div class="ctl">
       <button type="button" class="theme" id="theme"></button>
       <div class="datenav">
@@ -521,10 +523,9 @@ function health(h){if(!h||!h.items)return'';
     <div class="hd">${h.headline} · 장 마감 기준 · ${f(h.stocks)}종목 · 그래프는 최근 20거래일</div>
     ${h.items.map(i=>`<div class="hit"><span class="l">${i.label}<span class="b b-${i.state}">${i.state}</span></span><span class="v">${i.value}</span>${spark(i.hist)}<span class="s">${i.sub}</span></div>`).join('')}</details>`}
 function head(){
-  $('#title').textContent=`${md(R.date)} 종가`;
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
-  const t=g?` · ${+g[1]}월 ${+g[2]}일 ${g[3]} 갱신`:'';
-  $('#meta').textContent=`${f(R.scanned)}종목 스캔 · 픽 ${R.picks.length} · 관심 ${R.watch.length}${R.near?` · 다음 순위 ${nearN()}`:''}${R.below&&R.below.length?` · 기준 미달 ${R.below.length}`:''}${t}`;
+  const t=g?`${+g[1]}/${+g[2]} ${g[3]} 갱신`:'';
+  $('#meta').innerHTML=dots(f(R.scanned)+'종목 스캔','픽 '+R.picks.length,'관심 '+R.watch.length,R.near?'다음 순위 '+nearN():'',R.below&&R.below.length?'기준 미달 '+R.below.length:'',t);
   $('#n-picks').textContent=R.picks.length; $('#n-cand').textContent=R.watch.length+(R.near?nearN():0)+((R.below||[]).length); wlSave();
   $('#regime').innerHTML=['KOSPI','KOSDAQ'].map(m=>{const x=R.regime[m];if(!x)return'';
     const ma=`50일선 ${f(x.ma50)} ${x.close<x.ma50?'아래':'위'}, 50일선 ${x.ma50_rising?'상승':'하락'} 중`;
