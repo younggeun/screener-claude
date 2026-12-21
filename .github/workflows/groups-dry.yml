@@ -23,5 +23,4 @@ jobs:
           restore-keys: ohlcv-
       - run: git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
       - run: python -u tools/groups_dry.py site out
-      - uses: actions/upload-artifact@v4
-        with: { name: groups, path: out/groups }
+      - run: for f in out/groups/20*.json; do echo "## groupsjson: $(cat $f)"; done
