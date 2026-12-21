@@ -10,7 +10,7 @@ def _df(trend, n=300, seed=0):
     r = np.random.default_rng(seed)
     c = 100 * np.cumprod(1 + trend + r.normal(0, 0.01, n))
     idx = pd.bdate_range("2025-10-01", periods=n)
-    return pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e7}, index=idx)
+    return pd.DataFrame({"open": c, "high": c * 1.01, "low": c * 0.99, "close": c, "volume": 1e8}, index=idx)
 
 
 def test_build_ranks_strong_group_first(tmp_path):
