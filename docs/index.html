@@ -478,7 +478,16 @@ h1{font-size:21px}
 .rgsh .rl{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--wash);font-size:15px}
 .rgsh .rl span{color:var(--mute);flex:none}.rgsh .rl b{font-weight:600;text-align:right}
 .rgsh ul{margin:0;padding:0 0 0 18px;color:var(--ink)}.rgsh li{margin:4px 0;font-size:14.5px}
-.rgsh .hlth{margin-top:14px}.rgsh .hlth summary{font-size:15px}
+.rgsh .hlth{margin-top:14px}
+.rgsh em{font-style:normal;font-weight:700}.rgsh small{font-weight:400;color:var(--faint);font-size:13px}
+.lv-g{color:var(--r-atk)}.lv-c{color:var(--r-cau)}.lv-r{color:var(--r-def)}
+.rgsh .rl .b{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:5px;vertical-align:1px}
+.rgsh .h3s{font-weight:500;color:var(--faint);font-size:13px;margin-left:6px}
+.rsn{list-style:none;padding:0!important}.rsn li{position:relative;padding-left:16px;color:var(--ink)}
+.rsn li::before{content:'';position:absolute;left:2px;top:.55em;width:8px;height:8px;border-radius:50%;background:currentColor}
+.rsn li.lv-g::before{background:var(--r-atk)}.rsn li.lv-c::before{background:var(--r-cau)}.rsn li.lv-r::before{background:var(--r-def)}
+.rsn li{color:var(--ink)!important}
+.rbox{font-size:19px!important;margin-top:12px!important;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}.rgsh .hlth summary{font-size:15px}
 /* 오늘 픽 목록 */
 .plist{background:var(--surface);border-radius:20px;padding:6px 0}
 .prow{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:11px 16px;cursor:pointer}
@@ -586,19 +595,26 @@ function regimeHero(){const k=R.regime.KOSPI,q=R.regime.KOSDAQ;if(!k&&!q)return'
   else s=[k&&`코스피는 ${k.size<=0?'쉬고':act(k)+','}`,q&&`코스닥은 ${q.size<=0?'쉬어요':act(q)}`].filter(Boolean).join('<br>');
   return `<p class="rsum">${s}</p><div class="rgs">${['KOSPI','KOSDAQ'].filter(m=>R.regime[m]).map(m=>{const x=R.regime[m];
     return `<button type="button" class="rgb" data-rg="${m}" aria-label="${MK[m]} ${x.state} 근거 보기"><span>${MK[m]}</span><b class="s-${x.state}">${x.state}</b><em>신규 비중 ${f(x.size*100)}%</em><i aria-hidden="true">›</i></button>`}).join('')}</div>`}
-function regimeSheet(m){const x=R.regime[m];if(!x)return;const rel=(a,b)=>`${f(b,2)} ${a>b?'위':'아래'} (${pct((a/b-1)*100,1)})`;
-  sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${MK[m]} <span class="s-${x.state}" style="color:var(--${x.state==='공격'?'r-atk':x.state==='주의'?'r-cau':'r-def'})">${x.state}</span></div><div class="sub">${md(R.date)} 장 마감 기준</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
-   <div class="rgsh"><p class="rsum" style="font-size:20px;margin-top:12px">${x.below200&&x.size>0?'하락장이라 현금 비중을 늘려요':STATE[x.state]||''} · 신규 비중 ${f(x.size*100)}%</p>
-   <h3>이렇게 판정한 이유</h3><ul>${(x.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-   <h3>지수 위치</h3>
-   <div class="rl"><span>지수</span><b>${f(x.close,2)}</b></div>
-   ${x.ma20!=null?`<div class="rl"><span>20일선</span><b>${rel(x.close,x.ma20)}</b></div>`:''}
-   <div class="rl"><span>50일선</span><b>${rel(x.close,x.ma50)} · ${x.ma50_rising?'오르는 중':'내리는 중'}</b></div>
-   ${x.ma200!=null?`<div class="rl"><span>200일선</span><b>${rel(x.close,x.ma200)}</b></div>`:''}
+/* 판정 근거 색: 양호 초록 · 주의 주황 · 위험 빨강 (국면 판정 기준과 같은 경계) */
+const LV={g:['양호','b-양호'],c:['주의','b-중립'],r:['위험','b-약화']};
+const lvb=l=>`<span class="b ${LV[l][1]}">${LV[l][0]}</span>`;
+const rsnLv=s=>/아래|하락|분포일|×0|약화|이탈/.test(s)?'r':/회복|위로|돌파|상승|팔로스루|위 종목/.test(s)?'g':'c';
+function regimeSheet(m){const x=R.regime[m];if(!x)return;
+  const pos=(a,b,lab,extra)=>{if(b==null)return'';const up=a>b;return `<div class="rl"><span>${lab}</span><b><em class="${up?'lv-g':'lv-r'}">${up?'위':'아래'} ${pct((a/b-1)*100,1)}</em><br><small>${f(b,2)}${extra||''}</small></b></div>`};
+  const dn=x.distribution_days.length,dl=dn>=6?'r':dn>=5?'c':'g';
+  const br=x.breadth_pct,bl=br==null?'c':br<25?'r':br<50?'c':'g';
+  const col={공격:'r-atk',주의:'r-cau',방어:'r-def'}[x.state]||'ink';
+  sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${MK[m]} <span style="color:var(--${col})">${x.state}</span></div><div class="sub">${md(R.date)} 장 마감 기준</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
+   <div class="rgsh"><p class="rsum rbox" style="--c:var(--${col})">${x.below200&&x.size>0?'하락장이라 현금 비중을 늘려요':STATE[x.state]||''} · 신규 비중 ${f(x.size*100)}%</p>
+   <h3>이렇게 판정한 이유</h3><ul class="rsn">${(x.reasons||[]).map(r=>`<li class="lv-${rsnLv(r)}">${esc(r)}</li>`).join('')}</ul>
+   <h3>지수 위치 <span class="h3s">지수 ${f(x.close,2)}</span></h3>
+   ${pos(x.close,x.ma20,'20일선')}
+   ${pos(x.close,x.ma50,'50일선',` · <em class="${x.ma50_rising?'lv-g':'lv-r'}">${x.ma50_rising?'50일선 오르는 중':'50일선 내리는 중'}</em>`)}
+   ${pos(x.close,x.ma200,'200일선')}
    <h3>시장 흐름</h3>
-   <div class="rl"><span>분포일</span><b>${x.distribution_days.length}일${x.distribution_days.length?`<br><span style="font-weight:400;color:var(--faint);font-size:13px">${x.distribution_days.map(md).join(', ')}</span>`:''}</b></div>
-   <div class="rl"><span>팔로스루데이 (FTD)</span><b>${x.ftd?md(x.ftd):'없음'}</b></div>
-   <div class="rl"><span>50일선 위 종목</span><b>${f(x.breadth_pct,1)}%</b></div>
+   <div class="rl"><span>분포일 ${lvb(dl)}</span><b><em class="lv-${dl}">${dn}일</em> <small>/ 25일 · 6일 이상 위험</small>${dn?`<br><small>${x.distribution_days.map(md).join(', ')}</small>`:''}</b></div>
+   <div class="rl"><span>팔로스루데이 ${lvb(x.ftd?'g':'c')}</span><b>${x.ftd?`<em class="lv-g">${md(x.ftd)}</em>`:'<em class="lv-c">없음</em>'}</b></div>
+   <div class="rl"><span>50일선 위 종목 ${lvb(bl)}</span><b><em class="lv-${bl}">${f(br,1)}%</em> <small>· 50% 이상 양호, 25% 미만 위험</small></b></div>
    ${health((R.health||{})[m]).replace('<details class="hlth">','<details class="hlth" open>')}</div>`)}
 
 /* ---------- 근거에서 핵심만 뽑기 ---------- */
