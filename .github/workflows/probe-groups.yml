@@ -1,0 +1,19 @@
+# 업종(그룹) 분류 출처 시험: 로그만. 한투 키 안 씀.
+name: probe-groups
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kind-planck-nxh4ot]
+    paths: [tools/probe_groups.py, .github/workflows/probe-groups.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -u tools/probe_groups.py
