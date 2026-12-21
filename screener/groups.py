@@ -1,8 +1,8 @@
 """주도 그룹: 네이버 업종(약 80개)으로 묶어 그룹마다 추세 강도를 매긴다. 사이트 '주도 그룹' 탭이 쓴다.
 
   분류: 네이버 모바일 업종 API (그룹 목록 → 그룹별 종목). 캐시 7일.
-  그룹 지표 (거래대금 기준을 넘는 종목만, 3종목 이상인 그룹):
-    신고가 근접 = 52주 고점 −5% 안 종목 비율, 50일선 위 비율, RS 중앙값, 1개월 수익률 중앙값
+  그룹 지표 (20일 평균 거래대금 5억 이상 종목만, 5종목 이상인 그룹):
+    신고가 근접 = 52주 고점 −15% 안 종목 비율, 50일선 위 비율, RS 중앙값, 1개월 수익률 중앙값
     점수 = 네 지표의 그룹 간 백분위 평균 → 순위. 상위 1/3 주도, 하위 1/3 약세.
     지난주 대비 = 5스캔 전 파일의 순위.
   그룹마다 RS 상위 종목 10개와 종목별 근거(트렌드 템플릿 8조건·이평 대비·52주 위치·수익률·거래량·스캔 상태).
@@ -26,6 +26,9 @@ H = {"User-Agent": "Mozilla/5.0"}
 MAP_DAYS = 7
 TOP = 10
 PREV_GAP = 5
+GROUP_LIQ = 5e8
+MIN_N = 5
+NEAR = 0.85
 
 
 def _get(url: str, params: dict) -> dict:
@@ -108,20 +111,20 @@ def _rank_pct(s: pd.Series) -> pd.Series:
     return s.rank(pct=True) if len(s) > 1 else s * 0 + 0.5
 
 
-def build(m: dict, live: dict, meta: dict, liquid: set, rs: dict, status: dict, why: dict, prev: dict | None) -> dict:
+def build(m: dict, live: dict, meta: dict, rs: dict, status: dict, why: dict, prev: dict | None) -> dict:
     by = {}
     for code, no in m["stocks"].items():
-        if code in live and code in liquid:
+        if code in live and float((live[code]["close"] * live[code]["volume"]).iloc[-20:].mean()) >= GROUP_LIQ:
             by.setdefault(no, []).append(code)
     rows = []
     for no, codes in by.items():
-        if len(codes) < 3:
+        if len(codes) < MIN_N:
             continue
         nh = a50 = 0
         rss, r1 = [], []
         for k in codes:
             d = live[k]; c = d["close"]; last = float(c.iloc[-1])
-            nh += last >= float(d["high"].iloc[-252:].max()) * 0.95
+            nh += last >= float(d["high"].iloc[-252:].max()) * NEAR
             a50 += last > float(sma(c, 50).iloc[-1])
             if rs.get(k) is not None:
                 rss.append(rs[k])
@@ -182,11 +185,11 @@ def previous(out: Path, date: str) -> dict | None:
     return json.loads(f.read_text()) if f.exists() else None
 
 
-def run(out: Path, cache_dir: Path, date: str, live: dict, meta: dict, liquid: set, rs: dict, status: dict, why: dict) -> None:
+def run(out: Path, cache_dir: Path, date: str, live: dict, meta: dict, rs: dict, status: dict, why: dict) -> None:
     m = load_map(cache_dir / "group_map.json")
     if not m:
         print("[groups] 분류 없음 → 건너뜀")
         return
-    rep = build(m, live, meta, liquid, rs, status, why, previous(out, date))
+    rep = build(m, live, meta, rs, status, why, previous(out, date))
     write(out, date, rep)
     print(f"[groups] {len(rep['groups'])}그룹 저장")

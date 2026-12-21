@@ -512,7 +512,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     try:  # 주도 그룹 (네이버 업종). 실패해도 스캔은 계속
         from . import groups
         st = {k: r[3] for k, r in (snap or {}).get("c", {}).items() if r[3] in ("P", "W", "N", "B")}
-        groups.run(out, cache.parent, report["date"], live, meta, liquid, rs, st, ctx.get("why", {}))
+        groups.run(out, cache.parent, report["date"], live, meta, rs, st, ctx.get("why", {}))
     except Exception as e:  # noqa: BLE001
         print(f"[groups] 건너뜀: {e!r}")
     lap("비교·저장·그룹")
