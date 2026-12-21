@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -41,12 +42,29 @@ def pct_rank(s: pd.Series) -> pd.Series:
     return (s.rank(pct=True) * 98 + 1).round().astype(int)
 
 
-def risk_plan(setup: dict, close: float, size: float, min_stop: float = C.MIN_STOP_PCT) -> dict | None:
+def stop_math(setup: dict, close: float) -> tuple[float, float, float]:
+    """(진입가, 손절가, 손절폭 %). 대기는 피벗 +0.5%에서 사는 것으로 보므로 손절폭도 그 진입가 기준이다.
+    걸러진 이유에 적는 손절폭도 이 값을 쓴다 (예전엔 종가 기준으로 따로 계산해 '4.0% (3~8% 밖)'처럼 어긋나 보였음)."""
     entry = setup["pivot"] * (1 + C.BREAKOUT_BUFFER) if setup["kind"] == "대기" else close
     stop = setup["stop"] * 0.995            # 구조적 손절 살짝 아래
     if setup.get("cap_stop"):               # EP처럼 구조 손절이 원래 넓은 셋업은 기본 손절 -8% 적용
         stop = max(stop, entry * (1 - C.MAX_STOP_PCT / 100))
-    stop_pct = (1 - stop / entry) * 100
+    return entry, stop, (1 - stop / entry) * 100
+
+
+def stop_reason(setups: list[dict], close: float) -> str:
+    """손절폭으로 걸렸을 때 이유 한 줄: 셋업별로 실제 검사에 쓴 손절폭 (범위에 가장 가까운 것), 대기면 진입가 기준이라고 밝힌다."""
+    xs = [(stop_math(x, close)[2], x) for x in setups if x.get("stop") and x.get("pivot") is not None]
+    if not xs:
+        return f"손절폭 ({C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖)"
+    gap = lambda q: C.MIN_STOP_PCT - q if q < C.MIN_STOP_PCT else q - C.MAX_STOP_PCT  # noqa: E731
+    sp, x = min(xs, key=lambda t: gap(t[0]))
+    base = f" · 진입가 {stop_math(x, close)[0]:,.0f} 기준" if x["kind"] == "대기" else ""
+    return f"손절폭 {sp:.1f}% ({C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖{base})"
+
+
+def risk_plan(setup: dict, close: float, size: float, min_stop: float = C.MIN_STOP_PCT) -> dict | None:
+    entry, stop, stop_pct = stop_math(setup, close)
     if stop_pct < min_stop or stop_pct > C.MAX_STOP_PCT:
         return None                         # 손절폭 3% 미만(흔들림에 잘림)·8% 초과(손익비 불리)는 뺀다
     r = entry - stop
@@ -54,6 +72,39 @@ def risk_plan(setup: dict, close: float, size: float, min_stop: float = C.MIN_ST
             "target_2r": round(entry + 2 * r), "target_3r": round(entry + 3 * r),
             "position_pct": round(C.ALLOCATION * size * 100, 1),
             "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
+
+
+WAIT_KIND = "눌림 대기"
+
+
+def pullback_plan(setup: dict, close: float, size: float) -> dict | None:
+    """손절폭만 8%를 넘은 돌파·눌림 셋업의 눌림 진입 구간 (1.3.1).
+
+    손절가(구조 손절 살짝 아래)는 그대로 두고, 손절폭이 3~8% 안에 드는 진입가 범위를 구한다.
+    위쪽 끝 = 손절폭 8%가 되는 가격, 아래쪽 끝 = 돌파 셋업은 돌파 기준선(그 아래는 돌파 실패), 그 밖은 손절폭 3%.
+    구간이 없거나 위쪽 끝이 종가에서 PULLBACK_ZONE_MAX% 넘게 아래면 None. 8% 상한 자체는 바꾸지 않는다."""
+    if setup["kind"] not in ("돌파", "눌림") or setup.get("cap_stop") or not setup.get("stop"):
+        return None
+    _, stop, now = stop_math(setup, close)
+    if now <= C.MAX_STOP_PCT:
+        return None
+    hi = math.floor(stop / (1 - C.MAX_STOP_PCT / 100))
+    lo, floor = stop / (1 - C.MIN_STOP_PCT / 100), f"손절폭 {C.MIN_STOP_PCT:g}%"
+    if setup["kind"] == "돌파" and setup.get("pivot") and setup["pivot"] > lo:
+        lo, floor = float(setup["pivot"]), "돌파 기준선"
+    lo = math.ceil(lo)
+    dist = (1 - hi / close) * 100
+    if lo >= hi or dist > C.PULLBACK_ZONE_MAX:
+        return None
+    stop_pct = (1 - stop / hi) * 100
+    r = hi - stop
+    risk = {"entry": hi, "stop": round(stop), "stop_pct": round(stop_pct, 2),
+            "target_2r": round(hi + 2 * r), "target_3r": round(hi + 3 * r),
+            "position_pct": round(C.ALLOCATION * size * 100, 1),
+            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
+    zone = {"low": lo, "high": hi, "floor": floor, "stop": round(stop), "stop_pct_now": round(now, 2),
+            "dist_pct": round(-dist, 2), "setup": setup["setup"], "method": setup["method"], "trigger": setup["kind"]}
+    return {"risk": risk, "zone": zone}
 
 
 def score(s: dict) -> dict:
@@ -89,8 +140,11 @@ def score(s: dict) -> dict:
     return {"total": total, "grade": grade, "parts": parts}
 
 
-def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = True) -> dict | None:
-    """strict=False: 1.3 거르기(셋업 제외·52주 고점·과열·손절 3% 하한)를 끄고 1.1처럼 (연구 비교용)."""
+def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = True,
+            pullback: bool = False) -> dict | None:
+    """strict=False: 1.3 거르기(셋업 제외·52주 고점·과열·손절 3% 하한)를 끄고 1.1처럼 (연구 비교용).
+    pullback=True (야간 스캔만): 손절폭만 8%를 넘어 걸린 종목을 '눌림 대기'로 돌려준다 (s['pullback'] 있음, 픽 아님).
+    백테스트·연구는 기본값 False 라 예전과 같다."""
     c = df["close"]; v = df["volume"]
     vol50s = v.rolling(50).mean()
     vol50 = float(vol50s.iloc[-2])
@@ -153,11 +207,19 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     # 여러 셋업이면 손절폭이 가장 좁은(유효한) 것으로 리스크를 잡는다
     plans = [(risk_plan(x, float(c.iloc[-1]), size, C.MIN_STOP_PCT if strict else 0.0), x) for x in setups]
     plans = [p for p in plans if p[0]]
+    wait = None
     if not plans:
-        sp = [(1 - x["stop"] / float(c.iloc[-1])) * 100 for x in setups if x.get("stop")]
-        below((f"손절폭 {min(sp, key=lambda q: abs(q - 5.5)):.1f}%" if sp else "손절폭") + f" ({C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% 밖)")
-        return None
-    risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
+        if strict and pullback:     # 다른 조건은 다 통과, 손절폭만 8% 초과 → 눌림 대기 (가장 얕은 눌림 구간)
+            ws = [(pullback_plan(x, float(c.iloc[-1]), size), x) for x in setups]
+            ws = [w for w in ws if w[0]]
+            wait = max(ws, key=lambda w: w[0]["zone"]["high"]) if ws else None
+        if not wait:
+            below(stop_reason(setups, float(c.iloc[-1])))
+            return None
+    if wait:
+        risk, main = wait[0]["risk"], wait[1]
+    else:
+        risk, main = min(plans, key=lambda p: p[0]["stop_pct"])
     idx = ctx["index"][meta["market"]]["close"].reindex(c.index).ffill()
     rs_line = c / idx
     up = c.diff() > 0
@@ -173,10 +235,12 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
         "vdu": round(float(v.iloc[-10:].mean() / vol50), 2) if vol50 else 9,
         "updown_vol": round(float(v[-50:][up[-50:]].mean() / max(v[-50:][~up[-50:]].mean(), 1)), 2),
         "setups": setups, "main_setup": main["setup"], "methods": sorted({x["method"] for x in setups}),
-        "action": main["kind"], "risk": risk,
+        "action": WAIT_KIND if wait else main["kind"], "risk": risk,
         "from_high_pct": safe((c.iloc[-1] / df["high"].iloc[-252:].max() - 1) * 100),
     }
     s["adr_contracting"] = s["adr"][5] < s["adr"][10] < s["adr"][20]
+    if wait:
+        s["pullback"] = wait[0]["zone"]
     # 청산: 종가가 10일선 아래면 다음 날 시가 (2R·3R은 참고 눈금). 지수가 200일선 아래면 하락장 경고
     s["exit_ma10"] = round(float(sma(c, 10).iloc[-1]))
     s["bear_market"] = bool(ctx["regimes"][meta["market"]].get("below200"))
@@ -304,7 +368,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             continue
         liquid.add(k)
         try:
-            s = analyse(k, meta[k], d, ctx)
+            s = analyse(k, meta[k], d, ctx, pullback=True)
         except Exception as e:  # noqa: BLE001
             print(f"[analyse] {k} {e}")
             continue
@@ -342,7 +406,9 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             print(f"[checklist] {s['code']} 건너뜀: {e!r}")
             s["checklist"], s["breakout"] = None, None
     cands.sort(key=lambda s: s["score"]["total"], reverse=True)
-    lap("점수·근거")
+    waits = [s for s in cands if s.get("pullback")]      # 눌림 대기: 픽·세 판 비교에 안 넣고 관심에만
+    cands = [s for s in cands if not s.get("pullback")]
+    lap("점수·근거", f"눌림 대기 {len(waits)}")
     charts = {s["code"]: evidence.chart(live[s["code"]], s) for s in cands[:C.TOP_N]}
 
     arena = [s for s in cands if s["action"] in ("돌파", "눌림") and regimes[s["market"]]["size"] > 0][:C.ARENA_TOP]
@@ -356,7 +422,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0), "stages": lap.stages},
         "regime": regimes, "health": market_health, "leaders": len(leaders),
         "counts": {m: sum(m in s["methods"] for s in cands) for m in C.METHODS},
-        "picks": cands[:C.TOP_N], "watch": [_slim(s) for s in cands[C.TOP_N:C.WATCH_END]],
+        "picks": cands[:C.TOP_N], "watch": watch_list(cands, waits),
         "near": next_rank(cands[C.WATCH_END:], nears),
         "below": sorted((ctx.get("below") or {}).values(),
                         key=lambda b: -(b["from_high_pct"] if b["from_high_pct"] is not None else -999))[:C.BELOW_N],
@@ -449,8 +515,17 @@ def compare(prev: dict | None, rep: dict, live: dict, liquid: set, why: dict, fa
     return {"prev_date": prev["date"], "marks": marks, "dropped": dropped}
 
 
+def watch_list(cands: list[dict], waits: list[dict]) -> list[dict]:
+    """관심 = 픽 다음 점수 순위(11~40위) + 눌림 대기(손절폭만 8% 초과). 점수 순으로 합친다."""
+    rows = cands[C.TOP_N:C.WATCH_END] + waits
+    rows = sorted(rows, key=lambda s: s["score"]["total"], reverse=True)
+    return [_slim(s) for s in rows]
+
+
 def kinds(s: dict) -> list[str]:
-    """셋업들의 진입 종류 (대기·돌파·눌림), 이 순서로."""
+    """셋업들의 진입 종류 (대기·돌파·눌림), 이 순서로. 눌림 대기 종목은 ['눌림 대기']."""
+    if s.get("pullback"):
+        return [WAIT_KIND]
     ks = {x["kind"] for x in s["setups"]}
     return [k for k in ("돌파", "눌림", "대기") if k in ks]
 
@@ -466,7 +541,7 @@ def _mcap(x) -> float | None:
 def _slim(s: dict) -> dict:
     return {k: s[k] for k in ("code", "name", "market", "close", "main_setup", "methods", "action", "rs", "risk")} | \
         {k: s.get(k) for k in ("change_pct", "value_eok", "mcap_eok", "from_high_pct")} | \
-        {"sector": s.get("sector"), "inst": s.get("inst"), "squeeze": s.get("squeeze")} | \
+        {"sector": s.get("sector"), "inst": s.get("inst"), "squeeze": s.get("squeeze"), "pullback": s.get("pullback")} | \
         {"score": s["score"]["total"], "grade": s["score"]["grade"], "stop_pct": s["risk"]["stop_pct"],
          "kinds": kinds(s),
          "summary": s["evidence"]["summary"], "breakout": s.get("breakout"),

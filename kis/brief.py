@@ -9,7 +9,7 @@ MKT = {"KOSPI": "코스피", "KOSDAQ": "코스닥"}
 
 def kinds(p: dict) -> list[str]:
     ks = p.get("kinds") or {s.get("kind") for s in p.get("setups", []) if s.get("kind")}
-    return [k for k in ("돌파", "눌림", "대기") if k in ks]
+    return [k for k in ("돌파", "눌림", "대기", "눌림 대기") if k in ks]
 
 
 def regime(rep: dict) -> dict:
@@ -34,12 +34,17 @@ def _row(p: dict, tier: str, rank: int) -> dict:
             "grade": sc.get("grade") if isinstance(sc, dict) else p.get("grade"),
             "entry": r.get("entry"), "stop": r.get("stop"), "stop_pct": r.get("stop_pct"), "target_2r": r.get("target_2r"),
             "exit_ma10": p.get("exit_ma10"), "bear": bool(p.get("bear_market")),
-            "squeeze": p.get("squeeze"),
+            "squeeze": p.get("squeeze"), "pullback": p.get("pullback"),
             "sector": (p.get("sector") or {}).get("name"), "sector_tier": (p.get("sector") or {}).get("tier")}
 
 
 def picks(rep: dict, n: int = 10) -> list[dict]:
     return [_row(p, "픽", i + 1) for i, p in enumerate((rep.get("picks") or [])[:n])]
+
+
+def pullback_waits(rep: dict) -> list[dict]:
+    """관심 중 '눌림 대기': 손절폭만 8%를 넘어 픽에서 빠진 종목. 구간까지 눌리면 진입 자리 (점수 순)."""
+    return [_row(p, "관심", i + 1) for i, p in enumerate(rep.get("watch") or []) if p.get("pullback")]
 
 
 def breakouts(rep: dict) -> list[dict]:
@@ -123,7 +128,9 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
 
     bo = breakouts(rep)
     pk = picks(rep)
-    lines.append(f"{_b('돌파')} {len(bo) or '없음'} · {_b('픽')} {len(pk) or '없음'}")
+    pw = pullback_waits(rep)
+    lines.append(f"{_b('돌파')} {len(bo) or '없음'} · {_b('픽')} {len(pk) or '없음'}"
+                 + (f" · {_b('눌림 대기')} {len(pw)}" if pw else ""))
 
     if bo:
         lines += ["", _b(f"🚀 오늘 돌파 {len(bo)}종목")]
@@ -161,6 +168,15 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
                 extra.append(f"🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%")
             if extra:
                 lines.append("   " + " · ".join(extra))
+
+    if pw:
+        lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]
+        for w in pw[:8]:
+            z = w["pullback"]
+            lines.append(f"• {_b(_e(w['name']))} {MKT.get(w['market'], '')} · {_e(z.get('setup'))} · 지금 손절 −{z['stop_pct_now']}%")
+            lines.append(f"   눌림 진입 {_w(z['low'])}~{_w(z['high'])} · 손절 {_w(z['stop'])}")
+        if len(pw) > 8:
+            lines.append(f"…외 {len(pw) - 8}종목")
 
     ss = sectors(sec)
     if ss:

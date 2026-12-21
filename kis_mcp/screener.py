@@ -135,8 +135,17 @@ def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: fl
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
         "breakout": _breakout(p), "breakout_followup": _followup(rep, p["code"]),
         "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
-        "squeeze": _squeeze(p),
+        "squeeze": _squeeze(p), "pullback_wait": _pullback(p),
     }
+
+
+def _pullback(p: dict) -> str | None:
+    """관심 '눌림 대기': 손절폭만 8%를 넘어 픽에서 빠짐. 구간까지 눌리면 손절폭이 3~8% 안 (픽 아님, 승률 집계 제외)."""
+    z = p.get("pullback")
+    if not z:
+        return None
+    return (f"눌림 대기 · 지금 손절폭 −{z['stop_pct_now']}% (8% 상한 초과) → {z['low']:,}~{z['high']:,} 눌림 진입 "
+            f"(아래 끝 = {z.get('floor')}) · 손절 {z['stop']:,}")
 
 
 def _squeeze(p: dict) -> str | None:

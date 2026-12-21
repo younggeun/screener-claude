@@ -130,7 +130,12 @@ def supply_items(inst: dict, close: float) -> list[dict]:
 
 def plan_items(s: dict, regime: dict) -> list[dict]:
     r = s["risk"]
-    if s["action"] == "대기":
+    pb = s.get("pullback")
+    if pb:
+        how = (f"손절폭이 지금 −{pb['stop_pct_now']}%라 8% 상한을 넘어 픽에서 빠졌어요. "
+               f"{_w(pb['low'])}~{_w(pb['high'])}까지 눌리면 손절폭이 3~8% 안에 들어와 진입 자리예요 "
+               f"(아래쪽 끝 = {pb['floor']}). 그 전엔 기다려요")
+    elif s["action"] == "대기":
         how = f"종가가 {_w(r['entry'])}(피벗 +{C.BREAKOUT_BUFFER * 100:.1f}%)를 거래량 {C.BREAKOUT_VOL}배 이상으로 넘으면 진입"
     elif s["action"] == "돌파":
         how = f"오늘 돌파 확인. 다음 날 {_w(r['entry'])} 근처, 시가가 손절가 위일 때만 진입"
@@ -138,7 +143,8 @@ def plan_items(s: dict, regime: dict) -> list[dict]:
         how = f"이평선 지지 확인. {_w(r['entry'])} 근처 진입, 다음 날 시가가 손절가 아래면 취소"
     return [
         {"label": "진입", "value": how, "ok": None},
-        {"label": "손절", "value": f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)", "ok": None},
+        {"label": "손절", "value": f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)"
+                                  + (f" · 구간 위쪽 끝 {_w(pb['high'])}에서 산 기준" if pb else ""), "ok": None},
         {"label": "청산", "value": f"종가가 10일선(오늘 {_w(s['exit_ma10'])}) 아래면 다음 날 시가에 청산. 고정 목표 없이 추세를 따라가요"
                                   if s.get("exit_ma10") else "종가가 10일선 아래면 다음 날 시가에 청산", "ok": None},
         {"label": "참고", "value": f"2R {_w(r['target_2r'])} · 3R {_w(r['target_3r'])} (목표가 아니라 손익비 눈금. 닿아도 팔지 않아요. "
@@ -197,7 +203,11 @@ def summary(s: dict, tt: list[dict]) -> str:
     if f.get("eps_q_yoy") is not None:
         parts.append(f"분기 EPS {_p(f['eps_q_yoy'])}")
     r = s["risk"]
-    parts.append(f"손절 -{r['stop_pct']}%")
+    pb = s.get("pullback")
+    if pb:
+        parts.append(f"눌림 대기 {_w(pb['low'])}~{_w(pb['high'])} (지금 손절 -{pb['stop_pct_now']}%)")
+    else:
+        parts.append(f"손절 -{r['stop_pct']}%")
     return ", ".join(parts)
 
 
@@ -250,8 +260,10 @@ def checklist(df: pd.DataFrame, s: dict, regime: dict) -> dict:
         _row(f"52주 고점 {C.NEAR_HIGH_MIN:g}% 이내", _p(s["from_high_pct"]), s["from_high_pct"] >= C.NEAR_HIGH_MIN),
         _row(f"신호일 거래량 ≤ 50일 평균 × {C.CLIMAX_VOL:g} (과열 아님)", f"{vr:.1f}배" if vr else "미확인",
              None if vr is None else vr <= C.CLIMAX_VOL),
-        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}%", f"−{r['stop_pct']}%",
-             C.MIN_STOP_PCT <= r["stop_pct"] <= C.MAX_STOP_PCT),
+        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}%", f"−{r['stop_pct']}%", C.MIN_STOP_PCT <= r["stop_pct"] <= C.MAX_STOP_PCT)
+        if not s.get("pullback") else
+        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% (오늘 종가 기준)",
+             f"−{s['pullback']['stop_pct_now']}% → {_w(s['pullback']['low'])}~{_w(s['pullback']['high'])} 눌림이면 안에 들어옴", False),
         _row("시장 국면이 신규 진입 허용", f"{'코스피' if s['market'] == 'KOSPI' else '코스닥'} {regime['state']} · 비중 {int(regime['size'] * 100)}%",
              regime["size"] > 0),
     ]}]

@@ -653,7 +653,7 @@ async def _live_breakouts(rep_date: str) -> dict | None:
 async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,
                          cost_pct: float = 0.25) -> dict:
     """Claude판 국장 스캔 결과 목록. tier: picks(오늘 픽) / watch(관심) / near(다음 순위). date 비우면 최신 (YYYY-MM-DD).
-    종목별 점수·등급·진입 종류(돌파·눌림·대기)·기법·한 줄 근거·진입/손절/청산(10일선, 2R·3R은 참고)·하락장 경고·전날 대비 + 시장 국면.
+    종목별 점수·등급·진입 종류(돌파·눌림·대기, 관심엔 눌림 대기 = 손절폭만 8% 초과 → pullback_wait에 눌림 진입 구간)·기법·한 줄 근거·진입/손절/청산(10일선, 2R·3R은 참고)·하락장 경고·전날 대비 + 시장 국면.
     checks: 조건 통과·실패·모름 개수와 실패·모름 조건. breakout: 돌파 기준선. breakout_check: 직전 스캔 돌파 픽이
     다음 확정 종가에서 기준선을 지켰는지(실패/유지). breakout_live: 최신 스캔 돌파 픽의 오늘 가격 대비 기준선(확정 전 미리 보기).
     loss_budget(원)을 주면 픽마다 주수(sizing) = floor(손실 한도 / (|진입−손절| + 진입가×cost_pct%))."""
@@ -693,7 +693,7 @@ async def screener_performance() -> dict:
 async def market_brief() -> dict:
     """장 전·장 후 시장 점검 한 번에: 오늘 개장 여부·다음 개장일, 미국 지수·환율, 시장 국면(스캔),
     주도·약세 업종(1·3개월 강도, 지난주 대비 순위 급상승), 외국인·기관 순매수 상위 5(장중엔 실시간 가집계, 아니면 최근 저장분),
-    최근 스캔의 오늘 돌파 종목·오늘 픽. 한 항목이 실패해도 나머지는 준다(errors에 이유)."""
+    최근 스캔의 오늘 돌파 종목·오늘 픽·눌림 대기(손절폭만 8% 초과라 관심에 둔 종목과 눌림 진입 구간). 한 항목이 실패해도 나머지는 준다(errors에 이유)."""
     from kis import brief
     out: dict = {"errors": {}}
 
@@ -713,7 +713,8 @@ async def market_brief() -> dict:
 
     async def scan():
         rep = await _srun(scr.report, "")
-        return {"date": rep["date"], "regime": brief.regime(rep), "breakouts": brief.breakouts(rep), "picks": brief.picks(rep)}
+        return {"date": rep["date"], "regime": brief.regime(rep), "breakouts": brief.breakouts(rep), "picks": brief.picks(rep),
+                "pullback_waits": brief.pullback_waits(rep)}
 
     async def sectors():
         def snap():

@@ -143,7 +143,7 @@ h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-s
 .t-와인스타인{background:var(--m-wei-wash);color:var(--m-wei)}.t-터틀{background:var(--m-tur-wash);color:var(--m-tur)}
 /* 진입 종류: 테두리만 있는 배지로 기법 태그와 구분 */
 .kd{font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:7px;border:1.5px solid}
-.k-돌파{color:var(--up);border-color:var(--up)}.k-눌림{color:var(--ink);border-color:var(--ink)}.k-대기{color:var(--mute);border-color:var(--faint);border-style:dashed}
+.k-돌파{color:var(--up);border-color:var(--up)}.k-눌림{color:var(--ink);border-color:var(--ink)}.k-대기{color:var(--mute);border-color:var(--faint);border-style:dashed}.k-눌림대기{color:var(--ink);border-color:var(--ink);border-style:dashed}
 .kleg{font-size:12.5px;color:var(--mute);margin:0 2px 10px;display:flex;flex-wrap:wrap;gap:4px 12px}
 .kleg .kd{margin-right:4px}
 /* 직전 스캔 대비 */
@@ -454,11 +454,12 @@ const rr=(n,d=2)=>n==null||isNaN(n)?'-':(n>0?'+':n<0?'−':'')+Math.abs(+n).toFi
 const md=d=>{const [y,m,dd]=d.split('-');return `${+m}월 ${+dd}일`};
 const MORDER=['미너비니','오닐','쿨라메기','와인스타인','터틀'];
 const KORDER=['돌파','눌림','대기'];
-const KDESC={돌파:'오늘 종가로 피벗을 넘음',눌림:'오르던 종목이 10·20일선까지 내려왔다 반등',대기:'피벗 아래 5% 안, 넘으면 진입'};
+const KDESC={돌파:'오늘 종가로 피벗을 넘음',눌림:'오르던 종목이 10·20일선까지 내려왔다 반등',대기:'피벗 아래 5% 안, 넘으면 진입','눌림 대기':'손절폭만 8%를 넘어 픽에서 빠짐, 표시한 구간까지 눌리면 진입'};
+const KLEG=[...KORDER,'눌림 대기'];const kcls=k=>'k-'+k.replace(/ /g,'');
 const kindsOf=p=>p.kinds||KORDER.filter(k=>(p.setups||[]).some(x=>x.kind===k));
-const kbadges=ks=>ks.map(k=>`<span class="kd k-${k}">${k}</span>`).join('');
+const kbadges=ks=>ks.map(k=>`<span class="kd ${kcls(k)}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
-const kleg=()=>`<div class="kleg">${KORDER.map(k=>`<span><span class="kd k-${k}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
+const kleg=()=>`<div class="kleg">${KLEG.map(k=>`<span><span class="kd ${kcls(k)}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
 let ord='score',R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='rank',fp='day';
 
@@ -637,9 +638,10 @@ const nearN=()=>R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)).length
 const CG={W:'관심',N:'다음 순위',B:'기준 미달'};
 let CF=(()=>{try{const v=JSON.parse(localStorage.getItem('cf'));if(v&&typeof v==='object')return{W:!!v.W,N:!!v.N,B:!!v.B}}catch(e){}return{W:true,N:true,B:false}})();
 const grp=g=>`<span class="grp g-${g}">${g==='B'?'⚠︎ ':''}${CG[g]}${g==='B'?' · 매수 대상 아님':''}</span>`;
-function wRow(p){return `<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}${grp('W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
-   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(p.stop_pct)}%</span></div>
-   <div class="s">${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}</div>
+function wRow(p){const z=p.pullback;return `<div class="row"><div><div class="name">${esc(p.name)}${star(p,'W')}${grp('W')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${p.mcap_eok!=null?' · 시총 '+big(p.mcap_eok):''}</div>${difChips(p,kindsOf(p))}</div>
+   <div class="r"><b>${f(p.score,1)}</b> ${p.grade}<br><span class="dn">손절 −${p1(z?z.stop_pct_now:p.stop_pct)}%</span></div>
+   <div class="s">${z?`${esc(p.main_setup)} · 종가 ${f(p.close)} · 손절폭이 8%를 넘어 픽에서 빠졌어요`:`${esc(p.main_setup)}${p.risk?` · 진입 ${f(p.risk.entry)} · 손절 ${f(p.risk.stop)}`:''}`}</div>
+   ${z?`<div class="s"><b>눌림 진입 ${f(z.low)}~${f(z.high)}</b> · 손절 ${f(z.stop)} (구간 안이면 손절폭 3~8%, 아래쪽 끝 = ${esc(z.floor)})</div>`:''}
    <div class="tags">${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}</div>${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`}
 function nRow(p){return `<div class="row"><div><div class="name">${esc(p.name)}${star(p,'N')}${grp('N')}</div><div class="sub">${p.market==='KOSPI'?'코스피':'코스닥'} ${p.code} · RS ${p.rs}${sizeTxt(p)?' · '+sizeTxt(p):''} · 추세 템플릿 ${p.tt}/8</div></div>
    <div class="r"><b>${f(p.close)}</b><br><span class="${p.change_pct>0?'up':p.change_pct<0?'dn':''}">${pct(p.change_pct)}</span></div>
@@ -860,7 +862,7 @@ function recLine(x){const st=`<span class="stc s-${x.status}">${STX[x.status]}</
     if(x.r10!=null)d+=` · 10일선 청산 ${x.r10>0?'+':''}${f(x.r10,2)}R`;else if(x.r10_now!=null)d+=` · 10일선 기준 지금 ${x.r10_now>0?'+':''}${f(x.r10_now,2)}R`;
     if(x.rch!=null)d+=` · CHoCH ${x.rch>0?'+':''}${f(x.rch,2)}R`;else if(x.rch_now!=null)d+=` · CHoCH 기준 지금 ${x.rch_now>0?'+':''}${f(x.rch_now,2)}R${x.choch?` (기준 ${f(x.choch)})`:''}`;
     else if(x.now!=null)d+=` · 지금 ${pct(x.now_ret,1)} (${x.days}일째)`;}
-  return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd k-${x.kind}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
+  return `<div class="rec"><div class="nm">${esc(x.name)}<span class="kd ${kcls(x.kind)}">${x.kind}</span></div>${st}<div class="ds">${md(x.date)} ${x.tier} ${x.rank}위 · ${d}</div></div>`}
 function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요','다음 스캔 뒤부터 쌓여요.');
   const G=T.groups[tt],m=G.all,L=T.line,recs=(T.records||[]).filter(x=>x.tier===tt);
   const live=recs.filter(x=>['대기중','진행중'].includes(x.status)||(x.status==='승'&&!x.exit_date)),done=recs.filter(x=>!live.includes(x));
@@ -905,7 +907,8 @@ function guide(){return `<div class="panel guide">
  <h3>진입 종류</h3>
  <ul><li><b>돌파</b>: ${KDESC.돌파}. 다음 날 시가 근처가 진입 자리예요.</li>
  <li><b>눌림</b>: ${KDESC.눌림}.</li>
- <li><b>대기</b>: ${KDESC.대기}. 아직 진입 전이에요.</li></ul>
+ <li><b>대기</b>: ${KDESC.대기}. 아직 진입 전이에요.</li>
+ <li><b>눌림 대기</b> (관심에만): 다른 조건은 모두 통과했는데 손절폭만 8%를 넘어 픽에서 빠진 종목이에요. 손절가는 그대로 두고, 손절폭이 3~8% 안에 드는 가격 구간(위쪽 끝 = 손절폭 8%, 아래쪽 끝 = 돌파 기준선)을 보여줘요. 그 구간까지 눌리면 진입 자리예요. 아직 진입 신호가 아니라서 실제 승률에는 넣지 않아요.</li></ul>
  <h3>과거 검증으로 뺀 신호 (전략 1.3)</h3>
  <ul><li>2023년 9월~2026년 12월 모든 신호를 다시 채점해 성적이 나빴던 자리를 뺐어요: 52주 고점에서 15% 넘게 떨어진 종목, 손절폭 3% 미만, 신호일 거래량이 평소 5배를 넘는 과열, 쿨라메기 EP 당일 추격·20일선 눌림, 트렌드 템플릿 7개 미만의 10일선 눌림.</li>
  <li>2021년 7월~2026년 12월(2022 금리인상 하락장 포함)로 다시 검증하면, 1.3은 거르기 없는 1.1보다 하락장 손실을 75~90% 줄이고(매매 수 1/5), 2025 상승장에서는 남긴 종목만으로 +276R을 냈어요(1.1은 −19R). 같은 기간 데이터로 고른 규칙이라 앞으로도 같다는 보장은 없어요.</li>

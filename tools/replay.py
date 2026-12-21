@@ -20,6 +20,7 @@ def main() -> None:
     ap.add_argument("--cache", required=True)
     ap.add_argument("--hist", required=True)
     ap.add_argument("--until", required=True)
+    ap.add_argument("--codes", default="", help="쉼표로: 이 종목들이 어디(픽·관심·다음 순위·기준 미달)에 있는지 한 줄씩")
     a = ap.parse_args()
     cut = pd.Timestamp(a.until)
     prices = {k: d[d.index <= cut] for k, d in data.load_cache(Path(a.cache)).items()}
@@ -41,6 +42,12 @@ def main() -> None:
     r = scan.run(out, cache, force=True)
     print(f"=== {a.until} 재현 ({scan.C.STRATEGY_VERSION}): 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
     print("    픽:", [(s.get("name"), s.get("methods")) for s in r["picks"]])
+    print("    관심 눌림 대기:", [(s["name"], s["pullback"]["low"], s["pullback"]["high"], s["pullback"]["stop_pct_now"])
+                              for s in r["watch"] if s.get("pullback")])
+    for code in [c for c in a.codes.split(",") if c]:
+        where = [(t, i + 1, x.get("kinds"), x.get("pullback"), x.get("why"), x.get("reasons"), x.get("close"), x.get("risk"))
+                 for t in ("picks", "watch", "near", "below") for i, x in enumerate(r.get(t) or []) if x["code"] == code]
+        print(f"    {code}:", json.dumps(where, ensure_ascii=False, default=str))
     if r.get("below") is not None:
         print("BELOW_JSON", json.dumps(r["below"], ensure_ascii=False))
     shutil.rmtree(tmp, ignore_errors=True)

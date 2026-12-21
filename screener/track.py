@@ -38,6 +38,7 @@ RULES = [
     "20일 플러스 비율: 손절을 지키며 20거래일을 들고 있었을 때 수익이 난 비율이에요 (손절에 걸리면 마이너스).",
     "같은 종목이 며칠 연달아 픽에 오르면, 앞의 기록이 끝나기 전까지는 한 번으로 셉니다.",
     "여러 기법에 걸린 종목은 기법별 승률에 각각 들어가요. 수수료·세금은 빼지 않았어요.",
+    "관심의 '눌림 대기'(손절폭만 8%를 넘어 픽에서 빠진 종목)는 아직 진입 신호가 아니라서 승률에 넣지 않아요.",
 ]
 
 
@@ -188,6 +189,8 @@ def _cands(rep: dict):
         for i, s in enumerate(rows):
             risk = s.get("risk") or {}
             if risk.get("entry") is None or risk.get("stop") is None:
+                continue
+            if s.get("pullback") or s.get("action") == "눌림 대기":   # 진입 신호 전 (눌려야 진입) → 승률에 안 넣음
                 continue
             yield {"date": rep["date"], "tier": tier, "rank": i + 1, "code": s["code"], "name": s["name"],
                    "kind": s.get("action") or "눌림", "methods": s.get("methods", []),

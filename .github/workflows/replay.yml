@@ -1,7 +1,7 @@
 name: replay-check
 on:
   push:
-    branches: [claude/kind-planck-nxh4ot]
+    branches: [claude/pullback-wait]
     paths: [tools/replay.py, .github/workflows/replay.yml]
   workflow_dispatch:
 jobs:
@@ -22,8 +22,6 @@ jobs:
       - run: |
           git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
           ls -la cache
-          git worktree add old 06383dc
-          echo "--- 어제 실제 스캔 코드(06383dc) + 새 캐시"
-          for d in 2026-12-16 2026-12-17; do (cd old && PYTHONPATH=. python -u ../tools/replay.py --cache ../cache/ohlcv-krx.pkl.gz --hist ../site/data/hist.json --until $d) | grep -E "===|픽:|셋업" || true; done
-          echo "--- 지금 코드 + 새 캐시"
-          for d in 2026-12-17; do PYTHONPATH=. python -u tools/replay.py --cache cache/ohlcv-krx.pkl.gz --hist site/data/hist.json --until $d | grep -E "===|픽:|셋업|BELOW_JSON"; done
+          echo "--- 지금 코드 + 캐시: 손절폭만 걸린 종목 (눌림 대기) 재현"
+          for d in 2026-12-18 2026-12-21; do PYTHONPATH=. python -u tools/replay.py --cache cache/ohlcv-krx.pkl.gz --hist site/data/hist.json --until $d \
+            --codes 028050,053800,150900,008930,036710,204620 | grep -E "===|픽:|눌림 대기|^    [0-9]{6}:"; done
