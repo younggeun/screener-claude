@@ -406,6 +406,21 @@ footer p{margin:4px 0}
 .grp{font-size:11.5px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 .grp.g-W{background:#BA751722;color:#BA7517}.grp.g-N{background:#3FA79B22;color:#2F8A7F}.grp.g-B{background:var(--wash);color:var(--mute)}
 .row.brow{background:var(--paper);border:1px dashed var(--rule)}
+/* 주도 그룹 */
+details.grp-d>summary{list-style:none;cursor:pointer}
+details.grp-d>summary::-webkit-details-marker{display:none}
+details.grp-d[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.gin{background:var(--surface);border-radius:0 0 10px 10px;padding:0 14px 8px;margin-top:-2px}
+details.gstk{border-top:1px solid var(--rule)}
+details.gstk>summary{list-style:none;cursor:pointer;padding:10px 0}
+details.gstk>summary::-webkit-details-marker{display:none}
+.gs{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.gs .name{font-size:15px}
+.gs .r{text-align:right;font-size:13px;color:var(--mute);line-height:1.35}
+.gs .r b{font-size:14.5px;color:var(--ink)}
+.gdet{padding:0 0 10px}
+.gdet .sec{margin-top:10px}
+.gchart .spark{width:100%;height:60px;display:block}
 </style>
 </head>
 <body>
@@ -433,7 +448,7 @@ footer p{margin:4px 0}
     <button role="tab" data-t="cand" aria-selected="false">후보<span class="n" id="n-cand"></span></button>
     <button role="tab" data-t="mine" aria-selected="false">★ 담은 종목<span class="n" id="n-mine"></span></button>
     <button role="tab" data-t="flow" aria-selected="false">수급</button>
-    <button role="tab" data-t="sector" aria-selected="false">업종</button>
+    <button role="tab" data-t="group" aria-selected="false">주도 그룹</button>
     <button role="tab" data-t="wr" aria-selected="false">승률</button>
     <button role="tab" data-t="arena" aria-selected="false">비교</button>
     <button role="tab" data-t="guide" aria-selected="false">기준</button>
@@ -461,7 +476,7 @@ const kbadges=ks=>ks.map(k=>`<span class="kd ${kcls(k)}">${k}</span>`).join('');
 const mtags=ms=>MORDER.filter(m=>(ms||[]).includes(m)).map(m=>`<span class="tag t-${m}">${m}</span>`).join('');
 const kleg=()=>`<div class="kleg">${KLEG.map(k=>`<span><span class="kd ${kcls(k)}">${k}</span>${KDESC[k]}</span>`).join('')}</div>`;
 const STATE={공격:'정상 비중으로 신규 진입',주의:'신규 비중 절반',방어:'신규 진입 쉬기'};
-let ord='score',R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',SC={},sm='KOSPI',sk='rank',fp='day';
+let ord='score',R=null,A=null,AP=null,T=null,BT,tab='picks',hz='10',tt='픽',CH={},DATES=[],FL={},fw='foreign',fs='buy',fm='KOSPI',GR={},gk='score',fp='day';
 
 async function j(p){const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw new Error(p+' '+r.status);return r.json()}
 
@@ -814,27 +829,41 @@ function cumView(C,d){
    <div class="r"><b class="${x[main]>0?'up':x[main]<0?'dn':''}">${eok(x[main])}</b></div>
    <div class="s">같은 기간 ${oname} ${eok(x[other])}${x[other]>0?' · 함께 순매수':''}</div></div>`).join('')}</div>`:empty('이 조합의 누적 순위가 비어 있어요','')}`}
 
-/* ---------- 업종: 장 마감 후 업종 지수 순위 (한투, 매일 스캔 때 저장) ---------- */
-const SK={rank:'강도',r1d:'1일',r1w:'1주',r1m:'1개월',r3m:'3개월'};
-function sectorView(){const d=CUR,S=SC[d];
-  if(S===undefined){j(`sectors/${d}.json`).then(x=>{SC[d]=x}).catch(()=>{SC[d]=null}).then(()=>{if(tab==='sector'&&CUR===d)render()});return '<div class="skel"></div>'}
-  const seg=(k,cur,opts,lab)=>`<div class="seg small" role="tablist" aria-label="${lab}">${opts.map(([v,t])=>`<button role="tab" data-${k}="${v}" aria-selected="${v===cur}">${t}</button>`).join('')}</div>`;
-  const ctl=`<div class="fctl">${seg('sm',sm,[['KOSPI','코스피'],['KOSDAQ','코스닥']],'시장')}${seg('sk',sk,Object.entries(SK),'기간')}</div>`;
-  if(!S)return ctl+empty(`${md(d)} 업종 순위가 없어요`,'매 거래일 16:45 스캔 때 업종 지수 순위를 함께 저장해요. 12월 17일부터 쌓여요.');
-  const M=(S.markets||{})[sm];if(!M)return ctl+empty('이 시장의 업종 순위를 받지 못했어요','');
-  const key=sk==='rank'?'r1m':sk;const rows=sk==='rank'?[...M.sectors].sort((a,b)=>(a.rank??99)-(b.rank??99)):[...M.sectors].sort((a,b)=>(b[sk]??-1e9)-(a[sk]??-1e9));
-  const mx=Math.max(1,...rows.map(r=>Math.abs(r[key]||0)));
-  const stk={};Object.values(S.stocks||{}).forEach(x=>{if(x.market===sm&&x.sector)(stk[x.sector]=stk[x.sector]||[]).push(x)});
-  const I=M.index||{};
-  return `${ctl}<div class="idxline"><span>${sm==='KOSPI'?'코스피':'코스닥'} 지수</span>${Object.entries(SK).filter(([k])=>k!=='rank').map(([k,t])=>`<span>${t} <b class="${I[k]>0?'up':I[k]<0?'dn':''}">${pct(I[k],2)}</b></span>`).join('')}</div>
-  <p class="lead">${md(d)} 종가 기준 ${sk==='rank'?'업종 강도(1개월·3개월 수익률 순위를 합친 값)':SK[sk]+' 수익률'} 순이에요. ▲▼는 지난주(5거래일 전) 대비 강도 순위 변화예요. '지수 대비'는 업종 수익률에서 시장 지수 수익률을 뺀 값이에요. 주도·약세는 1개월과 3개월 순위를 합쳐 상위·하위 1/3이에요 (스캔 점수 ±5). 오늘 픽·관심 종목이 속한 업종엔 종목을 붙여 뒀어요.</p>
-  <div class="list">${rows.map((r,i)=>{const v=r[key],w=Math.min(50,Math.abs(v||0)/mx*50),dr=r.rank_prev&&r.rank?r.rank_prev-r.rank:0;const ss=stk[r.name]||[];
-   return `<div class="row srow"><div class="rk">${i+1}</div><div><div class="name">${esc(r.name)}${r.tier?` <span class="tier t-${r.tier}">${r.tier}</span>`:''}${dr?` <span class="rc ${dr>0?'up':'dn'}">${dr>0?'▲':'▼'}${Math.abs(dr)}</span>`:''}</div></div>
-   <div class="r">${sk==='rank'?'<span class="mute" style="font-size:12px">1개월 </span>':''}<b class="${v>0?'up':v<0?'dn':''}">${pct(v,2)}</b></div>
-   <div class="bar"><i class="${v>=0?'up':'dn'}" style="width:${w}%"></i></div>
-   <div class="s">1일 ${pct(r.r1d,1)} · 1주 ${pct(r.r1w,1)} · 1개월 ${pct(r.r1m,1)} · 3개월 ${pct(r.r3m,1)}<br>지수 대비 1개월 ${r.rel1m==null?'-':(r.rel1m>0?'+':r.rel1m<0?'−':'')+Math.abs(r.rel1m).toFixed(1)+'%p'} · 50일선 대비 ${pct(r.ma50_pct,1)}</div>
-   ${ss.length?`<div class="s">${ss.map(x=>`<span class="mk">${esc(x.name)} ${esc(x.tier)}</span>`).join('')}</div>`:''}</div>`}).join('')}</div>
-  <p class="lead">저장 시각 ${esc(S.captured_at||'')}</p>`}
+/* ---------- 주도 그룹: 네이버 업종(약 80개)별 추세 강도. 매일 스캔 때 groups/DATE.json 저장 ---------- */
+const GK={score:'강도',r1m:'1개월',near_high:'신고가 근접',above50:'50일선 위',rs_med:'RS'};
+const STN={P:'오늘 픽',W:'관심',N:'다음 순위',B:'기준 미달'};
+function groupView(){const d=CUR,G=GR[d];
+  if(G===undefined){j(`groups/${d}.json`).then(x=>{GR[d]=x}).catch(()=>{GR[d]=null}).then(()=>{if(tab==='group'&&CUR===d)render()});return '<div class="skel"></div>'}
+  if(!G||!G.groups||!G.groups.length)return empty(`${md(d)} 주도 그룹이 없어요`,'매 거래일 스캔 때 함께 저장해요. 12월 22일 스캔부터 쌓여요.');
+  if(HI===undefined)histLoad();
+  const rows=[...G.groups].sort((a,b)=>gk==='score'?a.rank-b.rank:(b[gk]??-1e9)-(a[gk]??-1e9));
+  return `<p class="lead">네이버 업종으로 묶은 그룹의 추세 강도예요. 그룹 안 종목(20일 평균 거래대금 5억 이상) 중 <b>52주 고점 −15% 안</b> 비율, <b>50일선 위</b> 비율, <b>RS 중앙값</b>, <b>1개월 수익률 중앙값</b>을 그룹끼리 비교해 순위를 매겨요. 상위 1/3이 주도. ▲▼는 지난주(5스캔 전) 대비. 그룹을 누르면 RS 상위 종목, 종목을 누르면 근거가 나와요.</p>
+  <div class="sortbar" role="group" aria-label="그룹 정렬"><span class="lb">정렬</span>${Object.entries(GK).map(([k,l])=>`<button data-gk="${k}" aria-pressed="${k===gk}">${l} 순</button>`).join('')}</div>
+  <div class="list">${rows.map((g,i)=>{const dr=g.rank_prev?g.rank_prev-g.rank:0,c=g.counts||{},cn=['P','W','N','B'].filter(s=>c[s]).map(s=>`${STN[s]} ${c[s]}`).join(' · ');
+   return `<details class="grp-d"><summary class="row srow"><div class="rk">${gk==='score'?g.rank:i+1}</div><div><div class="name">${esc(g.name)} <span class="tier t-${g.tier}">${g.tier}</span>${dr?` <span class="rc ${dr>0?'up':'dn'}">${dr>0?'▲':'▼'}${Math.abs(dr)}</span>`:''}</div>
+     <div class="sub">${g.n}종목 · 신고가 근접 ${f(g.near_high,0)}% · 50일선 위 ${f(g.above50,0)}% · RS ${g.rs_med??'-'}</div></div>
+     <div class="r"><span class="mute" style="font-size:12px">1개월 </span><b class="${g.r1m>0?'up':g.r1m<0?'dn':''}">${pct(g.r1m,1)}</b></div>
+     ${cn?`<div class="s">스캔: ${cn}</div>`:''}</summary>
+    <div class="gin">${g.stocks.map(s=>gStock(s)).join('')}</div></details>`}).join('')}</div>`}
+function gStock(s){const tag=s.st?`<span class="grp g-${s.st==='P'?'W':s.st}">${STN[s.st]}</span>`:'';
+  return `<details class="gstk" data-code="${s.code}"><summary><div class="gs"><div><div class="name">${esc(s.name)}${star(s,s.st||'')}${tag}</div>
+    <div class="sub">${s.code} · RS ${s.rs??'-'} · 템플릿 ${s.tt}/8 · ${s.stage}단계 · 52주 고점 ${pct(s.hi52,1)}</div></div>
+    <div class="r"><b>${f(s.close)}</b><br><span class="${s.chg>0?'up':s.chg<0?'dn':''}">${pct(s.chg)}</span></div></div></summary>
+   <div class="gdet"><div class="gchart"></div>
+    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
+    <section class="sec"><h3>위치·흐름</h3>
+     <div class="it">${mark(null)}<div class="lb">이평 대비</div><div class="vl">${['10','20','50','150','200'].map(k=>`${k}일 ${pct(s.ma[k],1)}`).join(' · ')}</div></div>
+     <div class="it">${mark(null)}<div class="lb">52주 위치</div><div class="vl">고점 대비 ${pct(s.hi52,1)} · 저점 대비 ${pct(s.lo52,1)}</div></div>
+     <div class="it">${mark(null)}<div class="lb">수익률</div><div class="vl">1개월 ${pct(s.r1m,1)} · 3개월 ${pct(s.r3m,1)}</div></div>
+     <div class="it">${mark(null)}<div class="lb">거래량·변동성</div><div class="vl">오늘 거래량 50일 평균의 ${s.vol??'-'}배 · 거래대금 ${big(s.value_eok)} · ADR ${s.adr}%${s.mcap_eok?` · 시총 ${big(s.mcap_eok)}`:''}</div></div>
+     <div class="it">${mark(s.st?(s.st==='B'?false:true):null)}<div class="lb">스캔 상태</div><div class="vl">${s.st?STN[s.st]+(s.st==='B'?' (셋업 모양은 있지만 1.3 기준에 걸림, 매수 대상 아님)':''):'목록 밖'+(s.why?` · ${esc(s.why)}`:'')}</div></div>
+    </section></div></details>`}
+function gChart(d){const el=d.querySelector('.gchart');if(!el||el.dataset.done)return;
+  if(!HI){el.innerHTML='<p class="note" style="margin:6px 0 0">60일 차트는 다음 스캔부터 보여요.</p>';if(HI===undefined)histLoad();return}
+  const code=d.dataset.code,c=HI.c&&HI.c[code];if(!c)return;el.dataset.done=1;
+  const v=c.map((x,i)=>[i,x]).filter(([,x])=>x!=null);if(v.length<2)return;const W=320,H=60,P=3,lo=Math.min(...v.map(x=>x[1])),hi=Math.max(...v.map(x=>x[1])),sp=hi-lo||1;
+  const X=i=>P+(W-2*P)*i/(c.length-1),Y=x=>H-P-(H-2*P)*(x-lo)/sp,up=v[v.length-1][1]>=v[0][1];
+  el.innerHTML=`<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="최근 60거래일 종가"><polyline fill="none" stroke="${up?'var(--up)':'var(--dn)'}" stroke-width="1.8" vector-effect="non-scaling-stroke" points="${v.map(([i,x])=>X(i).toFixed(1)+','+Y(x).toFixed(1)).join(' ')}"/></svg><div class="note" style="margin:0">최근 60거래일 종가 · ${md(HI.d[0])} ~ ${md(HI.d[HI.d.length-1])}</div>`}
 
 /* ---------- 세 판 비교 ---------- */
 const WHO={claude:'Claude판',muse:'뮤즈판',gpt:'GPT판'};
@@ -948,7 +977,7 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?flowView():tab==='sector'?sectorView():tab==='wr'?wrView():tab==='arena'?arena():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?flowView():tab==='group'?groupView():tab==='wr'?wrView():tab==='arena'?arena():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
@@ -956,8 +985,8 @@ function render(){
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{fm=b.dataset.fm;render()});
-  document.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{sm=b.dataset.sm;render()});
-  document.querySelectorAll('[data-sk]').forEach(b=>b.onclick=()=>{sk=b.dataset.sk;render()});
+  document.querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{gk=b.dataset.gk;render()});
+  document.querySelectorAll('details.gstk').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)gChart(d)}));
   document.querySelectorAll('[data-ord]').forEach(b=>b.onclick=()=>{ord=b.dataset.ord;render()});
   document.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.fold);if(!d)return;d.open=false;
     const s=d.querySelector('summary');if(s&&s.getBoundingClientRect().top<0)s.scrollIntoView({block:'start'})});
