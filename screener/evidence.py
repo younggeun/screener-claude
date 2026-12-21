@@ -146,7 +146,10 @@ def plan_items(s: dict, regime: dict) -> list[dict]:
         how = f"이평선 지지 확인. {_w(r['entry'])} 근처 진입, 다음 날 시가가 손절가 아래면 취소"
     return [
         {"label": "진입", "value": how, "ok": None},
-        {"label": "손절", "value": f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)"
+        {"label": "손절", "value": (f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 주도주 {r['stop_basis']} 손절: "
+                                   f"구조 손절 {_w(r['struct_stop'])}(−{r['struct_stop_pct']}%)이 8%를 넘어 ATR {_w(r['atr'])} × {C.ATR_STOP_N:g}로 대신)"
+                                   if "ATR" in (r.get("stop_basis") or "") else
+                                   f"{_w(r['stop'])} (진입가 대비 -{r['stop_pct']}%, 구조 손절 아래)")
                                   + (f" · 구간 위쪽 끝 {_w(pb['high'])}에서 산 기준" if pb else ""), "ok": None},
         {"label": "청산", "value": f"종가가 10일선(오늘 {_w(s['exit_ma10'])}) 아래면 다음 날 시가에 청산. 고정 목표 없이 추세를 따라가요"
                                   if s.get("exit_ma10") else "종가가 10일선 아래면 다음 날 시가에 청산", "ok": None},
@@ -210,7 +213,7 @@ def summary(s: dict, tt: list[dict]) -> str:
     if pb:
         parts.append(f"눌림 대기 {_w(pb['low'])}~{_w(pb['high'])} (지금 손절 -{pb['stop_pct_now']}%)")
     else:
-        parts.append(f"손절 -{r['stop_pct']}%")
+        parts.append(f"손절 -{r['stop_pct']}%" + (f" ({r['stop_basis']})" if "ATR" in (r.get("stop_basis") or "") else ""))
     return ", ".join(parts)
 
 
@@ -263,7 +266,9 @@ def checklist(df: pd.DataFrame, s: dict, regime: dict) -> dict:
         _row(f"52주 고점 {C.NEAR_HIGH_MIN:g}% 이내", _p(s["from_high_pct"]), s["from_high_pct"] >= C.NEAR_HIGH_MIN),
         _row(f"신호일 거래량 ≤ 50일 평균 × {C.CLIMAX_VOL:g} (과열 아님)", f"{vr:.1f}배" if vr else "미확인",
              None if vr is None else vr <= C.CLIMAX_VOL),
-        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}%", f"−{r['stop_pct']}%", C.MIN_STOP_PCT <= r["stop_pct"] <= C.MAX_STOP_PCT)
+        _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}%", f"−{r['stop_pct']}%"
+             + (f" ({r['stop_basis']} 손절 · 구조 손절은 −{r['struct_stop_pct']}%)" if "ATR" in (r.get("stop_basis") or "") else ""),
+             C.MIN_STOP_PCT <= r["stop_pct"] <= C.MAX_STOP_PCT)
         if not s.get("pullback") else
         _row(f"손절폭 {C.MIN_STOP_PCT:g}~{C.MAX_STOP_PCT:g}% (오늘 종가 기준)",
              f"−{s['pullback']['stop_pct_now']}% → {_w(s['pullback']['low'])}~{_w(s['pullback']['high'])} 눌림이면 안에 들어옴", False),

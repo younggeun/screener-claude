@@ -47,7 +47,7 @@ def run_one(until: str, full: dict, idx_full: dict, out: Path, cache: Path, a) -
                                                      [c for c in codes if c not in prices])
     r = scan.run(out, cache, force=True)
     print(f"=== {until} 재현 ({scan.C.STRATEGY_VERSION}): 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
-    print("    픽:", [(s.get("name"), s.get("methods")) for s in r["picks"]])
+    print("    픽:", [(s.get("name"), s.get("methods"), s["risk"]["stop"], s["risk"]["stop_pct"], s["risk"].get("stop_basis")) for s in r["picks"]])
     print("    관심 눌림 대기:", [(s["name"], s["pullback"]["low"], s["pullback"]["high"], s["pullback"]["stop_pct_now"])
                               for s in r["watch"] if s.get("pullback")])
     for code in [c for c in a.codes.split(",") if c]:

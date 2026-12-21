@@ -49,6 +49,9 @@ def _kinds(p: dict) -> list[str]:
 def _risk(p: dict) -> dict:
     r = p.get("risk") or {}
     out = {k: r.get(k) for k in ("entry", "stop", "stop_pct", "target_2r", "target_3r", "position_pct")}
+    if "ATR" in (r.get("stop_basis") or ""):   # 주도주 1.5 ATR 손절 (구조 손절이 8% 초과라 대체)
+        out["stop_basis"] = (f"{r['stop_basis']} 손절 (구조 손절 {r.get('struct_stop'):,} −{r.get('struct_stop_pct')}%가 8% 초과라 대체)"
+                             if r.get("struct_stop") else r["stop_basis"])
     if p.get("exit_ma10") is not None:   # 청산 = 종가가 10일선 아래면 다음 날 시가. 2R·3R은 참고 눈금
         out["exit"] = f"종가가 10일선({p['exit_ma10']:,}) 아래면 다음 날 시가 청산 · 2R·3R은 참고"
     if p.get("bear_market"):

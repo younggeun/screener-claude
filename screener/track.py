@@ -38,6 +38,7 @@ RULES = [
     "20일 플러스 비율: 손절을 지키며 20거래일을 들고 있었을 때 수익이 난 비율이에요 (손절에 걸리면 마이너스).",
     "같은 종목이 며칠 연달아 픽에 오르면, 앞의 기록이 끝나기 전까지는 한 번으로 셉니다.",
     "여러 기법에 걸린 종목은 기법별 승률에 각각 들어가요. 수수료·세금은 빼지 않았어요.",
+    "주도주(RS 90 이상·트렌드 템플릿 8/8) 돌파가 1.5 ATR 손절로 픽이 됐으면 그 손절가로 1R을 세요.",
     "관심의 '눌림 대기'(손절폭만 8%를 넘어 픽에서 빠진 종목)는 아직 진입 신호가 아니라서 승률에 넣지 않아요.",
 ]
 
@@ -195,6 +196,7 @@ def _cands(rep: dict):
             yield {"date": rep["date"], "tier": tier, "rank": i + 1, "code": s["code"], "name": s["name"],
                    "kind": s.get("action") or "눌림", "methods": s.get("methods", []),
                    "setup": s.get("main_setup"), "plan_entry": risk["entry"], "stop": risk["stop"],
+                   "stop_basis": risk.get("stop_basis") or "구조",
                    "sector_tier": (s.get("sector") or {}).get("tier") or "미확인", "flow": flow_kind(s.get("inst"))}
 
 
@@ -263,7 +265,7 @@ def summarize(recs: list[dict], updated: str) -> dict:
                      "by_kind": {k: stats([x for x in rs if x["kind"] == k]) for k in ("돌파", "눌림", "대기")},
                      "by_sector": {k: stats([x for x in rs if x.get("sector_tier", "미확인") == k]) for k in SECTOR_TIERS},
                      "by_flow": {k: stats([x for x in rs if x.get("flow", "미확인") == k]) for k in FLOW_KINDS}}
-    keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "sector_tier", "flow", "plan_entry", "stop", "status", "why",
+    keep = ("date", "tier", "rank", "code", "name", "kind", "methods", "sector_tier", "flow", "plan_entry", "stop", "stop_basis", "status", "why",
             "entry_date", "entry", "t2", "t3", "hit3", "win_date", "exit_date", "exit", "ret20", "now", "now_ret", "days",
             "r10", "r10_now", "exit10_date", "exit10_why", "rch", "rch_now", "exitch_date", "exitch_why", "choch",
             "rmix", "rmix_now")

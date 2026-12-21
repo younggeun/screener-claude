@@ -16,7 +16,7 @@ import pandas as pd
 
 from . import config as C
 from . import data, day, evidence, fundamentals, health, patterns
-from .indicators import choch_level, adr_pct, safe, sma, weighted_return
+from .indicators import atr, choch_level, adr_pct, safe, sma, weighted_return
 from .regime import regime
 
 try:                                   # 한투 업종 강도 (키가 없으면 None → 업종 점수 0)
@@ -71,7 +71,36 @@ def risk_plan(setup: dict, close: float, size: float, min_stop: float = C.MIN_ST
     return {"entry": round(entry), "stop": round(stop), "stop_pct": round(stop_pct, 2),
             "target_2r": round(entry + 2 * r), "target_3r": round(entry + 3 * r),
             "position_pct": round(C.ALLOCATION * size * 100, 1),
-            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
+            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2), "stop_basis": "구조"}
+
+
+def atr_eligible(rs: int | None, tt: list[bool], leader: bool) -> bool:
+    """주도주 ATR 손절 대상: 주도주 + RS ≥ 90 + 트렌드 템플릿 8/8."""
+    return bool(leader and rs is not None and rs >= C.ATR_STOP_RS and sum(tt) >= C.ATR_STOP_TT)
+
+
+def atr_plan(setup: dict, df: pd.DataFrame, size: float) -> dict | None:
+    """돌파 당일, 구조 손절이 8%를 넘을 때 1.5 ATR 손절로 다시 계산 (1.3.2). 3~8% 안이면 계획, 아니면 None."""
+    if setup["kind"] != "돌파" or setup.get("cap_stop") or not setup.get("stop"):
+        return None
+    close = float(df["close"].iloc[-1])
+    entry, _, struct_pct = stop_math(setup, close)
+    if struct_pct <= C.MAX_STOP_PCT:
+        return None
+    n = safe(atr(df, C.ATR_STOP_DAYS).iloc[-1])
+    if not n:
+        return None
+    stop = entry - C.ATR_STOP_N * n
+    stop_pct = (1 - stop / entry) * 100
+    if not C.MIN_STOP_PCT <= stop_pct <= C.MAX_STOP_PCT:
+        return None
+    r = entry - stop
+    return {"entry": round(entry), "stop": round(stop), "stop_pct": round(stop_pct, 2),
+            "target_2r": round(entry + 2 * r), "target_3r": round(entry + 3 * r),
+            "position_pct": round(C.ALLOCATION * size * 100, 1),
+            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2),
+            "stop_basis": f"{C.ATR_STOP_N:g} ATR", "atr": round(n), "struct_stop": round(setup["stop"] * 0.995),
+            "struct_stop_pct": round(struct_pct, 2)}
 
 
 WAIT_KIND = "눌림 대기"
@@ -103,7 +132,7 @@ def pullback_plan(setup: dict, close: float, size: float) -> dict | None:
     risk = {"entry": hi, "stop": round(stop), "stop_pct": round(stop_pct, 2),
             "target_2r": round(hi + 2 * r), "target_3r": round(hi + 3 * r),
             "position_pct": round(C.ALLOCATION * size * 100, 1),
-            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2)}
+            "account_risk_pct": round(C.ALLOCATION * size * stop_pct, 2), "stop_basis": "구조"}
     zone = {"low": lo, "high": hi, "floor": floor, "stop": round(stop), "stop_pct_now": round(now, 2),
             "dist_pct": round(-dist, 2), "setup": setup.get("origin", setup["setup"]), "method": setup["method"],
             "trigger": setup.get("trigger", setup["kind"]), "stop_struct": setup["stop"],
@@ -237,6 +266,8 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     plans = [(risk_plan(x, float(c.iloc[-1]), size, C.MIN_STOP_PCT if strict else 0.0), x) for x in setups]
     plans = [p for p in plans if p[0]]
     wait = None
+    if not plans and strict and pullback and atr_eligible(rs, tt, leader):   # 주도주: 1.5 ATR 손절로 돌파 당일 픽 후보
+        plans = [(a, x) for a, x in ((atr_plan(x, df, size), x) for x in setups) if a]
     if not plans:
         if strict and pullback:     # 다른 조건은 다 통과, 손절폭만 8% 초과 → 눌림 대기 (가장 얕은 눌림 구간)
             ws = [(pullback_plan(x, float(c.iloc[-1]), size), x) for x in setups]
