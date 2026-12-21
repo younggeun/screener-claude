@@ -503,11 +503,19 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
-        write_snap(out, snapshot(report, live, meta, liquid, ctx.get("why", {})))
+        snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
+        write_snap(out, snap)
         write_hist(out, live, report["date"])
     except Exception as e:  # noqa: BLE001
         print(f"[snap] 건너뜀: {e!r}")
-    lap("비교·저장")
+        snap = None
+    try:  # 주도 그룹 (네이버 업종). 실패해도 스캔은 계속
+        from . import groups
+        st = {k: r[3] for k, r in (snap or {}).get("c", {}).items() if r[3] in ("P", "W", "N", "B")}
+        groups.run(out, cache.parent, report["date"], live, meta, liquid, rs, st, ctx.get("why", {}))
+    except Exception as e:  # noqa: BLE001
+        print(f"[groups] 건너뜀: {e!r}")
+    lap("비교·저장·그룹")
     report["seconds"]["total"] = round(time.time() - t0)
     return report
 
