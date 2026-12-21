@@ -375,6 +375,10 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     failed = {x["code"] for x in ((report["breakout_check"] or {}).get("items") or []) if x["status"] == "실패"}
     report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
     write(out, report, charts)
+    try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
+        write_snap(out, snapshot(report, live, meta, liquid, ctx.get("why", {})))
+    except Exception as e:  # noqa: BLE001
+        print(f"[snap] 건너뜀: {e!r}")
     lap("비교·저장")
     report["seconds"]["total"] = round(time.time() - t0)
     return report
@@ -479,6 +483,33 @@ def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
             "squeeze": s.get("squeeze")} for s in rest]
     nears.sort(key=lambda x: (x["tt"], x["leader"], x["rs"]), reverse=True)
     return (out + nears)[:C.NEAR_N]
+
+
+SNAP_KEEP = 250
+
+
+def snapshot(report: dict, live: dict, meta: dict, liquid: set, why: dict) -> dict:
+    """전 종목 한 줄씩: code → [이름, 종가, 등락률, 상태, 이유].
+    상태: P 픽 · W 관심 · B 1.3 기준 미달 · N 다음 순위 · '' 그 밖 · L 거래대금 부족. 사이트 '내 관종'이 쓴다."""
+    st = {}
+    for k, key in (("N", "near"), ("B", "below"), ("W", "watch"), ("P", "picks")):   # 뒤가 우선
+        for s in report.get(key) or []:
+            st[s["code"]] = k
+    rows = {}
+    for code, d in live.items():
+        c = d["close"]
+        chg = round(float((c.iloc[-1] / c.iloc[-2] - 1) * 100), 2) if len(c) > 1 else None
+        s = st.get(code, "" if code in liquid else "L")
+        rows[code] = [meta[code]["name"], round(float(c.iloc[-1]), 2), chg, s, why.get(code, "") if s == "" else ""]
+    return {"date": report["date"], "c": rows}
+
+
+def write_snap(out: Path, snap: dict) -> None:
+    d = out / "snap"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{snap['date']}.json").write_text(json.dumps(snap, ensure_ascii=False, separators=(",", ":")))
+    for f in sorted(d.glob("*.json"))[:-SNAP_KEEP]:
+        f.unlink()
 
 
 def write(out: Path, report: dict, charts: dict | None = None) -> None:
