@@ -515,6 +515,16 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         groups.run(out, cache.parent, report["date"], live, meta, rs, st, ctx.get("why", {}))
     except Exception as e:  # noqa: BLE001
         print(f"[groups] 건너뜀: {e!r}")
+    try:  # 신호 기록 (전략 검증용: 전 종목 재료 + 20거래일 뒤 결과). 실패해도 스캔은 계속
+        from . import groups as G, ledger
+        gm = G.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
+        gname = {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}
+        rsf = lambda fr: pct_rank(pd.Series({k: weighted_return(d["close"]) for k, d in fr.items()  # noqa: E731
+                                             if len(d) >= C.MIN_CANDLES}).dropna()).to_dict()
+        lg = ledger.run(out, live, rs, report, meta, ctx.get("why", {}), gname, liquid, rsf)
+        print(f"[ledger] 재료 {lg['f']} · 채운 지난 날 {lg['back']} · 결과 {lg['o']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[ledger] 건너뜀: {e!r}")
     lap("비교·저장·그룹")
     report["seconds"]["total"] = round(time.time() - t0)
     return report
