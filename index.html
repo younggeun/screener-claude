@@ -292,6 +292,15 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .who li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--rule);font-size:13.5px}
 .who li .mute{font-size:12.5px}
 .rules{margin-top:14px}
+.bo .bor{display:grid;grid-template-columns:1fr 46px 72px 54px 58px;gap:6px;align-items:baseline;padding:9px 0;border-top:1px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums}
+.bo .bor>span:not(.l){text-align:right}.bo .bor small{display:block;font-size:11.5px;color:var(--faint);font-weight:400}
+.bo .bor.hd{font-size:12px;color:var(--faint);border-top:0;padding:4px 0}.bo .bor .l{font-weight:600}
+.bo .bor .up{color:var(--up)}.bo .bor .dn{color:var(--dn)}
+details.bofold{border-top:1px solid var(--rule)}details.bofold>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-weight:600;font-size:14.5px}
+details.bofold>summary::-webkit-details-marker{display:none}details.bofold>summary span{color:var(--faint);font-weight:400;font-size:13px;display:flex;align-items:center;gap:8px}
+details.bofold>summary span:after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+details.bofold[open]>summary span:after{transform:translateY(1px) rotate(-135deg)}
+details.bofold .bor .l{font-weight:500}
 .rules summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--dn)}
 .rules pre{white-space:pre-wrap;font:13px/1.6 var(--font);color:var(--mute);margin:8px 0 0}
 
@@ -1116,10 +1125,32 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
    ${G.by_sector?`<div class="sec"><h3>업종 강도별 <span class="mute">(업종 정보가 붙은 스캔부터)</span></h3>${['주도','중립','약세','미확인'].map(k=>brk(k==='미확인'?k:`<span class="tier t-${k}">${k}</span>`,G.by_sector[k],L)).join('')}</div>`:''}
    ${G.by_flow?`<div class="sec"><h3>기관·외국인 20일 수급별</h3>${['둘 다 순매수','엇갈림','둘 다 순매도','미확인'].map(k=>brk(k,G.by_flow[k],L)).join('')}</div>`:''}
    ${btSector()}
+   ${boView()}
    <div class="sec"><h3>따라가는 중 ${live.length}건</h3>${live.length?live.map(recLine).join(''):'<p class="mute" style="font-size:13.5px">지금 따라가는 종목이 없어요.</p>'}</div>
    ${done.length?`<details class="rules"><summary>결과 난 기록 ${done.length}건</summary>${done.map(recLine).join('')}</details>`:''}
    <details class="rules"><summary>채점 규칙 전체</summary><ul class="lim">${T.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>
    <p>${md(T.updated)} 종가까지 반영</p></div>`}
+
+/* 돌파 장부 (breakouts.json): 돌파가 나온 모든 종목의 20거래일 결과, 조건별. 요약 3줄 + 나머지는 접어서 */
+let BO;
+function boView(){
+  if(BO===undefined){BO=null;j('breakouts.json').then(x=>{BO=x}).catch(()=>{BO=false}).then(()=>{if(tab==='wr')render()});return''}
+  if(!BO||!BO.all||!BO.all.n)return'';
+  const BE=35,a=BO.all,by=BO.by||{},pick=(k,key)=>(by[k]||[]).find(r=>r.key===key);
+  const cls=w=>w==null?'':w>=BE?'up':w<BE-5?'dn':'';
+  const row=(lab,r,sub)=>!r||!r.n?'':`<div class="bor"><span class="l">${lab}${sub?`<small>${sub}</small>`:''}</span><span class="n">${f(r.n)}${r.low?'<small>적음</small>':''}</span>`
+    +`<span class="${cls(r.win2r)}"><b>${p1(r.win2r)}%</b>${r.early!=null?`<small>${p1(r.early)} → ${p1(r.late)}</small>`:''}</span>`
+    +`<span>${p1(r.hold20)}%</span><span class="${r.ret20>0?'up':r.ret20<0?'dn':''}">${pct(r.ret20,1)}</span></div>`;
+  const hd=`<div class="bor hd"><span></span><span>건수</span><span>2R 먼저<small>앞 → 뒤</small></span><span>20일 유지</span><span>20일 평균</span></div>`;
+  const E=a.early||{},Lt=a.late||{};
+  const top=[row('전체 돌파',{...a,early:E.win2r,late:Lt.win2r}),row('스캐너 거르기 통과',pick('셋업 거르기','통과'),'지금 픽 규칙'),
+             row('방어 국면 돌파',pick('시장 국면','방어'),'신규 진입 0%')].join('');
+  const ORDER=['시장 국면','트렌드 템플릿','52주 고점 대비','RS','거래량 배수','기준선 위 거리','손절폭','주도주','그룹 등급','시장','셋업 거르기','셋업'];
+  const fold=ORDER.filter(k=>(by[k]||[]).some(r=>r.n&&r.key!=='?'&&r.key!=='nan')).map(k=>`<details class="bofold"><summary>${k}<span>${(by[k]||[]).filter(r=>r.n).length}구간</span></summary>${hd}${(by[k]||[]).filter(r=>r.n&&r.key!=='nan').map(r=>row(esc(r.key),r)).join('')}</details>`).join('');
+  return `<div class="sec bo"><h3>돌파 성적표 <span class="mute">(${md(BO.period[0])} ~ ${md(BO.period[1])} · 돌파 ${f(a.n)}건)</span></h3>
+   <p class="mute" style="font-size:13px">픽 여부와 상관없이 돌파가 나온 모든 종목을 다음 날 시가에 샀다고 보고 20거래일 따라간 결과예요. 손절은 최대 8%, 비용 0.25% 뺌. <b>2R 먼저</b>가 손익분기 약 ${BE}%보다 높아야 남는 장사예요. 앞 → 뒤는 기간을 반으로 나눈 값(${md(BO.split)} 기준)으로, 둘 다 좋아야 믿을 만해요.</p>
+   ${hd}${top}${fold}
+   <p class="mute" style="font-size:12.5px">과거분은 지금 상장 종목·네이버 일봉 기준이라 실제보다 조금 좋게 나올 수 있어요. 그룹 등급·픽 여부는 12/22 스캔부터 쌓여요. 같은 종목이 14일 안에 다시 돌파하면 한 번으로 셌어요.</p></div>`}
 
 function btSector(){
   if(BT===undefined){BT=null;j('backtest.json').then(x=>{BT=x}).catch(()=>{BT=false}).then(()=>{if(tab==='wr')render()});return''}
