@@ -447,6 +447,7 @@ details.hint>p{margin:6px 0 0}
 .dsh .dh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start}
 .dsh .dh .name{font-size:18px;cursor:default}
 .dsh .x{border:0;background:none;color:var(--ink);font-size:22px;line-height:1;padding:2px 4px;cursor:pointer}
+.dsh .dchart{height:260px;margin:10px -6px 0}
 .dsh .gchart .spark{width:100%;height:70px;display:block;margin-top:8px}
 .dsh .sec{margin-top:12px}
 body.noscroll{overflow:hidden}
@@ -912,13 +913,15 @@ async function drawChart(det){
   const code=det.dataset.code,p=R.picks.find(x=>x.code===code);
   let c,L;try{[c,L]=await Promise.all([chartsFor(R.date).then(x=>x[code]),lib()])}catch(e){el.innerHTML='<div class="msg">차트를 불러오지 못했어요. 새로고침해 주세요.</div>';return}
   if(!c){el.innerHTML='<div class="msg">이 종목은 차트 데이터가 없어요 (상위 10개만 저장).</div>';return}
+  drawCandle(el,c,fullDates(c.d,R.date),L,p)}
+function drawCandle(el,c,T,L,p){
   el.innerHTML='';const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
   const ch=L.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:v('--surface')},textColor:v('--mute'),fontFamily:v('--font'),fontSize:11},
     grid:{vertLines:{visible:false},horzLines:{color:v('--wash')}},rightPriceScale:{borderVisible:false,scaleMargins:{top:.06,bottom:.24}},
     timeScale:{borderVisible:false,rightOffset:3,tickMarkFormatter:t=>{const s=typeof t==='string'?t:`${t.year}-${t.month}-${t.day}`;const [,m,d]=s.split('-');return `${+m}/${+d}`}},
     crosshair:{mode:0},handleScroll:{vertTouchDrag:false},handleScale:{axisPressedMouseMove:false},
     localization:{locale:'ko-KR',priceFormatter:x=>Math.round(x).toLocaleString('ko-KR'),dateFormat:'yyyy-MM-dd'}});
-  const T=fullDates(c.d,R.date),UP=v('--up'),DN=v('--dn');
+  const UP=v('--up'),DN=v('--dn');
   const vol=ch.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
   ch.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0},visible:false});
   vol.setData(T.map((t,i)=>({time:t,value:c.v[i],color:(c.c[i]>=c.o[i]?UP:DN)+'55'})));
@@ -1031,7 +1034,13 @@ async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidd
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${star(s,s.st||'',DT.date)}</div><div class="sub">${dots(code,'RS '+(o.rs??'-'),'템플릿 '+s.tt+'/8')}</div></div>
     <div class="r"><b>${f(o.close)}</b><br><span class="${o.chg>0?'up':o.chg<0?'dn':''}">${pct(o.chg)}</span></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
    ${detBody(s)}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
-  bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});histChart(sh.querySelector('.gchart'),code)}
+  bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code)}
+/* 근거 창 차트: Cloudflare 배포에만 있는 종목별 캔들 파일(charts/CODE.json, 120봉) → 없으면 60일 종가 선 */
+async function stockChart(el,code){if(!el)return;let c,L;
+  try{[c,L]=await Promise.all([j(`charts/${code}.json`),lib()])}catch(e){histChart(el,code);return}
+  if(DOPEN!==code)return;el.className='chart dchart';el.dataset.done=1;
+  drawCandle(el,c,c.d,L,null);
+  const n=document.createElement('p');n.className='note';n.style.margin='4px 0 0';n.textContent=`일봉 ${c.d.length}개 · ${md(c.d[0])} ~ ${md(c.d[c.d.length-1])} · 이평 10·20·50·200일`;el.after(n)}
 function sheetOpen(html){const sh=$('#dsh');$('#dshbg').hidden=false;sh.hidden=false;document.body.classList.add('noscroll');sh.innerHTML=html;sh.scrollTop=0;bindDet();
   sh.querySelectorAll('details.hlth').forEach(()=>{})}
 function closeDet(){DOPEN=null;$('#dsh').hidden=true;$('#dshbg').hidden=true;document.body.classList.remove('noscroll')}

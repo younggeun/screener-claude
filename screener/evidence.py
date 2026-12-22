@@ -217,6 +217,19 @@ def summary(s: dict, tt: list[dict]) -> str:
     return ", ".join(parts)
 
 
+def chart_base(df: pd.DataFrame, bars: int = 120, full_dates: bool = False) -> dict:
+    """최근 bars개 봉(시고저종·거래량) + 10·20·50·200일선. 숫자는 정수로 줄여 파일을 작게."""
+    c = df["close"]
+    w = df.iloc[-bars:]
+    out = {"d": [x.strftime("%Y-%m-%d" if full_dates else "%m-%d") for x in w.index],
+           "o": w["open"].round().astype(int).tolist(), "h": w["high"].round().astype(int).tolist(),
+           "l": w["low"].round().astype(int).tolist(), "c": w["close"].round().astype(int).tolist(),
+           "v": w["volume"].astype(int).tolist()}
+    for n in (10, 20, 50, 200):
+        out[f"ma{n}"] = [None if pd.isna(x) else int(round(x)) for x in sma(c, n).iloc[-bars:]]
+    return out
+
+
 def chart(df: pd.DataFrame, s: dict, bars: int = 120) -> dict:
     """최근 bars개 봉 + 이평선 + 표시선. 숫자는 정수로 줄여 파일을 작게."""
     c = df["close"]
