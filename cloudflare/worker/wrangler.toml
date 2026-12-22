@@ -1,0 +1,17 @@
+# 예약 실행 전용 Worker (공개 주소 없음). 배포는 .github/workflows/cf-worker.yml 이 함.
+name = "screener-cron"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+crons = [
+  "*/10 * * * *",   # Render MCP 서버 깨워 두기 (/healthz)
+  "47 7 * * 1-5",   # 16:47 KST 평일: 야간 스캔 실행 요청 (휴장일 판단은 스캔이 함)
+]
+
+[vars]
+RENDER_HEALTH = "https://screener-kis-mcp.onrender.com/healthz"
+GH_REPO = "younggeun/screener-claude"
+GH_WORKFLOW = "scan.yml"
+# 비밀값 GH_DISPATCH_TOKEN (fine-grained, screener-claude 한 저장소, Actions 읽기·쓰기) 은 wrangler secret 으로만
