@@ -545,7 +545,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             pass
         bk = breakouts.live_run(out, live, report["date"], ctx.get("bo", {}), meta, rs, leaders, regimes, report,
                                 ctx.get("why", {}), gn2, gt)
-        print(f"[breakouts] 돌파 {bk['rows']}줄 · 결과 {bk['outcomes']}")
+        print(f"[breakouts] 돌파 {bk['rows']}줄 · 결과 {bk['outcomes']} · 청산 비교 {bk['exits']}")
     except Exception as e:  # noqa: BLE001
         print(f"[breakouts] 건너뜀: {e!r}")
     lap("비교·저장·그룹")
