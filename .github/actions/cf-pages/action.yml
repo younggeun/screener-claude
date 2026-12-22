@@ -1,0 +1,28 @@
+# Cloudflare Pages 배포: 폴더 하나를 screener-claude 프로젝트에 올린다. 프로젝트가 없으면 처음 한 번 만든다.
+# branch=main → 실제 주소(screener-claude.pages.dev), 그 밖 → 미리보기 주소(<브랜치>.screener-claude.pages.dev)
+name: cf-pages
+description: Cloudflare Pages에 폴더 배포
+inputs:
+  dir: { description: "올릴 폴더", default: site }
+  branch: { description: "Pages 브랜치", default: main }
+  token: { description: "CLOUDFLARE_API_TOKEN", required: true }
+  account: { description: "CLOUDFLARE_ACCOUNT_ID", required: true }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account }}
+        DIR: ${{ inputs.dir }}
+        BR: ${{ inputs.branch }}
+      run: |
+        if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Cloudflare 시크릿 없음 → 건너뜀"; exit 0; fi
+        W="npx -y wrangler@3"
+        $W pages project list 2>/dev/null | grep -q " screener-claude " \
+          || $W pages project create screener-claude --production-branch=main || true
+        out=$(mktemp -d)
+        tar -C "$DIR" --exclude=.git -cf - . | tar -C "$out" -xf -     # worktree의 .git 파일은 빼고 올림
+        $W pages deploy "$out" --project-name=screener-claude --branch="$BR" --commit-dirty=true 2>&1 | tee "$RUNNER_TEMP/cf.log"
+        url=$(grep -o 'https://[a-zA-Z0-9.-]*pages\.dev' "$RUNNER_TEMP/cf.log" | tail -1)
+        { echo "### Cloudflare Pages 배포 ($BR)"; echo; echo "${url:-주소를 찾지 못함 (로그 확인)}"; [ "$BR" = main ] && echo && echo "실제 주소: https://screener-claude.pages.dev"; } >> "$GITHUB_STEP_SUMMARY"
