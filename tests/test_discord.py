@@ -283,3 +283,25 @@ def test_tool_error_hides_webhook(http, monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", "nope")
     res, text = call(http, "discord_post", {"code": "005930", "name": "삼성전자", "content": "x"})
     assert res["isError"] and "DISCORD_WEBHOOK_URL" in text
+
+
+def test_korean_font_fallback_config():
+    """SVG 글꼴 이름이 서버에 없어도 한글 글꼴(Noto CJK KR)을 고르도록 fontconfig 설정이 이미지에 들어간다."""
+    import pathlib
+    import xml.etree.ElementTree as ET
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    conf = root / "kis_mcp" / "fonts" / "99-korean-fallback.conf"
+    tree = ET.parse(conf)          # 깨진 XML이면 fontconfig가 조용히 무시하므로 여기서 잡는다
+    rules = {}
+    for m in tree.getroot().iter("match"):
+        generic = m.find("test/string").text
+        edit = m.find("edit")
+        assert edit.get("mode") == "prepend_first"
+        rules[generic] = [s.text for s in edit.findall("string")]
+    assert rules["sans-serif"][0] == "Noto Sans CJK KR"
+    assert "Noto Sans CJK KR" in rules["serif"] and "Noto Sans CJK KR" in rules["monospace"]
+
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    assert "fonts-noto-cjk" in dockerfile
+    assert "COPY kis_mcp/fonts/99-korean-fallback.conf /etc/fonts/conf.d/" in dockerfile
