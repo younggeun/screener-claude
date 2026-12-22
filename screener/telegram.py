@@ -106,7 +106,7 @@ def check() -> int:
     return 0 if ok else 1
 
 
-SITE_URL = os.environ.get("SITE_URL", "https://younggeun.github.io/screener-claude/")
+SITE_URL = os.environ.get("SITE_URL", "https://screener-claude.pages.dev/")
 
 
 def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
