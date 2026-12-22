@@ -45,6 +45,68 @@ def load(src: str) -> pd.DataFrame:
     return f.merge(o, on=["date", "code", "setup"], how="inner")
 
 
+RULE_NAMES = {"main": "본 규칙 (손절→1.5R 절반·본전→저점 따라가기)", "ma": "비교: 추세선 따라가기 (10/20일선)",
+              "choch": "비교: 저점 따라가기만 (절반 익절 없음)", "card": "비교: 지금 카드 (10일선)",
+              "fix2r": "비교: 2R 고정·20일", "time": "비교: 본 규칙 + 시간 손절"}
+
+
+def load_exits(src: str) -> pd.DataFrame:
+    f, x = _read_dir(src, "bf"), _read_dir(src, "bx")
+    if f.empty or x.empty:
+        return pd.DataFrame()
+    return f.merge(x, on=["date", "code", "setup"], how="inner")
+
+
+def rule_stat(t: pd.DataFrame, r: str) -> dict:
+    R = pd.to_numeric(t[f"{r}_R"], errors="coerce").dropna()
+    if R.empty:
+        return {"n": 0}
+    p = pd.to_numeric(t[f"{r}_pnl"], errors="coerce")
+    w, l = R[R > 0], R[R <= 0]
+    big = (R >= 3).mean() * 100
+    return {"n": int(len(R)), "low": len(R) < MIN_N, "avgR": round(float(R.mean()), 3), "pnl": round(float(p.mean()), 2),
+            "win": round(float((R > 0).mean() * 100), 1), "avg_win": round(float(w.mean()), 2) if len(w) else None,
+            "avg_loss": round(float(l.mean()), 2) if len(l) else None,
+            "pf": round(float(w.sum() / -l.sum()), 2) if len(l) and l.sum() else None,
+            "big3r": round(float(big), 1), "hold": round(float(pd.to_numeric(t[f"{r}_hold"]).mean()), 1)}
+
+
+def exits_report(t: pd.DataFrame) -> dict:
+    if t.empty:
+        return {}
+    t = dedupe(t)
+    t = t[t["risk_pct"].notna() & (t["risk_pct"].astype(str) != "")]
+    mid = sorted(t["date"].unique())[len(t["date"].unique()) // 2]
+    passed = t[t["status"].isin(["C", "P", "W", "N"]) & (t["dropped"] == 0)]
+    out = {"period": [str(t["date"].min()), str(t["date"].max())], "split": str(mid), "rules": RULE_NAMES, "sets": {}}
+    for name, s in (("전체 돌파", t), ("스캐너 통과", passed)):
+        d = {}
+        for r in RULE_NAMES:
+            d[r] = rule_stat(s, r) | {"early": rule_stat(s[s["date"] < mid], r).get("avgR"),
+                                      "late": rule_stat(s[s["date"] >= mid], r).get("avgR")}
+        d["by_regime"] = {g: {r: rule_stat(x, r).get("avgR") for r in RULE_NAMES} | {"n": len(x)}
+                          for g, x in s.groupby(s["regime"].astype(str))}
+        out["sets"][name] = d
+    return out
+
+
+def show_exits(ex: dict) -> None:
+    if not ex:
+        print("청산 비교 결과 없음")
+        return
+    print(f"\n청산 규칙 비교 {ex['period'][0]} ~ {ex['period'][1]} (앞/뒤 {ex['split']})")
+    for name, d in ex["sets"].items():
+        print(f"\n[{name}] 평균R (앞/뒤) · 평균 수익 · 수익 비율 · 평균 이익R/손실R · 손익비 · 3R 이상 · 보유일")
+        for r, lab in ex["rules"].items():
+            x = d[r]
+            if not x["n"]:
+                continue
+            print(f"  {lab:<34} n={x['n']:5d} {x['avgR']:+.3f} ({x['early']:+.3f}/{x['late']:+.3f}) · {x['pnl']:+.2f}% · "
+                  f"{x['win']:4.1f}% · {x['avg_win']:+.2f}/{x['avg_loss']:+.2f} · {x['pf']} · {x['big3r']:4.1f}% · {x['hold']}일")
+        for g, v in d["by_regime"].items():
+            print(f"  국면 {g:<4} n={v['n']:5d} " + " · ".join(f"{r} {v[r]:+.3f}" for r in ex["rules"] if v.get(r) is not None))
+
+
 def dedupe(t: pd.DataFrame, gap_days: int = 14) -> pd.DataFrame:
     t = t.sort_values(["code", "date", "pivot"], ascending=[True, True, False]).drop_duplicates(["date", "code"])
     keep, last = [], {}
@@ -138,5 +200,7 @@ if __name__ == "__main__":
         print("돌파 장부 결과 없음")
     else:
         show(r)
+        r["exits"] = exits_report(load_exits(a.src))
+        show_exits(r["exits"])
         if a.json:
             Path(a.json).write_text(json.dumps(r, ensure_ascii=False, default=str))

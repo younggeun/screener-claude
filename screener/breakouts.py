@@ -175,4 +175,5 @@ def live_run(out: Path, live: dict, date: str, bo: dict, meta: dict, rs: dict, l
                              size=rg.get("size"), status=st.get(code, ""), why=why.get(code, "") if code not in st else "")
     base = out / "ledger"
     write(base / "bf" / f"{date}.csv.gz", F_COLS, rows)
-    return {"rows": len(rows), "outcomes": outcomes_for(base, live)}
+    from .exits import exits_for
+    return {"rows": len(rows), "outcomes": outcomes_for(base, live), "exits": exits_for(base, live)}
