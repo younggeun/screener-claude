@@ -1,7 +1,7 @@
 """텔레그램 봇 연결 (보내기 공용). 토큰·채팅 ID는 환경변수로만 받고 로그에 찍지 않는다.
 
   python -m screener.telegram check              → 봇 확인(getMe) + 채팅 ID 확인 + 연결 확인 메시지 1통
-  python -m screener.telegram scan --site site    → 오늘 스캔 요약(돌파·주도 업종·픽) 1통. 오늘 스캔이 없으면 안 보냄
+  python -m screener.telegram scan --site site    → 오늘 스캔 요약(돌파·픽·주도 그룹) 1통. 오늘 스캔이 없으면 안 보냄
   python -m screener.telegram weekly --site site  → 금요일이면 주간 요약 1통 (이번 주 픽 결과·업종 변화·5일 누적 수급)
   python -m screener.telegram missing --site site --why "..." → 개장일인데 오늘 스캔 결과가 없으면 알림 1통
 
@@ -131,7 +131,11 @@ def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
     if not token():
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
-    text = telegram_text(rep, sec, SITE_URL)
+    try:
+        grp = json.loads((site / "groups" / f"{d}.json").read_text())
+    except (OSError, ValueError):
+        grp = None
+    text = telegram_text(rep, sec, SITE_URL, grp)
     ok = send(_test_mark(text) if test else text, html=True)
     print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
     return 0

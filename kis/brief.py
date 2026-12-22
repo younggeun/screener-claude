@@ -109,7 +109,7 @@ def _pct(x) -> str:
     return f"{x:g}%" if isinstance(x, (int, float)) else f"{x}%"
 
 
-def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
+def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
     wd = "월화수목금토일"
@@ -180,7 +180,16 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
         if len(pw) > 8:
             lines.append(f"…외 {len(pw) - 8}종목")
 
-    ss = sectors(sec)
+    gl = lead_groups(groups)
+    if gl:
+        lines += ["", _b("🏭 주도 그룹") + f" ({gl[0]['of']}그룹 중)"]
+        for g in gl:
+            mv = (g.get("rank_prev") or g["rank"]) - g["rank"]
+            c = g.get("counts") or {}
+            mine = " · ".join(f"{k} {c[s]}" for s, k in (("P", "픽"), ("W", "관심")) if c.get(s))
+            lines.append(f"{g['rank']}. {_b(_e(g['name']))}" + (f" ↑{mv}" if mv >= 3 else "")
+                         + f" · RS 중앙 {g['rs_med']:.0f} · 50일선 위 {g['above50']:.0f}%" + (f" · {mine}" if mine else ""))
+    ss = None if gl else sectors(sec)
     if ss:
         lines += ["", _b("🏭 주도 업종") + " (1·3개월 강도)"]
         for m, v in ss.items():
@@ -189,6 +198,12 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "") -> str:
             lines.append(f"• {MKT.get(m, m)}: {names or '-'}")
     lines += _link(site)
     return _fit(lines)
+
+
+def lead_groups(groups: dict | None, n: int = 5) -> list[dict]:
+    """주도 그룹(groups/DATE.json): '주도' 등급을 순위대로 n개까지 (없으면 빈 목록)."""
+    gs = (groups or {}).get("groups") or []
+    return sorted((g for g in gs if g.get("tier") == "주도"), key=lambda g: g["rank"])[:n]
 
 
 # ---------------- 금요일 주간 요약 ----------------

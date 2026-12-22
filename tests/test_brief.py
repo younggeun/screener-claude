@@ -142,3 +142,13 @@ def test_telegram_html_escape_and_plain_fallback(monkeypatch):
 def test_long_text_cut_on_line_boundary():
     t = brief._fit(["<b>제목</b>"] + [f"• <b>종목{i}</b> 진입 1,000 · 손절 950" for i in range(400)])
     assert len(t) <= 4000 and t.endswith("\n…") and t.count("<b>") == t.count("</b>")
+
+
+def test_telegram_lead_groups_replace_sectors():
+    from kis.brief import telegram_text
+    rep = {"date": "2026-12-21", "picks": [], "watch": [], "near": []}
+    grp = {"groups": [{"name": "소프트웨어", "rank": 1, "of": 44, "tier": "주도", "rank_prev": 6, "rs_med": 90, "above50": 93.9,
+                       "counts": {"W": 2}},
+                      {"name": "철강", "rank": 30, "of": 44, "tier": "약세", "rs_med": 20, "above50": 10, "counts": {}}]}
+    t = telegram_text(rep, {"KOSPI": {}}, "", grp)
+    assert "주도 그룹" in t and "소프트웨어" in t and "↑5" in t and "관심 2" in t and "철강" not in t and "주도 업종" not in t
