@@ -1,9 +1,7 @@
-# Render 무료 서버는 15분 동안 요청이 없으면 잠든다 → 10분마다 /healthz 를 불러 깨워 둔다
-# (무료 750시간/월 안에서 서비스 1개 상시 가동 가능). 주소는 저장소 변수 KIS_MCP_HOST로 바꿀 수 있음.
+# Render 무료 서버는 15분 동안 요청이 없으면 잠든다 → 10분마다 /healthz 를 불러 깨워 둔다.
+# 예약은 Cloudflare Worker(cloudflare/worker, */10)로 옮김. 여기는 손으로 한 번 깨울 때만 (Actions 시간 절약).
 name: kis-mcp-keepalive
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 permissions: {}
 jobs:
