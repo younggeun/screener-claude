@@ -21,6 +21,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: "workers.dev 하위 주소 확인 (없으면 만듦, 예약 실행에 필요. Worker 공개 주소는 꺼 둠)"
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          cur=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -r '.result.subdomain // empty')
+          if [ -n "$cur" ]; then echo "하위 주소 있음"; exit 0; fi
+          name="screener-$(openssl rand -hex 3)"
+          curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"subdomain\":\"$name\"}" "$api" | jq -c '{success, errors}'
       - name: Worker 배포
         working-directory: cloudflare/worker
         run: |
