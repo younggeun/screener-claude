@@ -3,7 +3,7 @@
 name: cf-worker
 on:
   push:
-    branches: [main, "claude/**"]   # 작업 브랜치에서도 배포 (Worker는 하나뿐이라 곧바로 실제 반영)
+    branches: [main]
     paths: ["cloudflare/worker/**", ".github/workflows/cf-worker.yml"]
   workflow_dispatch:
 permissions:
