@@ -509,6 +509,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[snap] 건너뜀: {e!r}")
         snap = None
+    try:  # 전 종목 근거 숫자 (사이트 종목 근거 창). 실패해도 스캔은 계속
+        from . import groups
+        groups.write_detail(out, live, rs, report["date"])
+        print(f"[detail] {len(live)}종목 저장")
+    except Exception as e:  # noqa: BLE001
+        print(f"[detail] 건너뜀: {e!r}")
     try:  # 주도 그룹 (네이버 업종). 실패해도 스캔은 계속
         from . import groups
         st = {k: r[3] for k, r in (snap or {}).get("c", {}).items() if r[3] in ("P", "W", "N", "B")}

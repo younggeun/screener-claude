@@ -48,3 +48,17 @@ def test_run_features_backfill_outcomes(tmp_path):
     # 두 번째 실행: 이미 있는 날은 다시 안 씀
     done = ledger.run(tmp_path, live, {}, report, meta, {}, {}, set(), None)
     assert done == {"f": [today], "o": [], "back": []}
+
+
+def test_feature_rows_setups_as_text():
+    """기준 미달(below) 종목은 setups 가 글자 목록 → 그대로 셋업 칸에."""
+    a = _df(300)
+    rep = {"date": "x", "below": [{"code": "000001", "setups": ["VCP 돌파", "20일선 눌림"]}]}
+    rows = ledger.feature_rows("x", {"000001": a}, {}, rep, {}, {}, {}, None)
+    r = dict(zip(ledger.F_COLS, rows[0]))
+    assert r["status"] == "B" and r["kinds"] == "20일선 눌림|VCP 돌파"
+
+
+def test_scan_calls_detail_and_ledger():
+    src = open("screener/scan.py", encoding="utf-8").read()
+    assert "groups.write_detail(out, live, rs" in src and "ledger.run(out, live, rs" in src
