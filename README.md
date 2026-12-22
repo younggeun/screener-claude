@@ -3,8 +3,10 @@
 미너비니(트렌드 템플릿·VCP) · 오닐(CAN SLIM·컵핸들·플랫베이스) · 쿨라메기(주도 모멘텀주 눌림·하이타이트 플래그·EP) ·
 와인스타인(30주선 위 2단계 돌파) · 터틀(55일 신고가)을 한 번에 스캔하고, 시장 국면(오닐의 M)과 손절폭(최대 8%)으로 걸러 하루 10개만 보여준다.
 
-- 매 거래일 16:47 KST 실행: GitHub 예약이 몇 시간씩 늦어서 `scan-wake.yml`이 낮에 미리 떠 있다가 16:47에 `scan.yml`을 부름 (16:45·18:15·20:30 예약은 예비). 결과는 같은 저장소 gh-pages 브랜치 → GitHub Pages
-- 공개 저장소면 Actions 시간 무제한, 토큰·Secret 불필요
+- 매 거래일 16:47 KST 실행: Cloudflare Worker(`cloudflare/worker`, 배포는 `cf-worker.yml`)가 `scan.yml`을 부름 (17:47 Worker 예비, GitHub 18:15·20:30 예비, 21:05 누락 감시). Render MCP 10분 깨우기도 Worker
+- 결과는 같은 저장소 gh-pages 브랜치(데이터 보관) → Cloudflare Pages https://screener-claude.pages.dev 로 배포 (`.github/actions/cf-pages`). GitHub Pages는 2026-12-22에 끔
+  - 종목별 캔들 차트 파일은 매일 전부 바뀌어 gh-pages 대신 `cfdata` 브랜치(커밋 하나로 덮어씀)에 두고 Cloudflare 배포 때만 얹음
+- 시크릿: KIS_APP_KEY/SECRET, 텔레그램, CLOUDFLARE_API_TOKEN/ACCOUNT_ID, GH_DISPATCH_TOKEN(Worker의 스캔 요청용, 2027-12 만료)
 - 데이터: 한투(KIS) 일봉(KRX 종가·수정주가, 키 없거나 실패하면 네이버 일봉), 종목 목록 FinanceDataReader → 네이버, 실적·수급은 후보 종목만 네이버 금융
   - 네이버 일봉은 넥스트레이드 시간외 거래가 섞여 종가가 KRX 공식 종가와 대부분 날짜에서 다르다 (평균 0.9%, 최대 약 4%). 그래서 2026-12-17부터 한투를 먼저 쓴다. 리포트 `price_source`에 출처별 건수
 - 일봉은 Actions 캐시에 두고 매일 최근 10봉만 받는다. 결과는 하루 수십 KB라 저장소가 커지지 않는다.

@@ -1,5 +1,5 @@
 # 장 마감 후 Claude판 스캔 → 같은 저장소의 gh-pages 브랜치에 결과(JSON + index.html)만 올림
-# KIS_APP_KEY/SECRET이 있으면 일봉·지수를 한투(KRX 종가)에서 먼저 받고, 없거나 실패하면 네이버. Pages 설정: Source = gh-pages 브랜치 / root
+# KIS_APP_KEY/SECRET이 있으면 일봉·지수를 한투(KRX 종가)에서 먼저 받고, 없거나 실패하면 네이버. 게시는 Cloudflare Pages (GitHub Pages는 끔)
 name: nightly-scan
 on:
   schedule:
