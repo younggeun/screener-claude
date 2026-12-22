@@ -43,3 +43,16 @@ def test_write_detail(tmp_path):
     row = dict(zip(j["k"], j["c"]["000001"]))
     assert row["close"] == 2000 and row["rs"] == 88 and row["ma200"] < row["ma50"] < row["close"]
     assert row["hi52"] == 2020 and row["stage"] in (1, 2, 3, 4)
+
+
+def test_write_charts(tmp_path):
+    import json
+    import numpy as np
+    import pandas as pd
+    from screener import groups
+    idx = pd.bdate_range("2025-01-01", periods=300)
+    c = pd.Series(np.linspace(1000, 2000, 300), index=idx)
+    d = pd.DataFrame({"open": c, "high": c + 5, "low": c - 5, "close": c, "volume": 1e5}, index=idx)
+    assert groups.write_charts(tmp_path / "charts", {"000001": d}) == 1
+    j = json.loads((tmp_path / "charts" / "000001.json").read_text())
+    assert len(j["d"]) == 120 and j["d"][-1] == idx[-1].strftime("%Y-%m-%d") and j["c"][-1] == 2000 and j["ma50"][-1] is not None

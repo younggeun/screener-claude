@@ -137,6 +137,21 @@ def write_detail(out: Path, live: dict, rs: dict, date: str) -> None:
                                                         separators=(",", ":"), default=str))
 
 
+def write_charts(d: Path, live: dict, bars: int = 120) -> int:
+    """종목별 캔들 차트 파일 d/CODE.json (근거 창 차트). 매일 전부 바뀌는 큰 묶음이라 git(gh-pages)에는 안 넣고
+    Cloudflare 배포 때만 얹는다 (cf-pages 의 extra 폴더)."""
+    from .evidence import chart_base
+    d.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for code, df in live.items():
+        try:
+            (d / f"{code}.json").write_text(json.dumps(chart_base(df, bars, full_dates=True), separators=(",", ":")))
+            n += 1
+        except Exception:  # noqa: BLE001
+            continue
+    return n
+
+
 def _rank_pct(s: pd.Series) -> pd.Series:
     return s.rank(pct=True) if len(s) > 1 else s * 0 + 0.5
 
