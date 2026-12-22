@@ -80,8 +80,8 @@ def bins(t: pd.DataFrame) -> dict[str, pd.Series]:
         "손절폭": cut(t["stop_pct"], [-99, 3, 5, 8, 999], ["<3%", "3~5%", "5~8%", "8%+"]),
         "52주 고점 대비": cut(t["from_high"], [-999, -25, -10, -3, 999], ["−25% 밑", "−25~−10%", "−10~−3%", "−3% 안"]),
         "주도주": t["leader"].map({1: "주도주", 0: "아님", 1.0: "주도주", 0.0: "아님"}).fillna("?"),
-        "시장 국면": t["regime"].fillna("?").astype(str),
-        "그룹 등급": t["group_tier"].fillna("?").astype(str),
+        "시장 국면": t["regime"].astype(object).where(t["regime"].notna(), "?").astype(str),
+        "그룹 등급": t["group_tier"].astype(object).where(t["group_tier"].notna(), "?").astype(str),
         "시장": t["market"].astype(str),
         "셋업 거르기": t.apply(lambda r: "제외 셋업" if r["dropped"] == 1 else ("통과" if r["status"] in ("C", "P", "W", "N")
                                                                            else "탈락"), axis=1),
