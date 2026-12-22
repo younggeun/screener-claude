@@ -38,3 +38,7 @@ jobs:
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "backtest $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
           git push origin gh-pages
+      - name: Cloudflare Pages 배포 (실패해도 게시는 그대로)
+        continue-on-error: true
+        uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }

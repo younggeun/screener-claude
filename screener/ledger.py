@@ -65,8 +65,11 @@ def feature_rows(date: str, frames: dict, rs: dict, report: dict | None, meta: d
     for k, key in STATUS:
         for s in (report or {}).get(key) or []:
             st[s["code"]] = k
-            kinds = s.get("kinds") or sorted({x.get("kind") for x in s.get("setups") or [] if x.get("kind")})
-            info[s["code"]] = ((s.get("score") or {}).get("total"), "|".join(kinds), s.get("leader"))
+            kinds = s.get("kinds") or sorted({x.get("kind") if isinstance(x, dict) else str(x)
+                                              for x in s.get("setups") or []} - {None, ""})
+            sc = s.get("score")
+            sc = sc.get("total") if isinstance(sc, dict) else sc       # 픽은 {total, grade}, 관심·다음 순위는 숫자
+            info[s["code"]] = (sc, "|".join(kinds), s.get("leader"))
     reg = (report or {}).get("regime") or {}
     ver = (report or {}).get("strategy_version", "")
     rows = []

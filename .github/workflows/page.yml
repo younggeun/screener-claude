@@ -1,25 +1,30 @@
-# 페이지(docs/)만 바뀌었을 때 스캔 없이 gh-pages에 화면 파일만 올림
+# 페이지(docs/)가 바뀌었을 때 스캔 없이 화면 파일만 배포
+#   main: gh-pages에 화면 파일을 올리고 Cloudflare Pages 실제 주소에도 배포
+#   다른 브랜치: gh-pages에는 커밋하지 않고, gh-pages 데이터 위에 바뀐 화면을 얹어 Cloudflare 미리보기 주소로만 배포
 name: deploy-page
 on:
   push:
-    branches: [main]
-    paths: ["docs/**"]
+    branches: ["**"]
+    paths: ["docs/**", ".github/workflows/page.yml", ".github/actions/cf-pages/**"]
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: nightly-scan, cancel-in-progress: false }
+concurrency: { group: "${{ github.ref == 'refs/heads/main' && 'nightly-scan' || format('page-{0}', github.ref) }}", cancel-in-progress: false }
 jobs:
   page:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: gh-pages에 화면 파일 복사
+      - name: gh-pages 받고 화면 파일 얹기
         run: |
           git fetch origin gh-pages:gh-pages
           git worktree add site gh-pages
           cp -r docs/. site/
           touch site/.nojekyll
+      - name: gh-pages에 올리기 (main만)
+        if: github.ref == 'refs/heads/main'
+        run: |
           cd site
           git config user.name "claude-screener-bot"
           git config user.email "claude-screener-bot@users.noreply.github.com"
@@ -27,3 +32,9 @@ jobs:
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "page $(git -C .. rev-parse --short HEAD)"
           git push origin gh-pages
+      - name: Cloudflare Pages 배포
+        uses: ./.github/actions/cf-pages
+        with:
+          token: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
+          branch: "${{ github.ref_name }}"
