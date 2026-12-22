@@ -1,4 +1,4 @@
-"""스크리너 결과(gh-pages의 JSON)를 읽어 MCP 도구로 내준다. 한투 키 불필요."""
+"""스크리너 결과(Cloudflare Pages에 올라간 gh-pages JSON)를 읽어 MCP 도구로 내준다. 한투 키 불필요."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import time
 
 import requests
 
-BASE = os.environ.get("SCREENER_BASE", "https://raw.githubusercontent.com/younggeun/screener-claude/gh-pages").rstrip("/")
+BASE = os.environ.get("SCREENER_BASE", "https://screener-claude.pages.dev").rstrip("/")
 _cache: dict[str, tuple[float, object]] = {}
 _lock = threading.Lock()
 
