@@ -3,7 +3,7 @@
 name: nightly-scan
 on:
   schedule:
-    # 16:47 KST 제시간 실행은 Cloudflare Worker(cloudflare/worker)가 workflow_dispatch(auto)로 부름. 아래 둘은 예비
+    # 16:47 KST 제시간 실행은 Cloudflare Worker(cloudflare/worker)가 workflow_dispatch(auto)로 부름 (17:47 Worker 예비). 아래 둘은 GitHub 쪽 예비
     - cron: "15 9 * * 1-5"   # 18:15 KST 예비: 16:47 실행이 빠졌을 때만 실제로 돎
     - cron: "30 11 * * 1-5"  # 20:30 KST 예비
   workflow_dispatch:
