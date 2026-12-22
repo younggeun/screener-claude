@@ -23,7 +23,10 @@ jobs:
         with: { node-version: 20 }
       - name: Worker 배포
         working-directory: cloudflare/worker
-        run: npx -y wrangler@3 deploy 2>&1 | tee "$RUNNER_TEMP/w.log"
+        run: |
+          set -o pipefail
+          npx -y wrangler@3 deploy 2>&1 | tee "$RUNNER_TEMP/w.log" || {
+            grep -q "workers.dev subdomain" "$RUNNER_TEMP/w.log" && echo "::error::Cloudflare 대시보드에서 Workers 메뉴를 한 번 열어 workers.dev 하위 주소를 만들어야 예약 실행을 걸 수 있음"; exit 1; }
       - name: 스캔 요청용 토큰 넣기
         working-directory: cloudflare/worker
         run: |
