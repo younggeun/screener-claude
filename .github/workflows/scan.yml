@@ -65,7 +65,8 @@ jobs:
           python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
           python -m kis.sectorsnap --out site || echo "sectorsnap 실패 (스캔 게시는 계속)"
           python -m kis.histsnap --out site || echo "histsnap 실패 (스캔 게시는 계속)"
-      - name: 텔레그램 저녁 요약 (오늘 돌파·주도 업종·오늘 픽, 실패해도 계속)
+          python -m tools.bo_stats --src site --json site/breakouts.json > /dev/null || echo "돌파 장부 집계 실패 (스캔 게시는 계속)"
+      - name: 텔레그램 저녁 요약 (오늘 돌파·오늘 픽·주도 그룹, 실패해도 계속)
         if: steps.done.outputs.skip != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

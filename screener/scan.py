@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import data, day, evidence, fundamentals, health, patterns
+from . import breakouts, data, day, evidence, fundamentals, health, patterns
 from .indicators import atr, choch_level, adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -227,6 +227,9 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
     # 1.3: 과거 검증에서 성적이 나빴던 셋업 제외
     base = lambda x: x["setup"].replace(" (EP 후)", "")  # noqa: E731
     raw, reasons = list(setups), []
+    bos = breakouts.capture(raw)                        # 돌파 장부: 거르기 전 돌파 전부 (픽 여부와 무관)
+    if bos:
+        ctx.setdefault("bo", {})[code] = bos
     for x in raw:
         if base(x) in C.DROP_SETUPS:
             reasons.append(f"{base(x)} 제외")
@@ -532,6 +535,19 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[ledger] 재료 {lg['f']} · 채운 지난 날 {lg['back']} · 결과 {lg['o']}")
     except Exception as e:  # noqa: BLE001
         print(f"[ledger] 건너뜀: {e!r}")
+    try:  # 돌파 장부 (돌파가 나온 모든 종목 + 20거래일 뒤 결과). 실패해도 스캔은 계속
+        gt, gn2 = {}, {}
+        try:
+            for g in json.loads((out / "groups" / f"{report['date']}.json").read_text())["groups"]:
+                for x in g.get("stocks") or []:
+                    gt[x["code"]], gn2[x["code"]] = g.get("tier", ""), g.get("name", "")
+        except Exception:  # noqa: BLE001
+            pass
+        bk = breakouts.live_run(out, live, report["date"], ctx.get("bo", {}), meta, rs, leaders, regimes, report,
+                                ctx.get("why", {}), gn2, gt)
+        print(f"[breakouts] 돌파 {bk['rows']}줄 · 결과 {bk['outcomes']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[breakouts] 건너뜀: {e!r}")
     lap("비교·저장·그룹")
     report["seconds"]["total"] = round(time.time() - t0)
     return report
