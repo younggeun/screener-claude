@@ -46,6 +46,8 @@ jobs:
               for c in tiers.get(t, [])[:n]:
                   print(json.dumps({c: doc["stocks"][c]}, ensure_ascii=False))
           PY
+      - name: 화면 파일 얹기 (_headers·404.html)
+        run: cp -r docs/. site/
       - name: 미리보기 배포
         uses: ./.github/actions/cf-pages
         with:
@@ -58,5 +60,7 @@ jobs:
           sleep 20
           curl -sI -H "Origin: https://younggeun.github.io" $u/levels/latest.json | grep -iE "^HTTP|content-type|access-control|cache-control"
           curl -s $u/levels/latest.json | head -c 200; echo
-          curl -sI $u/levels/none.json | head -1
-          curl -sI $u/charts/005930.json | head -1
+          echo "없는 파일:"; curl -sI $u/levels/none.json | head -1
+          echo "없는 화면 주소:"; curl -sI $u/nothing-here | head -1
+          echo "첫 화면:"; curl -sI $u/ | head -1
+          echo "차트 파일:"; curl -sI $u/charts/005930.json | head -1
