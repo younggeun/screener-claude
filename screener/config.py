@@ -81,6 +81,15 @@ CUP_PRIOR_RUN = 30.0          # 컵 전 선행 상승 % (오닐: 30% 이상)
 SECTOR_PTS = 5.0              # 업종 강도: 주도 업종 +5, 약세 업종 −5, 중립·미확인 0 (한투 업종 지수)
 CANSLIM_EPS_MIN = 25.0        # C·A: EPS 성장률 %
 CANSLIM_SALES_MIN = 25.0      # 오닐: 분기 매출 +25% 이상 (또는 3분기 가속)
+# 연구용 셋업 (오닐 3주 타이트·쌍바닥): SCREENER_RESEARCH=1 일 때만 판정 (과거 측정용, 기본은 꺼짐)
+RESEARCH_SETUPS = __import__("os").environ.get("SCREENER_RESEARCH") == "1"
+TWT_WEEKS = 3                 # 3주 타이트: 주봉 종가 3개가
+TWT_RANGE = 1.5               #   서로 1.5% 안
+TWT_PRIOR_RUN = 20.0          #   그 전 60거래일 저점 대비 +20% 이상 오른 뒤
+DB_ZIGZAG = 8.0               # 쌍바닥: 8% 반전 스윙으로 고점A·저점B·고점C·저점D
+DB_DEPTH = (15.0, 35.0)       #   A→B 깊이 %
+DB_UNDERCUT = 7.0             #   D가 B보다 0~7% 아래 (살짝 깨고 반등, B +1%까지 허용)
+DB_MIN_DAYS = 30              #   A→D 최소 6주
 
 # 쿨라메기
 LEADER_TOP_PCT = 10           # 1·3·6개월 수익률 상위 10%

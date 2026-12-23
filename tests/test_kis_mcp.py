@@ -185,9 +185,9 @@ def test_flow_rank_empty_everywhere_explains(monkeypatch, http):
 
 
 def test_flowsnap_writes_only_on_scan_day(tmp_path, monkeypatch):
-    import datetime as dt
     from kis import flowsnap
-    today = dt.datetime.now(flowsnap.KST).date().isoformat()
+    from screener.day import label
+    today = label()   # 코드와 같은 장 날짜 (새벽엔 전날) — 달력 날짜로 쓰면 새벽에 깨짐
     (tmp_path / "dates.json").write_text(json.dumps(["2000-01-01"]))
     assert flowsnap.main(["--out", str(tmp_path)]) == 0 and not (tmp_path / "flows").exists()
 

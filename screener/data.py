@@ -191,6 +191,42 @@ def _ohlcv_naver(symbol: str, count: int) -> pd.DataFrame:
     return df[df["volume"] > 0]  # 거래정지일 제외
 
 
+def bars_bundle(path: Path | None, codes: list[str], count: int, fetch=None) -> dict[str, pd.DataFrame]:
+    """연구용 긴 일봉 묶음: path 에 있으면 읽고(봉 수가 count 이상인 종목), 모자라면 받아서 다시 저장.
+    과거 측정(bo_backfill·exit_backfill)이 같은 일봉을 두 번 받지 않게 한다."""
+    import gzip
+    import pickle
+    fetch = fetch or ohlcv
+    have: dict[str, pd.DataFrame] = {}
+    if path and path.exists():
+        try:
+            with gzip.open(path, "rb") as f:
+                have = pickle.load(f)
+        except Exception as e:  # noqa: BLE001
+            print(f"[bars] 묶음 읽기 실패: {e!r}")
+    today = pd.Timestamp.now(tz="Asia/Seoul").normalize().tz_localize(None)
+    fresh = {k: d for k, d in have.items() if len(d) >= min(count, 250) and (today - d.index[-1]).days <= 5}
+    need = [c for c in codes if c not in fresh]
+
+    def job(code):
+        try:
+            return code, fetch(code, count)
+        except Exception:  # noqa: BLE001
+            return code, None
+    if need:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(config.WORKERS) as ex:
+            for code, df in ex.map(job, need):
+                if df is not None and not df.empty:
+                    fresh[code] = df
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with gzip.open(path, "wb") as f:
+                pickle.dump(fresh, f)
+    print(f"[bars] 묶음 {len(fresh)}종목 (새로 받음 {len(need)})")
+    return {c: fresh[c] for c in codes if c in fresh}
+
+
 def ohlcv_long(symbol: str, count: int) -> tuple[pd.DataFrame, list[str]]:
     """긴 일봉 (레벨 파일의 5년치용): 네이버 먼저(한 번에 받음), 실패하면 한투(100봉씩 이어 받음).
     반환: (일봉, 부른 곳 목록 ['naver'] 또는 ['naver', 'kis'])."""

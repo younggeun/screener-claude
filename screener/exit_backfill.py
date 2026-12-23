@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +16,7 @@ from . import config as C, data, exits as X
 from .breakouts import read, write
 
 
-def run(out: Path, bars: int) -> dict:
+def run(out: Path, bars: int, bars_cache: Path | None = None) -> dict:
     t0 = time.time()
     base = out / "ledger"
     todo = defaultdict(list)                       # code → [(date, setup, stop)]
@@ -29,28 +28,24 @@ def run(out: Path, bars: int) -> dict:
                 todo[r["code"]].append((fp.name[:10], r["setup"], float(r["stop"])))
     dates = {d for v in todo.values() for d, _, _ in v}
 
-    def job(code):
-        try:
-            return code, data.ohlcv(code, bars)
-        except Exception:  # noqa: BLE001
-            return code, None
     rows = defaultdict(list)
     missing = defaultdict(int)
-    with ThreadPoolExecutor(C.WORKERS) as ex:
-        for code, df in ex.map(job, list(todo)):
-            if df is None or df.empty:
+    got = data.bars_bundle(bars_cache, list(todo), bars)
+    for code in todo:
+        df = got.get(code)
+        if df is None or df.empty:
+            continue
+        P = X.Prep(df)
+        for d, setup, stop in todo[code]:
+            ts = pd.Timestamp(d)
+            if ts not in df.index:
+                missing[d] += 1
                 continue
-            P = X.Prep(df)
-            for d, setup, stop in todo[code]:
-                ts = pd.Timestamp(d)
-                if ts not in df.index:
-                    missing[d] += 1
-                    continue
-                res = X.simulate(P, df.index.get_loc(ts), stop)
-                if res is None:
-                    missing[d] += 1                # 아직 60거래일 안 지남
-                    continue
-                rows[d].append(X.row(d, code, setup, res))
+            res = X.simulate(P, df.index.get_loc(ts), stop)
+            if res is None:
+                missing[d] += 1                # 아직 60거래일 안 지남
+                continue
+            rows[d].append(X.row(d, code, setup, res))
     written = []
     for d in sorted(dates):
         if missing.get(d):
@@ -68,5 +63,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="site")
     ap.add_argument("--bars", type=int, default=1400)
+    ap.add_argument("--bars-cache", default="")
     a = ap.parse_args()
-    run(Path(a.out), a.bars)
+    run(Path(a.out), a.bars, Path(a.bars_cache) if a.bars_cache else None)

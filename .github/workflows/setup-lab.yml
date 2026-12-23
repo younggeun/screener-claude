@@ -1,0 +1,38 @@
+# 연구용 셋업 과거 측정 (게시 없음): 연구 셋업(SCREENER_RESEARCH=1)을 켜고 과거 약 4년을 빈 폴더에 다시 채워
+# 셋업별 성적(20일 보유·2R 먼저·청산 규칙별 R, 앞/뒤 2년)을 비교한다. 5년치 일봉은 Actions 캐시(bars5y-)에 두고 다시 씀.
+name: setup-lab
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/setup-lab.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 그룹 지도 (일봉 캐시에 같이 있음, 읽기만)
+        uses: actions/cache/restore@v4
+        with: { path: cache, key: ohlcv-none, restore-keys: ohlcv- }
+      - name: 5년치 일봉 묶음 복원
+        uses: actions/cache/restore@v4
+        with: { path: bars, key: bars5y-none, restore-keys: bars5y- }
+      - name: 과거 채우기 (연구 셋업 켬)
+        env: { SCREENER_SOURCE: naver, SCREENER_RESEARCH: "1" }
+        run: |
+          python -m screener.bo_backfill --out lab --bars 1300 --cache-dir cache --bars-cache bars/bars5y.pkl.gz
+          python -m screener.exit_backfill --out lab --bars 1300 --bars-cache bars/bars5y.pkl.gz
+      - name: 5년치 일봉 묶음 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with: { path: bars, key: "bars5y-${{ github.run_id }}" }
+      - name: 셋업별 성적
+        run: python -m tools.setup_lab --src lab --json lab/setup_lab.json
+      - uses: actions/upload-artifact@v4
+        with: { name: setup-lab, path: lab, retention-days: 30 }

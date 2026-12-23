@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 from . import config as C
-from .indicators import adr_pct, atr, clv, sma, vcp
+from .indicators import adr_pct, atr, clv, sma, vcp, zigzag
 
 
 def _trigger(today: pd.Series, pivot: float, vol50: float, vol_mult: float = C.BREAKOUT_VOL) -> str | None:
@@ -169,6 +169,75 @@ def flat_base(df: pd.DataFrame, vol50: float) -> dict | None:
     return {"method": "오닐", "setup": f"플랫베이스 {kind}", "kind": kind, "pivot": pivot, "checks": checks,
             "stop": float(base["low"].iloc[-10:].min()),  # 베이스 최근 2주 저점
             "detail": {"베이스일수": days, "깊이": round(depth, 1)}}
+
+
+# ---------------- 오닐 연구용 (C.RESEARCH_SETUPS) ----------------
+def three_weeks_tight(df: pd.DataFrame, vol50: float) -> dict | None:
+    """3주 타이트: 끝난 주봉 종가 3개가 1.5% 안에 모임 (그 전에 +20% 이상 상승). 피벗 = 3주 고가, 손절 = 3주 저가."""
+    h = df.iloc[:-1]
+    if len(h) < 90:
+        return None
+    wk = h["close"].resample("W-FRI")
+    w = pd.DataFrame({"close": wk.last(), "high": h["high"].resample("W-FRI").max(),
+                      "low": h["low"].resample("W-FRI").min()}).dropna()
+    this_week = df.index[-1].to_period("W-FRI").end_time.normalize()
+    w = w[w.index < this_week]                          # 오늘이 든 주(덜 끝남)는 빼고
+    if len(w) < C.TWT_WEEKS + 1:
+        return None
+    t3 = w.iloc[-C.TWT_WEEKS:]
+    rng = (t3["close"].max() / t3["close"].min() - 1) * 100
+    if rng > C.TWT_RANGE:
+        return None
+    start = h.index.searchsorted(t3.index[0] - pd.Timedelta(days=6))
+    pre = h["close"].iloc[max(0, start - 60):start]
+    if len(pre) < 30:
+        return None
+    run = (float(t3["close"].iloc[0]) / float(pre.min()) - 1) * 100
+    if run < C.TWT_PRIOR_RUN:
+        return None
+    pivot, stop = float(t3["high"].max()), float(t3["low"].min())
+    kind = _trigger(df.iloc[-1], pivot, vol50)
+    if not kind:
+        return None
+    checks = [ck(f"주봉 종가 {C.TWT_WEEKS}개가 {C.TWT_RANGE:g}% 안", f"{rng:.2f}%", True),
+              ck(f"그 전 60일 저점 대비 +{C.TWT_PRIOR_RUN:g}% 이상", f"+{run:.0f}%", True)] \
+        + trigger_checks(df.iloc[-1], pivot, vol50, kind)
+    return {"method": "오닐", "setup": f"3주 타이트 {kind}", "kind": kind, "pivot": pivot, "stop": stop,
+            "checks": checks, "detail": {"폭": round(rng, 2), "선행상승": round(run, 1)}}
+
+
+def double_bottom(df: pd.DataFrame, vol50: float) -> dict | None:
+    """쌍바닥(W): 고점A → 저점B → 고점C → 저점D(B를 살짝 깨거나 비슷) → 반등. 피벗 = 가운데 고점 C,
+    손절 = 최근 10일 저점 (D까지는 보통 8%를 넘어서). 그 전에 +20% 이상 상승."""
+    h = df.iloc[:-1]
+    win = h.iloc[-140:]
+    pts = zigzag(win, C.DB_ZIGZAG)
+    if len(pts) < 5 or pts[-1][1] != "H":
+        return None
+    (ai, at, a), (bi, bt, b), (ci, ct, cc), (di, dt, d) = pts[-5:-1]
+    if (at, bt, ct, dt) != ("H", "L", "H", "L"):
+        return None
+    depth = (1 - b / a) * 100
+    if not (C.DB_DEPTH[0] <= depth <= C.DB_DEPTH[1]) or cc > a:
+        return None
+    if not (b * (1 - C.DB_UNDERCUT / 100) <= d <= b * 1.01):
+        return None
+    if di - ai < C.DB_MIN_DAYS or len(win) - 1 - di < 3:
+        return None
+    a_pos = len(h) - len(win) + ai
+    pre = h["close"].iloc[max(0, a_pos - 60):a_pos]
+    if len(pre) < 30 or (a / float(pre.min()) - 1) * 100 < C.PRIOR_RUN_MIN:
+        return None
+    pivot = float(cc)
+    stop = float(h["low"].iloc[-10:].min())
+    kind = _trigger(df.iloc[-1], pivot, vol50)
+    if not kind:
+        return None
+    checks = [ck(f"첫 바닥 깊이 {C.DB_DEPTH[0]:g}~{C.DB_DEPTH[1]:g}%", f"{depth:.1f}%", True),
+              ck("둘째 바닥이 첫 바닥 근처·살짝 아래", f"{(d / b - 1) * 100:+.1f}%", True),
+              ck(f"W 기간 ≥ {C.DB_MIN_DAYS}일", f"{di - ai}일", True)] + trigger_checks(df.iloc[-1], pivot, vol50, kind)
+    return {"method": "오닐", "setup": f"쌍바닥 {kind}", "kind": kind, "pivot": pivot, "stop": stop, "checks": checks,
+            "detail": {"깊이": round(depth, 1), "언더컷": round((d / b - 1) * 100, 1), "기간": di - ai}}
 
 
 # ---------------- 쿨라메기 ----------------
