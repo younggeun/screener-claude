@@ -247,6 +247,12 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
         """1.3 기준 미달: 셋업 모양은 있지만 걸러진 종목 (매수 대상 아님, 점수·주수 없음)."""
         ctx.setdefault("why", {})[code] = why
         if raw:
+            lv = [(stop_math(x, float(c.iloc[-1])), x) for x in raw if x.get("stop") and x.get("pivot") is not None]
+            if lv:     # 레벨 파일용 피벗·손절 (리포트에는 안 넣음): 손절폭이 3~8%에 가장 가까운 셋업
+                gap = lambda q: max(C.MIN_STOP_PCT - q, q - C.MAX_STOP_PCT, 0)  # noqa: E731
+                (_, stp, sp), x = min(lv, key=lambda t: gap(t[0][2]))
+                ctx.setdefault("below_lv", {})[code] = {"pivot": float(x["pivot"]), "stop": float(stp),
+                                                        "stop_pct": round(sp, 2), "kind": x["kind"], "setup": x["setup"]}
             ctx.setdefault("below", {})[code] = {
                 "code": code, "name": meta["name"], "market": meta["market"], "close": float(c.iloc[-1]),
                 "change_pct": safe((c.iloc[-1] / c.iloc[-2] - 1) * 100), "rs": rs, "tt": int(sum(tt)),
@@ -519,6 +525,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[detail] {len(live)}종목 저장 · 차트 파일 {n}개 (Cloudflare 전용)")
     except Exception as e:  # noqa: BLE001
         print(f"[detail] 건너뜀: {e!r}")
+    try:  # 종목별 가격 레벨 (차트 페이지용, Cloudflare 전용). 실패해도 스캔은 계속
+        lv = write_levels(out.parent / "cfonly", cache.parent / "levels-long.pkl.gz", report, live,
+                          ctx.get("below_lv", {}))
+        print(f"[levels] {lv}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[levels] 건너뜀: {e!r}")
     try:  # 주도 그룹 (네이버 업종). 실패해도 스캔은 계속
         from . import groups
         st = {k: r[3] for k, r in (snap or {}).get("c", {}).items() if r[3] in ("P", "W", "N", "B")}
@@ -551,6 +563,26 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     lap("비교·저장·그룹")
     report["seconds"]["total"] = round(time.time() - t0)
     return report
+
+
+def write_levels(out: Path, long_path: Path, report: dict, live: dict, below_lv: dict) -> dict:
+    """levels/latest.json (docs/specs/levels.md). 5년치 일봉은 처음만 네이버(실패 시 한투)로 받고 다음 날부터 붙인다."""
+    from . import levels
+    t = time.time()
+    calls = {"naver": 0, "kis": 0}
+
+    def fetch(code: str, n: int) -> pd.DataFrame:
+        df, src = data.ohlcv_long(code, n)
+        for s in src:
+            calls[s] += 1
+        return df
+
+    codes = [x["code"] for _, _, x in levels.targets(report)]
+    frames, st = levels.long_bars(long_path, codes, live, report["date"], fetch)
+    doc = levels.build(report, frames, below_lv, datetime.now(KST).isoformat(timespec="seconds"))
+    p = levels.write(out, doc)
+    return {"stocks": len(doc["stocks"]), "of": len(codes), "kb": round(p.stat().st_size / 1024, 1),
+            "seconds": round(time.time() - t, 1), "naver_calls": calls["naver"], "kis_calls": calls["kis"]} | st
 
 
 # ---------------- 어제(직전 스캔) 대비 ----------------
