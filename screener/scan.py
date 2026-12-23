@@ -210,7 +210,10 @@ def analyse(code: str, meta: dict, df: pd.DataFrame, ctx: dict, strict: bool = T
         x = patterns.minervini_vcp(df, vol50)
         if x: setups.append(x)
     if rs is not None and rs >= C.RS_MIN and c.iloc[-1] > sma(c, 50).iloc[-1]:   # 오닐: L + 상승 추세
-        for fn in (patterns.cup_with_handle, patterns.flat_base):
+        fns = (patterns.cup_with_handle, patterns.flat_base)
+        if C.RESEARCH_SETUPS:                          # 연구용 (과거 측정할 때만)
+            fns += (patterns.three_weeks_tight, patterns.double_bottom)
+        for fn in fns:
             x = fn(df, vol50)
             if x: setups.append(x)
     setups += patterns.kullamagi(df, vol50s, leader)   # 쿨라메기: 주도 모멘텀주·EP

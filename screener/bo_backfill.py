@@ -12,7 +12,6 @@ import argparse
 import os
 import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -67,22 +66,14 @@ def walk(code: str) -> list[tuple[str, list, list]]:
     return out
 
 
-def run(out: Path, bars: int, procs: int, cache_dir: Path) -> dict:
+def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | None = None) -> dict:
     t0 = time.time()
     index = {m: data.ohlcv(m, bars) for m in ("KOSPI", "KOSDAQ")}
     uni = data.universe()
     meta = {r.code: {"name": r.name, "market": r.market} for r in uni.itertuples()}
 
-    def job(code):
-        try:
-            return code, data.ohlcv(code, bars)
-        except Exception:  # noqa: BLE001
-            return code, None
-    prices = {}
-    with ThreadPoolExecutor(C.WORKERS) as ex:
-        for code, df in ex.map(job, list(meta)):
-            if df is not None and len(df) >= C.MIN_CANDLES + 60:
-                prices[code] = df
+    prices = {c: d for c, d in data.bars_bundle(bars_cache, list(meta), bars).items()
+              if len(d) >= C.MIN_CANDLES + 60}
     t_fetch = time.time() - t0
     days = index["KOSPI"].index
     test0 = days[min(WARMUP, len(days) - 1)]
@@ -132,5 +123,6 @@ if __name__ == "__main__":
     ap.add_argument("--bars", type=int, default=600)
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--cache-dir", default="cache")
+    ap.add_argument("--bars-cache", default="", help="긴 일봉 묶음 파일 (있으면 읽고 없으면 받아서 저장)")
     a = ap.parse_args()
-    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir))
+    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir), Path(a.bars_cache) if a.bars_cache else None)
