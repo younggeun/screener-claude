@@ -84,6 +84,7 @@ def test_full_run(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "universe", lambda: uni)
     monkeypatch.setattr(data, "ohlcv", lambda s, n=300: idx)
     monkeypatch.setattr(data, "load_all", lambda codes, cache, days=None: ({c: stocks[c] for c in codes}, []))
+    monkeypatch.setattr(data, "ohlcv_long", lambda c, n: (stocks[c], ["naver"]))
     monkeypatch.setattr(fundamentals, "earnings", lambda c: {"eps_q_yoy": 40.0, "sales_q_yoy": 25.0, "eps_a_yoy": 30.0})
     monkeypatch.setattr(fundamentals, "institutions", lambda c: {"inst_20d": 1000.0, "foreign_20d": -10.0})
     monkeypatch.setattr(arena, "muse_picks", lambda d: [])
@@ -102,6 +103,11 @@ def test_full_run(tmp_path, monkeypatch):
     size = (tmp_path / "site" / "reports" / f"{r['date']}.json").stat().st_size
     assert size < 200_000, size
     json.loads((tmp_path / "site" / "dates.json").read_text())
+    # 레벨 파일 (Cloudflare 전용 폴더): 픽은 피벗·손절 = 리스크 계획
+    lv = json.loads((tmp_path / "cfonly" / "levels" / "latest.json").read_text())
+    assert lv["date"] == r["date"] and "000010" in lv["stocks"]
+    pl = {x["kind"]: x["price"] for x in lv["stocks"]["000010"]["lines"] if x["tf"] == "D" and x["kind"] in ("pivot", "stop")}
+    assert pl["stop"] == p["risk"]["stop"] and lv["stocks"]["000010"]["tier"] == "픽"
     # 근거: 숫자가 들어간 항목, 차트 파일
     ev = p["evidence"]
     titles = [s["title"] for s in ev["sections"]]

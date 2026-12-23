@@ -191,6 +191,22 @@ def _ohlcv_naver(symbol: str, count: int) -> pd.DataFrame:
     return df[df["volume"] > 0]  # 거래정지일 제외
 
 
+def ohlcv_long(symbol: str, count: int) -> tuple[pd.DataFrame, list[str]]:
+    """긴 일봉 (레벨 파일의 5년치용): 네이버 먼저(한 번에 받음), 실패하면 한투(100봉씩 이어 받음).
+    반환: (일봉, 부른 곳 목록 ['naver'] 또는 ['naver', 'kis'])."""
+    tried = ["naver"]
+    try:
+        df = _ohlcv_naver(symbol, count)
+        if not df.empty:
+            return df, tried
+    except Exception as e:  # noqa: BLE001
+        print(f"[ohlcv_long] {symbol} 네이버 실패: {e!r}")
+    if not _kis_ready():
+        raise RuntimeError(f"{symbol} 네이버 실패, 한투 키 없음")
+    tried.append("kis")
+    return _ohlcv_kis(symbol, count), tried
+
+
 def _merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     if old is None or old.empty:
         return new

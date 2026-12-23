@@ -1,0 +1,4 @@
+# Cloudflare Pages 응답 헤더. 레벨 파일은 차트 페이지(younggeun.github.io/Chart)가 브라우저에서 직접 읽는다.
+/levels/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
