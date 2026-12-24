@@ -455,7 +455,7 @@ details.hint>summary::-webkit-details-marker{display:none}
 details.hint[open] .more{display:none}
 details.hint>p{margin:6px 0 0}
 .snote{font-size:12.5px;color:var(--faint);margin:-4px 2px 10px}
-.list .name,.pick .name{cursor:pointer}
+.list .name,.pick .name,.list .row:not(summary),.hold li,li[data-code]{cursor:pointer}.list .row:not(summary):active,.hold li:active,li[data-code]:active{background:var(--wash)}
 .dsh-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}
 .dsh{position:fixed;left:0;right:0;bottom:0;max-height:85vh;overflow:auto;background:var(--surface);border-radius:14px 14px 0 0;z-index:61;padding:14px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.25);max-width:720px;margin:0 auto;overscroll-behavior:contain}
 .dsh .dh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start}
@@ -688,7 +688,7 @@ function bcheck(){const c=R.breakout_check;if(!c||!c.n)return'';
   const sum=c.failed?`실패 ${c.failed} / ${c.n}`:`${c.n}종목 모두 ${c.items.every(x=>x.status==='확인 전')?'확인 전':'유지'}`;
   const st=x=>x.status==='실패'?`<span class="st-f">실패</span>`:x.status==='유지'?`<span class="st-h">유지</span>`:'확인 전';
   return `<details class="since" id="bchk"${bchkOpen?' open':''}><summary><b>${md(c.from_date)} 돌파, 다음 날 종가 확인</b><span class="sum">${sum}</span></summary>
-   <p>${esc(c.rule)}.</p><ul>${c.items.map(x=>`<li><span>${esc(x.name)} <span class="mute">${x.tier} ${x.rank}위</span></span><span>${st(x)}${x.next_close!=null?` · 종가 ${f(x.next_close)} / 기준선 ${f(x.level)} (${pct(x.gap_pct)})`:` · 기준선 ${f(x.level)}`}</span></li>`).join('')}</ul></details>`}
+   <p>${esc(c.rule)}.</p><ul>${c.items.map(x=>`<li data-code="${x.code}" data-nm="${esc(x.name)}"><span>${esc(x.name)} <span class="mute">${x.tier} ${x.rank}위</span></span><span>${st(x)}${x.next_close!=null?` · 종가 ${f(x.next_close)} / 기준선 ${f(x.level)} (${pct(x.gap_pct)})`:` · 기준선 ${f(x.level)}`}</span></li>`).join('')}</ul></details>`}
 let bchkOpen=(()=>{try{return localStorage.getItem('bchk')!=='0'}catch(e){return true}})();
 /* 주수 계산: 손실 한도는 사용자가 정하고 이 기기에만 저장 */
 let SZ=(()=>{try{const v=JSON.parse(localStorage.getItem('sizing')||'{}');return{budget:+v.budget||0,cost:v.cost==null?0.25:+v.cost}}catch(e){return{budget:0,cost:0.25}}})();
@@ -970,7 +970,7 @@ function since(){const d=R.diff;
   const dr=d.dropped||[];
   const sum=`신규 ${n('신규')}${dr.length?` · 빠짐 ${dr.length}`:''}`;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
-   ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
+   ${dr.length?`<ul>${dr.map(x=>`<li data-code="${x.code}" data-nm="${esc(x.name)}"><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
 document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='going'){goOpen=e.target.open;try{localStorage.setItem('going',goOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
@@ -1126,8 +1126,10 @@ $('#dshbg').onclick=closeDet;document.addEventListener('keydown',e=>{if(e.key===
 document.addEventListener('click',e=>{if(DOPEN)return;
   const rg=e.target.closest('[data-rg]');if(rg){DOPEN='rg';regimeSheet(rg.dataset.rg);return}
   const pk=e.target.closest('#view .prow');if(pk){if(!e.target.closest('button,a'))openPick(+pk.dataset.pk);return}
-  const n=e.target.closest('#view .name');if(!n||e.target.closest('button,a,input,select,summary'))return;
-  const s=n.dataset.code?n:n.querySelector('[data-star]');if(!s)return;openDet(s.dataset.code||s.dataset.star,s.dataset.nm)});
+  /* 종목 줄은 어디를 눌러도 상세. 별·스위치·입력칸·접는 칸·글자 드래그는 제 할 일을 하게 둠 */
+  const box=e.target.closest('#view .row,#view .hold li,#view li[data-code],#view .name');if(!box||e.target.closest('button,a,input,select,label,summary')||String(getSelection()))return;
+  const dt=e.target.closest('details');if(dt&&box.contains(dt))return;
+  const s=[box,...box.querySelectorAll('[data-code]')].find(x=>x.dataset.code)||box.querySelector('[data-star]');if(!s)return;openDet(s.dataset.code||s.dataset.star,s.dataset.nm)});
 
 /* ---------- 세 판 비교 ---------- */
 const WHO={claude:'Claude판',muse:'뮤즈판',gpt:'GPT판'};
