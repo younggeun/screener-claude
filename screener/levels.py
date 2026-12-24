@@ -133,7 +133,7 @@ def _plan(tier: str, x: dict, bl: dict) -> tuple[str, str, str, float | None, fl
         name = b.get("setup") or next(iter(x.get("setups") or []), "")
         return SETUP.get(b.get("kind"), "셋업 없음"), name if isinstance(name, str) else "", \
             " · ".join(x.get("reasons") or []), b.get("pivot"), b.get("stop"), b.get("stop_pct")
-    if tier == HOLD_TIER:                              # 진입·손절은 hold 칸에 따로
+    if tier in (HOLD_TIER, TREND_TIER):                              # 진입·손절은 hold 칸에 따로
         return "셋업 없음", x.get("setup") or "", "", None, None, None
     return "셋업 없음", "", x.get("why") or "", None, None, None
 
@@ -153,6 +153,8 @@ def stock_entry(tier: str, rank: int, x: dict, df: pd.DataFrame, bl: dict) -> di
 
 
 HOLD_TIER = "이어지는 픽"
+TREND_TIER = "이어지는 추세"
+TREND_KEYS = ("state", "date", "days", "setup", "pivot", "times", "gain", "base", "vol")
 HOLD_KEYS = ("state", "pick_date", "entry_date", "days", "entry", "stop", "t2", "hit2r", "ret", "r", "ma10")
 
 
@@ -161,20 +163,28 @@ def hold_of(report: dict) -> dict[str, dict]:
     return {h["code"]: h for h in report.get("holding") or [] if h["state"] in ("유지", "내일 매도", "진입 대기")}
 
 
+def trend_of(report: dict) -> dict[str, dict]:
+    """살아 있는 이어지는 추세 {코드: 항목} (screener/going.py)."""
+    return {g["code"]: g for g in report.get("going") or [] if g["state"] in ("진행", "쉬는 중")}
+
+
 def targets(report: dict) -> list[tuple[str, int, dict]]:
-    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽은 맨 뒤에 붙인다."""
+    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽·이어지는 추세는 맨 뒤에 붙인다."""
     seen, out = set(), []
     for key, tier in TIERS:
         for i, x in enumerate(report.get(key) or []):
             if x["code"] not in seen:
                 seen.add(x["code"])
                 out.append((tier, i + 1, x))
-    out += [(HOLD_TIER, i + 1, h) for i, h in enumerate(h for c, h in hold_of(report).items() if c not in seen)]
+    for tier, more in ((HOLD_TIER, hold_of(report)), (TREND_TIER, trend_of(report))):
+        new = [x for c, x in more.items() if c not in seen]
+        seen |= {x["code"] for x in new}
+        out += [(tier, i + 1, x) for i, x in enumerate(new)]
     return out
 
 
 def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str) -> dict:
-    stocks, holds = {}, hold_of(report)
+    stocks, holds, trends = {}, hold_of(report), trend_of(report)
     for tier, rank, x in targets(report):
         df = frames.get(x["code"])
         if df is None or df.empty:
@@ -184,6 +194,9 @@ def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generat
             h = holds.get(x["code"])
             if h:
                 stocks[x["code"]]["hold"] = {k: h[k] for k in HOLD_KEYS if h.get(k) is not None}
+            g = trends.get(x["code"])
+            if g:
+                stocks[x["code"]]["trend"] = {k: g[k] for k in TREND_KEYS if g.get(k) not in (None, "")}
         except Exception as e:  # noqa: BLE001  한 종목 실패는 그 종목만 뺀다
             print(f"[levels] {x['code']} 건너뜀: {e!r}")
     return {"version": 1, "date": report["date"], "generated_at": generated_at, "stocks": stocks}

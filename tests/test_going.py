@@ -1,63 +1,111 @@
-"""돌파 후 지속: 돌파선을 종가로 지키고 10일선 위인 종목만, 픽이 아니었던 것도."""
+"""이어지는 추세: 기준 저점이 깨질 때까지 날짜·10일선·거래량으로 자르지 않는다."""
 import json
 
 import pandas as pd
 
 from kis import brief
-from screener import breakouts as B, going as G
+from screener import breakouts as B, going as G, levels as L
 
-IDX = pd.bdate_range(end="2026-12-23", periods=80)
+N = 160
+IDX = pd.bdate_range(end="2026-12-23", periods=N)
 D = [d.strftime("%Y-%m-%d") for d in IDX]
 
 
-def _df(tail):
-    c = [100.0] * (80 - len(tail)) + [float(x) for x in tail]
-    return pd.DataFrame({"open": c, "high": [x * 1.01 for x in c], "low": [x * 0.99 for x in c], "close": c, "volume": 1e5}, index=IDX)
+def _df(tail, vol=None, base=100.0):
+    c = [base] * (N - len(tail)) + [float(x) for x in tail]
+    v = [1e5] * N
+    for k, x in (vol or {}).items():
+        v[k] = x
+    return pd.DataFrame({"open": c, "high": [x * 1.01 for x in c], "low": [x * 0.99 for x in c], "close": c, "volume": v}, index=IDX)
 
 
 def _bf(tmp, date, rows):
     out = []
-    for code, pivot, close, status, why in rows:
-        r = dict.fromkeys(B.F_COLS, "") | {"date": date, "code": code, "name": "N" + code, "setup": "플래그 돌파", "pivot": pivot,
-                                           "close": close, "stop": 90, "status": status, "why": why}
+    for code, pivot, close, status, why, *su in rows:
+        r = dict.fromkeys(B.F_COLS, "") | {"date": date, "code": code, "name": "N" + code, "setup": su[0] if su else "플래그 돌파",
+                                           "pivot": pivot, "close": close, "stop": 90, "status": status, "why": why}
         out.append([r[c] for c in B.F_COLS])
     B.write(tmp / "ledger" / "bf" / f"{date}.csv.gz", B.F_COLS, out)
 
 
-def test_keeps_only_held_breakouts(tmp_path):
-    px = {"a": _df([105, 107, 109, 111]), "b": _df([105, 101, 109, 111]), "c": _df([115, 113, 111, 104]), "e": _df([105, 107, 109, 111])}
-    _bf(tmp_path, D[-4], [("a", 102, 105, "B", "52주 고점 대비 -44%"), ("b", 102, 105, "P", ""), ("c", 102, 115, "P", "")])
-    _bf(tmp_path, D[-1], [("e", 102, 111, "P", "")])          # 오늘 돌파는 픽 화면 몫
-    x, = G.going(tmp_path, px, D[-1])                          # b: 중간에 돌파선 이탈, c: 10일선 아래
-    assert (x["code"], x["days"], x["gain"], x["was"], x["why"]) == ("a", 3, 8.8, "기준 미달", "52주 고점 대비 -44%")
+def _rep(tmp, date, **k):
+    (tmp / "reports").mkdir(exist_ok=True)
+    (tmp / "reports" / f"{date}.json").write_text(json.dumps({"date": date} | k))
 
 
-def test_reason_comes_from_that_days_report(tmp_path):
-    _bf(tmp_path, D[-4], [("a", 102, 105, "B", "")])
-    (tmp_path / "reports").mkdir()
-    (tmp_path / "reports" / f"{D[-4]}.json").write_text(json.dumps({"below": [{"code": "a", "reasons": ["손절폭 초과"]}]}))
-    x, = G.going(tmp_path, {"a": _df([105, 107, 109, 111])}, D[-1])
-    assert x["why"] == "손절폭 초과"
+def test_long_trend_is_never_cut_by_days(tmp_path):
+    tail = [105 + k for k in range(100)]
+    _bf(tmp_path, D[-100], [("a", 102, 105, "B", "")])
+    _rep(tmp_path, D[-100], below=[{"code": "a", "reasons": ["손절폭 초과"]}])
+    x, = G.going(tmp_path, {"a": _df(tail)}, D[-1])
+    assert (x["state"], x["days"], x["date"], x["why"]) == ("진행", 99, D[-100], "손절폭 초과")
 
 
-def test_pullback_flag_and_earliest_breakout(tmp_path):
-    px = {"a": _df([105, 108, 112, 115, 114, 112, 111, 110.5])}
-    _bf(tmp_path, D[-8], [("a", 102, 105, "", "RS 60")])
-    _bf(tmp_path, D[-6], [("a", 109, 112, "", "RS 60")])
-    x, = G.going(tmp_path, px, D[-1])
-    assert x["date"] == D[-8] and x["times"] == 2 and x["pull"] and x["from_top"] < 0
+def test_dip_below_ma10_and_pivot_is_resting_not_ended(tmp_path):
+    _bf(tmp_path, D[-8], [("a", 104, 105, "", "RS 60")])
+    x, = G.going(tmp_path, {"a": _df([105, 108, 112, 115, 112, 108, 105, 103])}, D[-1])
+    assert x["state"] == "쉬는 중" and x["gain"] < 0
 
 
-def test_window_split_and_missing_today(tmp_path):
-    _bf(tmp_path, D[-25], [("a", 95, 100, "", "")])            # 20거래일 넘음
-    assert G.going(tmp_path, {"a": _df([105, 106])}, D[-1]) == []
-    _bf(tmp_path, D[-3], [("s", 510, 525, "", "")])            # 돌파 뒤 1/5 분할
+def test_ends_when_close_below_rising_low_and_can_restart(tmp_path):
+    up = [105, 110, 115, 120, 118, 114, 110, 114, 118, 122, 126, 130, 134]       # 110 저점(저가 108.9)이 5봉 뒤 확정
+    _bf(tmp_path, D[-len(up) - 1], [("a", 102, 105, "", "")])
+    _rep(tmp_path, D[-2])
+    x, = G.going(tmp_path, {"a": _df(up + [108])}, D[-1])                          # 돌파선 102 위지만 새 기준 저점 아래
+    assert x["state"] == "끝남" and x["base"] == 109
+    _rep(tmp_path, D[-1])
+    assert G.going(tmp_path, {"a": _df(up + [108])}, "2026-12-24") == []            # 끝난 다음 날은 안 보임
+    up2 = up + [108, 118, 121]
+    _bf(tmp_path, D[-2], [("a", 116, 118, "", "")])
+    (tmp_path / "ledger" / "bf" / f"{D[-14]}.csv.gz").unlink()
+    _bf(tmp_path, D[-16], [("a", 102, 105, "", "")])
+    x, = G.going(tmp_path, {"a": _df(up2)}, D[-1])
+    assert (x["date"], x["times"], x["state"]) == (D[-2], 1, "진행")                # 새 추세로 다시 시작
+
+
+def test_ep_and_pullback_pick_start_a_trend_and_repeats_are_counted(tmp_path):
+    _bf(tmp_path, D[-6], [("e", 105, 105, "", "EP 당일 제외", "EP 당일")])
+    _bf(tmp_path, D[-3], [("e", 107, 109, "", "")])
+    _rep(tmp_path, D[-5], picks=[{"code": "p", "name": "눌", "action": "눌림", "close": 106, "main_setup": "10일선 눌림", "risk": {"entry": 106}}])
+    t = [105, 106, 107, 109, 110, 111]
+    got = {x["code"]: x for x in G.going(tmp_path, {"e": _df(t), "p": _df(t)}, D[-1])}
+    assert got["e"]["times"] == 2 and got["e"]["date"] == D[-6] and got["p"]["setup"] == "10일선 눌림"
+
+
+def test_volume_dry_then_back_only_labels(tmp_path):
+    t = [105, 106, 107, 108, 108, 108, 108, 108, 108, 108]
+    _bf(tmp_path, D[-10], [("a", 102, 105, "", "")])
+    dry = {-k: 2e4 for k in range(1, 8)}
+    x, = G.going(tmp_path, {"a": _df(t, dry)}, D[-1])
+    assert (x["state"], x["vol"]) == ("진행", "마름")
+    x, = G.going(tmp_path, {"a": _df(t[:-1] + [112], dry | {-1: 3e5})}, D[-1])
+    assert x["vol"] == "다시 붙음"
+
+
+def test_trend_older_than_bars_continues_from_yesterday(tmp_path):
+    old = {"code": "a", "name": "가", "market": "", "state": "진행", "date": "2025-01-02", "days": 400, "setup": "플래그", "pivot": 50, "times": 3,
+           "close": 110, "close_date": D[-2], "gain": 120, "top": 130, "base": 95, "was": "", "why": ""}
+    _rep(tmp_path, D[-2], going=[old])
+    x, = G.going(tmp_path, {"a": _df([110, 111])}, D[-1])
+    assert (x["date"], x["days"], x["times"], x["base"], x["from_top"]) == ("2025-01-02", 401, 3, 99, -14.6)      # 기준 저점은 새 저점으로 올라감
+    x, = G.going(tmp_path, {"a": _df([110, 90])}, D[-1])
+    assert x["state"] == "끝남"
+    x, = G.going(tmp_path, {}, D[-1])
+    assert x["state"] == "시세 없음"
+
+
+def test_split_rescales_start(tmp_path):
+    _bf(tmp_path, D[-3], [("s", 510, 525, "", "")])
     x, = G.going(tmp_path, {"s": _df([105, 107, 109])}, D[-1])
     assert x["pivot"] == 102
-    assert G.going(tmp_path, {"s": _df([105, 107, 109]).iloc[:-1]}, D[-1]) == []   # 오늘 시세 없음
 
 
-def test_telegram_line():
-    g = {"name": "가", "gain": 8.8, "pull": True}
-    assert brief.going_lines({"going": [g, g | {"pull": False}]}) == ["", "<b>📈 돌파 후 지속 2</b> (지켜보기 · 픽 아님)", "• 10일선 가까이 눌림 1: 가 +9%"]
+def test_telegram_and_levels(tmp_path):
+    _bf(tmp_path, D[-3], [("a", 102, 105, "", "")])
+    px = {"a": _df([105, 107, 109])}
+    g = G.going(tmp_path, px, D[-1])
+    assert brief.going_lines({"going": g}) == ["", "<b>📈 이어지는 추세 1</b> (진행 1 · 쉬는 중 0, 지켜보기)", "• 새로 시작 1: Na +7%"]
     assert brief.going_lines({}) == []
+    s = L.build({"date": D[-1], "going": g}, px, {}, "t")["stocks"]["a"]
+    assert s["tier"] == "이어지는 추세" and s["trend"]["pivot"] == 102 and s["trend"]["days"] == 2
+    assert not [x for x in s["lines"] if x["kind"] in ("pivot", "stop")]

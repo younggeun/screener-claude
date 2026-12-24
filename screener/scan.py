@@ -520,10 +520,10 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[holding] 건너뜀: {e!r}")
         report["holding"] = []
-    try:  # 돌파 후 지속 (지켜보는 목록, 픽·점수와 무관)
+    try:  # 이어지는 추세 (지켜보는 목록, 픽·점수와 무관)
         from . import going
-        report["going"] = going.going(out, live, report["date"])
-        print(f"[going] 돌파 후 지속 {len(report['going'])}종목")
+        report["going"] = going.going(out, prices, report["date"])
+        print(f"[going] 이어지는 추세 {len(report['going'])}종목")
     except Exception as e:  # noqa: BLE001
         print(f"[going] 건너뜀: {e!r}")
         report["going"] = []
