@@ -836,7 +836,21 @@ function bRow(p){return `<div class="row brow ar">${av(p.name,'')}<div><div clas
    <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`}
 function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
   return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
-function cand(){const G=candGroups();
+/* 돌파 후 지속: 최근 20거래일 안에 돌파하고 종가가 돌파선을 지킨 종목 (지켜보기, 픽 아님) */
+let goOpen=(()=>{try{return localStorage.getItem('going')!=='0'}catch(e){return true}})(),goAll=false;
+function goingBox(){const L=R.going;if(!L||!L.length)return'';
+  const n=L.filter(x=>x.pull).length,S=goAll?L:L.slice(0,10);
+  const now={};[['near','다음 순위'],['below','기준 미달'],['watch','관심'],['picks','픽']].forEach(([k,v])=>(R[k]||[]).forEach(p=>now[p.code]=v));
+  const row=x=>`<li><div><b>${esc(x.name)}</b>${x.pull?'<span class="hs ok">10일선 눌림</span>':''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
+     <div class="hl">${md(x.date)} ${esc(x.setup)} 돌파 · ${x.days}일째${x.times>1?` · 돌파 ${x.times}번`:''}</div>
+     <div class="hl">돌파선 ${f(x.pivot)} → 종가 ${f(x.close)} · 10일선 위 ${p1(x.ma10_gap)}%${x.from_top<0?` · 고점 대비 ${pct(x.from_top,1)}`:''}</div>
+     ${x.why?`<div class="hl">당시 빠진 이유: ${esc(x.why)}</div>`:x.was?`<div class="hl">당시 ${esc(x.was)}</div>`:''}</div>
+     <div class="hr up">${pct(x.gain,1)}<small>돌파선 대비</small></div></li>`;
+  return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>돌파 후 지속 ${L.length}</b><span class="sum">${n?`10일선 눌림 ${n}`:'지켜보기'}</span></summary>
+   <p>최근 20거래일 안에 돌파한 뒤 종가가 돌파선을 계속 지키고 있고, 지금 10일선 위인 종목이에요. 픽 기준에 걸려 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요.</p><ul>${S.map(row).join('')}</ul>
+   ${L.length>10?`<button type="button" class="lnk" data-goall>${goAll?'10개만 보기':`${L.length}개 모두 보기`}</button>`:''}</details>`}
+function cand(){return goingBox()+candList()}
+function candList(){const G=candGroups();
   if(!G.W.length&&!G.N.length&&!G.B.length)return empty('후보 종목이 없어요','');
   const L=[];['W','N','B'].forEach(g=>{if(CF[g])G[g].forEach(p=>L.push(Object.assign({},p,{_g:g})))});
   const chips=`<div class="sortbar cf" role="group" aria-label="후보 고르기"><span class="lb">보기</span>${['W','N','B'].map(g=>`<button data-cf="${g}" aria-pressed="${CF[g]}">${CF[g]?'✓ ':''}${CG[g]} ${G[g].length}</button>`).join('')}</div>`;
@@ -928,7 +942,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='going'){goOpen=e.target.open;try{localStorage.setItem('going',goOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
@@ -1234,6 +1248,7 @@ function render(){
   document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const g=b.dataset.cf;CF[g]=!CF[g];try{localStorage.setItem('cf',JSON.stringify(CF))}catch(e){}render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()});
   if(tab==='mine')bindMine();
+  {const b=$('[data-goall]');if(b)b.onclick=()=>{goAll=!goAll;render()}}
   bindSizer();
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);

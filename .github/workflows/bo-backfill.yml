@@ -2,13 +2,19 @@
 # → gh-pages ledger/bf·bo (src=back) + breakouts.json. 일봉은 네이버 (한투 호출·토큰 안 씀). 야간 스캔이 쓴 날짜는 건드리지 않음.
 name: bo-backfill
 on:
-  push:
-    paths: [".github/workflows/bo-backfill.yml"]
   workflow_dispatch:
     inputs:
       bars:
         description: "종목당 일봉 개수 (앞 300봉은 준비 구간, 뒤 20봉은 결과 구간)"
         default: "600"
+      pending:
+        description: "최근 빈 날의 재료만 채우기 (결과는 야간 스캔이 나중에 채움)"
+        type: boolean
+        default: false
+      publish:
+        description: "끄면 게시하지 않고 결과 파일만 내려받게 남김"
+        type: boolean
+        default: true
 permissions:
   contents: write
 concurrency: { group: nightly-scan, cancel-in-progress: false }
@@ -28,9 +34,16 @@ jobs:
         env: { SCREENER_SOURCE: naver }
         run: |
           git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
-          python -m screener.bo_backfill --out site --bars ${{ inputs.bars || '600' }} --cache-dir cache
+          python -m screener.bo_backfill --out site --bars ${{ inputs.bars || '600' }} --cache-dir cache ${{ inputs.pending && '--pending' || '' }}
           python -m tools.bo_stats --src site --json site/breakouts.json
+      - name: 시험 결과 (게시 안 함)
+        if: ${{ !inputs.publish }}
+        run: cd site && git add ledger && git diff --cached --name-status && mkdir -p ../new && git diff --cached --name-only -z | xargs -0 -r cp --parents -t ../new
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.publish }}
+        with: { name: bf-new, path: new }
       - name: 게시
+        if: ${{ inputs.publish }}
         run: |
           cd site
           git config user.name "claude-screener-bot"
@@ -40,6 +53,7 @@ jobs:
           git commit -m "breakouts backfill $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
           git push origin gh-pages
       - name: Cloudflare Pages 배포
+        if: ${{ inputs.publish }}
         continue-on-error: true
         uses: ./.github/actions/cf-pages
         with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
