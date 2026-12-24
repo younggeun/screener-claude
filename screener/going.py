@@ -25,6 +25,15 @@ STALE = 14              # 시세가 이 날수 넘게 끊기면(상장폐지·�
 LIVE = ("진행", "쉬는 중", "시세 없음")
 WAS = {"P": "픽", "C": "통과", "W": "관심", "N": "다음 순위", "B": "기준 미달"}
 EP = "EP 당일"
+# 시작한 날의 분류별 과거 4년 결과 (research/trend-start-2026-12, 실패한 시작 포함 6,160건):
+# [추세 중 +20% 를 넘긴 비율 %, 추세가 깨질 때까지 들었을 때 가운데값 %, 평균 %]
+PAST = {"통과": (34, -3, 4), "손절폭": (43, -9, 2), "과열": (38, -13, -3), "52주 고점": (30, -11, -5), EP: (30, -13, -5)}
+
+
+def past_of(was: str, why: str, setup: str) -> dict | None:
+    k = "통과" if was in ("픽", "관심") else next((k for k in ("52주 고점", "과열", "손절폭") if k in why), EP if setup.startswith(EP) else "")
+    return {"kind": k, "big": PAST[k][0], "mid": PAST[k][1], "avg": PAST[k][2]} if k else None
+
 
 
 def _starts(site: Path, date: str) -> dict[str, list[dict]]:
@@ -53,6 +62,31 @@ def _starts(site: Path, date: str) -> dict[str, list[dict]]:
                 add({"code": s["code"], "name": s["name"], "market": s.get("market", ""), "date": f.stem, "why": "", "was": "픽",
                      "setup": s.get("main_setup") or "눌림", "pivot": float(r["entry"]), "at": float(s["close"])})
     return {c: [v[d] for d in sorted(v)] for c, v in out.items()}
+
+
+def today(bo: dict, prices: dict, meta: dict, report: dict, why: dict, alive: set) -> list[dict]:
+    """오늘 돌파·급등으로 새로 시작한 추세 (이미 이어지던 추세의 또 다른 돌파는 뺌). 픽이 아닌 이유도 같이.
+    bo: scan.analyse 가 거르기 전에 모은 돌파, alive: 어제까지 살아 있던 추세 코드."""
+    st = {x["code"]: k for k, key in (("N", "near"), ("B", "below"), ("W", "watch"), ("P", "picks")) for x in report.get(key) or []}
+    below = {x["code"]: ", ".join(x.get("reasons") or []) for x in report.get("below") or []}
+    rows = []
+    for code, bos in bo.items():
+        df = prices.get(code)
+        if code in alive or not bos or df is None or df.index[-1] != pd.Timestamp(report["date"]):
+            continue
+        b = min(bos, key=lambda x: (x["setup"].startswith(EP), -x["pivot"]))
+        P = Prep(df)
+        ref, _ = _run(P, len(df) - 1)
+        c, was = float(P.c[-1]), WAS.get(st.get(code, ""), "")
+        v50 = float(df["volume"].iloc[-51:-1].mean())
+        rows.append({"code": code, "name": meta[code]["name"], "market": meta[code]["market"], "setup": b["setup"].replace(" 돌파", ""),
+                     "pivot": round(b["pivot"]), "close": round(c), "chg": round((c / float(P.c[-2]) - 1) * 100, 1),
+                     "vol_x": round(float(df["volume"].iloc[-1]) / v50, 1) if v50 else None, "base": round(ref),
+                     "base_gap": round((ref / c - 1) * 100, 1), "was": was,
+                     "why": "" if was in ("픽", "관심") else below.get(code) or why.get(code, "")})
+        rows[-1]["past"] = past_of(was, rows[-1]["why"], b["setup"])
+    order = {"픽": 0, "관심": 1, "다음 순위": 2, "기준 미달": 3}
+    return sorted(rows, key=lambda x: (order.get(x["was"], 4), -x["chg"]))
 
 
 def _run(P: Prep, i: int, base: float | None = None) -> tuple[float, int | None]:

@@ -104,8 +104,35 @@ def test_telegram_and_levels(tmp_path):
     _bf(tmp_path, D[-3], [("a", 102, 105, "", "")])
     px = {"a": _df([105, 107, 109])}
     g = G.going(tmp_path, px, D[-1])
-    assert brief.going_lines({"going": g}) == ["", "<b>📈 이어지는 추세 1</b> (진행 1 · 쉬는 중 0, 지켜보기)", "• 새로 시작 1: Na +7%"]
+    assert brief.going_lines({"going": g}) == ["", "<b>📈 이어지는 추세 1</b> (진행 1 · 쉬는 중 0, 지켜보기)", "• 최근 3일 안 시작 1: Na +7%"]
     assert brief.going_lines({}) == []
     s = L.build({"date": D[-1], "going": g}, px, {}, "t")["stocks"]["a"]
     assert s["tier"] == "이어지는 추세" and s["trend"]["pivot"] == 102 and s["trend"]["days"] == 2
     assert not [x for x in s["lines"] if x["kind"] in ("pivot", "stop")]
+
+
+def test_started_today_shows_non_picks_with_reason_same_day():
+    bo = {c: [{"setup": "55일 신고가 돌파", "pivot": 101.0, "stop": 95, "method": "터틀"}, {"setup": "EP 당일", "pivot": 107.0, "stop": 99, "method": "쿨라메기"}]
+          for c in ("a", "b", "old")}
+    px = {c: _df([107], {-1: 4e5}) for c in bo}
+    meta = {c: {"name": "N" + c, "market": "KOSPI"} for c in bo}
+    rep = {"date": D[-1], "picks": [{"code": "b"}], "below": [{"code": "a", "reasons": ["52주 고점 대비 -44%"]}]}
+    got = G.today(bo, px, meta, rep, {}, {"old"})
+    assert [(x["code"], x["was"], x["why"], x["setup"], x["pivot"], x["chg"], x["vol_x"]) for x in got] == \
+        [("b", "픽", "", "55일 신고가", 101, 7.0, 4.0), ("a", "기준 미달", "52주 고점 대비 -44%", "55일 신고가", 101, 7.0, 4.0)]
+    assert [x["past"]["kind"] for x in got] == ["통과", "52주 고점"] and G.past_of("", "RS 60", "플래그") is None
+    line = brief.going_lines({"started": got})
+    assert line[-1] == "• 오늘 시작 2: Nb +7%, Na +7%"
+
+
+def test_snapshot_and_mcp_know_the_trend():
+    from kis_mcp import screener as M
+    from screener import scan
+    rep = {"date": D[-1], "picks": [], "going": [{"code": "a", "name": "가", "state": "쉬는 중", "days": 9, "gain": 12.5, "base": 90}],
+           "started": [{"code": "b", "name": "나", "base": 95}], "holding": [{"code": "a", "state": "내일 매도"}]}
+    px = {"a": _df([107]), "b": _df([107]), "c": _df([107])}
+    c = scan.snapshot(rep, px, {k: {"name": k} for k in px}, set(px), {})["c"]
+    assert c["a"][5] == ["쉬는 중", 9, 12.5] and c["b"][5][0] == "오늘 시작" and len(c["c"]) == 5
+    x = M.trend_of(rep, "a")
+    assert x["trend"]["days"] == 9 and x["holding"]["state"] == "내일 매도" and "매수 신호 아님" in x["trend_note"]
+    assert M.trend_of(rep, "c") == {}

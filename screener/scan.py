@@ -523,10 +523,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     try:  # 이어지는 추세 (지켜보는 목록, 픽·점수와 무관)
         from . import going
         report["going"] = going.going(out, prices, report["date"])
-        print(f"[going] 이어지는 추세 {len(report['going'])}종목")
+        report["started"] = going.today(ctx.get("bo", {}), live, meta, report, ctx.get("why", {}),
+                                        {g["code"] for g in report["going"] if g["state"] in going.LIVE})
+        print(f"[going] 이어지는 추세 {len(report['going'])}종목 · 오늘 시작 {len(report['started'])}")
     except Exception as e:  # noqa: BLE001
         print(f"[going] 건너뜀: {e!r}")
-        report["going"] = []
+        report.setdefault("going", [])
+        report["started"] = []
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
@@ -729,11 +732,15 @@ def snapshot(report: dict, live: dict, meta: dict, liquid: set, why: dict) -> di
         for s in report.get(key) or []:
             st[s["code"]] = k
     rows = {}
+    tr = {g["code"]: [g["state"], g["days"], g["gain"]] for g in report.get("going") or [] if g["state"] != "끝남"}
+    tr |= {g["code"]: ["오늘 시작", 0, 0] for g in report.get("started") or []}
     for code, d in live.items():
         c = d["close"]
         chg = round(float((c.iloc[-1] / c.iloc[-2] - 1) * 100), 2) if len(c) > 1 else None
         s = st.get(code, "" if code in liquid else "L")
         rows[code] = [meta[code]["name"], round(float(c.iloc[-1]), 2), chg, s, why.get(code, "") if s == "" else ""]
+        if code in tr:
+            rows[code].append(tr[code])                 # 6번째 칸: 이어지는 추세 [상태, 며칠째, 시작 대비 %] (없으면 칸 없음)
     return {"date": report["date"], "c": rows}
 
 

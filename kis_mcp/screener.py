@@ -188,6 +188,29 @@ def sizing_rule(loss_budget: float, cost_pct: float) -> str:
             " 정액 수수료는 없음으로 봄")
 
 
+def trend_of(rep: dict, code: str) -> dict:
+    """이어지는 픽(holding)·이어지는 추세(trend)·오늘 시작(started_today). 없으면 빈 dict."""
+    out = {}
+    for key, name in (("holding", "holding"), ("going", "trend"), ("started", "started_today")):
+        x = next((x for x in rep.get(key) or [] if x.get("code") == code), None)
+        if x:
+            out[name] = {k: v for k, v in x.items() if k not in ("code", "name", "market") and v not in (None, "")}
+    if "trend" in out or "started_today" in out:
+        out["trend_note"] = "base = 추세 기준 저점(종가가 이 아래면 추세 끝, 손절가 아님). 지켜보는 정보이고 매수 신호 아님"
+    return out
+
+
+def trends(date: str = "", limit: int = 20) -> dict:
+    """이어지는 추세 목록: 오늘 시작 · 진행 · 쉬는 중 · 끝남."""
+    rep = report(date)
+    g = rep.get("going") or []
+    by = {s: [x for x in g if x["state"] == s] for s in ("진행", "쉬는 중", "시세 없음", "끝남")}
+    return {"date": rep["date"], "counts": {k: len(v) for k, v in by.items()} | {"오늘 시작": len(rep.get("started") or [])},
+            "started_today": (rep.get("started") or [])[:limit], "items": {k: v[:limit] for k, v in by.items() if v},
+            "holding": rep.get("holding") or [],
+            "note": "지켜보는 목록. 매수 신호 아님. 추세가 깨진 종목은 빠지므로 실제보다 좋아 보일 수 있음"}
+
+
 def stock(code: str, date: str = "", history: int = 10, loss_budget: float = 0, cost_pct: float = COST_PCT) -> dict:
     """한 종목이 스캔에서 어디에 있는지 + 근거 + 최근 이력 + 실제 승률 기록."""
     rep = report(date)
@@ -217,6 +240,9 @@ def stock(code: str, date: str = "", history: int = 10, loss_budget: float = 0, 
         out["dropped_from_picks"] = dropped[0]
     if not out["tier"] and not dropped:
         out["note"] = "이 날짜 스캔의 픽·관심·다음 순위에 없음 (셋업·추세 조건 미달). 차트는 kis_analyze로 확인"
+    out |= trend_of(rep, code)
+    if "trend" in out or "holding" in out:
+        out.pop("note", None)
     hist = []
     for d in dates()[:max(1, min(int(history), 30))]:
         try:
