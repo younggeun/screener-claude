@@ -362,7 +362,7 @@ details.bofold .bor .l{font-weight:500}
 .bk{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:7px;margin:3px 4px 0 0}
 .bk.fail{background:var(--dn-wash);color:var(--dn)}.bk.hold{background:var(--r-atk-wash);color:var(--r-atk)}.bk.wait{border:1.5px dashed var(--faint);color:var(--mute);padding:0 6px}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
-.hold{margin-top:14px}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
+.hold{margin-top:14px}.gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
 .since.hold li .hs.ok{color:var(--r-atk)}.since.hold li .hs.sell{color:var(--paper);background:var(--dn)}
 .hold .hl{color:var(--mute);font-size:12.5px;line-height:1.5}.hold .hr{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.hold .hr small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .since li .st-f{color:var(--dn);font-weight:700}.since li .st-h{color:var(--r-atk);font-weight:700}
@@ -794,11 +794,11 @@ let holdOpen=(()=>{try{return localStorage.getItem('hold')!=='0'}catch(e){return
 function holding(){const L=R.holding;if(!L||!L.length)return'';
   const n=s=>L.filter(x=>s.includes(x.state)).length,live=n(['유지']),end=n(['손절','매도 완료','미진입']);
   const sum=[`유지 ${live}`,n(['내일 매도'])?`매도 ${n(['내일 매도'])}`:'',n(['진입 대기'])?`진입 대기 ${n(['진입 대기'])}`:'',n(['시세 없음'])?`시세 없음 ${n(['시세 없음'])}`:'',end?`끝남 ${end}`:''].filter(Boolean).join(' · ');
-  const today=new Set(R.picks.map(p=>p.code));
+  const today=new Set(R.picks.map(p=>p.code)),alive=new Set((R.going||[]).filter(g=>g.state!=='끝남').map(g=>g.code));
   const row=x=>{const e=HST[x.state]==='end',w=x.state==='진입 대기'||x.state==='미진입';
     const l2=w?`진입가 ${f(x.entry)} · 손절 ${f(x.stop)}`:`진입 ${f(x.entry)} → ${e?x.why:'종가 '+f(x.close)}`;
     const l3=e?(x.state==='미진입'?esc(x.why||''):''):w?`종가 ${f(x.close)}`:`손절 ${f(x.stop)}${x.ma10!=null?` · 10일선 ${f(x.ma10)} (${x.ma10_gap>=0?'위':'아래'} ${p1(Math.abs(x.ma10_gap))}%)`:''}`;
-    return `<li class="${e?'off':''}"><div><b>${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${x.state==='내일 매도'?'다음 거래일 시가 매도':esc(x.state)}</span>${x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
+    return `<li class="${e?'off':''}"><div><b>${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${x.state==='내일 매도'?'다음 거래일 시가 매도':esc(x.state)}</span>${x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${alive.has(x.code)&&['내일 매도','매도 완료'].includes(x.state)?'<span class="hs">추세는 살아 있음</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}일째`:''} · ${l2}</div>${l3?`<div class="hl">${l3}${x.close_date&&x.close_date!==R.date&&!e?` · ${md(x.close_date)} 시세`:''}</div>`:''}</div>
      ${x.ret!=null?`<div class="hr ${x.ret>0?'up':x.ret<0?'dn':''}">${pct(x.ret,1)}<small>${x.r>0?'+':x.r<0?'−':''}${p1(Math.abs(x.r))}R</small></div>`:''}</li>`};
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
@@ -836,19 +836,23 @@ function bRow(p){return `<div class="row brow ar">${av(p.name,'')}<div><div clas
    <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`}
 function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
   return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
-/* 돌파 후 지속: 최근 20거래일 안에 돌파하고 종가가 돌파선을 지킨 종목 (지켜보기, 픽 아님) */
-let goOpen=(()=>{try{return localStorage.getItem('going')!=='0'}catch(e){return true}})(),goAll=false;
+/* 이어지는 추세: 시작한 뒤 기준 저점이 안 깨진 종목 전부 (날짜로 자르지 않음. 지켜보기, 픽 아님) */
+let goOpen=(()=>{try{return localStorage.getItem('going')!=='0'}catch(e){return true}})();const goAll={};
 function goingBox(){const L=R.going;if(!L||!L.length)return'';
-  const n=L.filter(x=>x.pull).length,S=goAll?L:L.slice(0,10);
+  const live=L.filter(x=>x.state!=='끝남'),end=L.filter(x=>x.state==='끝남');
   const now={};[['near','다음 순위'],['below','기준 미달'],['watch','관심'],['picks','픽']].forEach(([k,v])=>(R[k]||[]).forEach(p=>now[p.code]=v));
-  const row=x=>`<li><div><b>${esc(x.name)}</b>${x.pull?'<span class="hs ok">10일선 눌림</span>':''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
-     <div class="hl">${md(x.date)} ${esc(x.setup)} 돌파 · ${x.days}일째${x.times>1?` · 돌파 ${x.times}번`:''}</div>
-     <div class="hl">돌파선 ${f(x.pivot)} → 종가 ${f(x.close)} · 10일선 위 ${p1(x.ma10_gap)}%${x.from_top<0?` · 고점 대비 ${pct(x.from_top,1)}`:''}</div>
-     ${x.why?`<div class="hl">당시 빠진 이유: ${esc(x.why)}</div>`:x.was?`<div class="hl">당시 ${esc(x.was)}</div>`:''}</div>
-     <div class="hr up">${pct(x.gain,1)}<small>돌파선 대비</small></div></li>`;
-  return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>돌파 후 지속 ${L.length}</b><span class="sum">${n?`10일선 눌림 ${n}`:'지켜보기'}</span></summary>
-   <p>최근 20거래일 안에 돌파한 뒤 종가가 돌파선을 계속 지키고 있고, 지금 10일선 위인 종목이에요. 픽 기준에 걸려 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요. 돌파선이 깨진 종목은 빠지니 돌파하면 다 오르는 것처럼 보일 수 있어요.</p><ul>${S.map(row).join('')}</ul>
-   ${L.length>10?`<button type="button" style="width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer" data-goall>${goAll?'10개만 보기':`${L.length}개 모두 보기`}</button>`:''}</details>`}
+  const isNew=x=>x.days<=3;
+  const G=[['새로 시작 (3일 안)',live.filter(isNew)],['계속 가는 중',live.filter(x=>!isNew(x)&&x.state==='진행')],['쉬는 중 (추세는 살아 있음)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain>=0)],['시작 가격 아래 (저점은 안 깨짐)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain<0)],['추세 끝남',end]];
+  const row=x=>`<li${x.state==='끝남'?' class="off"':''}><div><b>${esc(x.name)}</b>${isNew(x)&&x.state==='쉬는 중'?'<span class="hs">쉬는 중</span>':''}${x.state==='시세 없음'?'<span class="hs">시세 없음</span>':''}${x.vol?`<span class="hs">거래량 ${x.vol}</span>`:''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
+     <div class="hl">${md(x.date)} ${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · ${x.days}일째${x.times>1?` · 돌파 ${x.times}번`:''}</div>
+     <div class="hl">시작 ${f(x.pivot)} → 종가 ${f(x.close)}${x.from_top<0?` · 고점 대비 ${pct(x.from_top,1)}`:''}</div>
+     <div class="hl">${x.state==='끝남'?`기준 저점 ${f(x.base)} 아래로 마감`:`추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})`}</div>
+     ${x.why?`<div class="hl">시작 때 빠진 이유: ${esc(x.why)}</div>`:''}</div>
+     <div class="hr ${x.gain>0?'up':x.gain<0?'dn':''}">${pct(x.gain,1)}<small>시작 대비</small></div></li>`;
+  const part=([t,l],i)=>!l.length?'':`<div class="gh">${t} ${l.length}</div><ul>${(goAll[i]?l:l.slice(0,5)).map(row).join('')}</ul>
+   ${l.length>5?`<button type="button" class="gb" data-goall="${i}">${goAll[i]?'5개만 보기':`${l.length}개 모두 보기`}</button>`:''}`;
+  return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>이어지는 추세 ${live.length}</b><span class="sum">진행 ${live.filter(x=>x.state==='진행').length} · 쉬는 중 ${live.filter(x=>x.state!=='진행').length}</span></summary>
+   <p>돌파나 급등으로 시작한 추세를 깨질 때까지 계속 보여줘요. 종가가 추세 기준 저점(마지막으로 확인된 저점) 아래로 내려가야 끝나고, 10일선을 깨거나 거래량이 마르는 건 쉬는 것으로 봐요. 픽에서 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요. 추세가 깨진 종목은 빠지니 실제보다 좋아 보일 수 있어요.</p>${G.map(part).join('')}</details>`}
 function cand(){return goingBox()+candList()}
 function candList(){const G=candGroups();
   if(!G.W.length&&!G.N.length&&!G.B.length)return empty('후보 종목이 없어요','');
@@ -1248,7 +1252,7 @@ function render(){
   document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const g=b.dataset.cf;CF[g]=!CF[g];try{localStorage.setItem('cf',JSON.stringify(CF))}catch(e){}render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()});
   if(tab==='mine')bindMine();
-  {const b=$('[data-goall]');if(b)b.onclick=()=>{goAll=!goAll;render()}}
+  document.querySelectorAll('[data-goall]').forEach(b=>b.onclick=()=>{goAll[b.dataset.goall]=!goAll[b.dataset.goall];render()});
   bindSizer();
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
