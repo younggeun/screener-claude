@@ -852,7 +852,8 @@ function goingBox(){const L=R.going||[],T=R.started||[];if(!L.length&&!T.length)
   const sRow=x=>`<li><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${x.was?`<span class="hs">오늘 ${x.was}</span>`:''}
      <div class="hl">${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · 거래량 ${x.vol_x??'-'}배 · 종가 ${f(x.close)}</div>
      <div class="hl">추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})</div>
-     ${x.why?`<div class="hl">픽이 아닌 이유: ${esc(x.why)}</div>`:''}</div>
+     ${x.why?`<div class="hl">픽이 아닌 이유: ${esc(x.why)}</div>`:''}
+     ${x.past?`<div class="hl">과거 4년 '${esc(x.past.kind)}' 시작 100번 중 ${x.past.big}번이 +20%를 넘겼고, 깨질 때까지 들면 평균 ${pct(x.past.avg,0)}</div>`:''}</div>
      <div class="hr ${x.chg>0?'up':x.chg<0?'dn':''}">${pct(x.chg,1)}<small>오늘</small></div></li>`;
   const part=([t,l],i)=>!l.length?'':`<div class="gh">${t} ${l.length}</div><ul>${(goAll[i]?l:l.slice(0,5)).map(l===T?sRow:row).join('')}</ul>
    ${l.length>5?`<button type="button" class="gb" data-goall="${i}">${goAll[i]?'5개만 보기':`${l.length}개 모두 보기`}</button>`:''}`;

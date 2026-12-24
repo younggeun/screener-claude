@@ -120,6 +120,7 @@ def test_started_today_shows_non_picks_with_reason_same_day():
     got = G.today(bo, px, meta, rep, {}, {"old"})
     assert [(x["code"], x["was"], x["why"], x["setup"], x["pivot"], x["chg"], x["vol_x"]) for x in got] == \
         [("b", "픽", "", "55일 신고가", 101, 7.0, 4.0), ("a", "기준 미달", "52주 고점 대비 -44%", "55일 신고가", 101, 7.0, 4.0)]
+    assert [x["past"]["kind"] for x in got] == ["통과", "52주 고점"] and G.past_of("", "RS 60", "플래그") is None
     line = brief.going_lines({"started": got})
     assert line[-1] == "• 오늘 시작 2: Nb +7%, Na +7%"
 

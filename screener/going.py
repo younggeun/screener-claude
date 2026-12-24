@@ -25,6 +25,15 @@ STALE = 14              # 시세가 이 날수 넘게 끊기면(상장폐지·�
 LIVE = ("진행", "쉬는 중", "시세 없음")
 WAS = {"P": "픽", "C": "통과", "W": "관심", "N": "다음 순위", "B": "기준 미달"}
 EP = "EP 당일"
+# 시작한 날의 분류별 과거 4년 결과 (research/trend-start-2026-12, 실패한 시작 포함 6,160건):
+# [추세 중 +20% 를 넘긴 비율 %, 추세가 깨질 때까지 들었을 때 가운데값 %, 평균 %]
+PAST = {"통과": (34, -3, 4), "손절폭": (43, -9, 2), "과열": (38, -13, -3), "52주 고점": (30, -11, -5), EP: (30, -13, -5)}
+
+
+def past_of(was: str, why: str, setup: str) -> dict | None:
+    k = "통과" if was in ("픽", "관심") else next((k for k in ("52주 고점", "과열", "손절폭") if k in why), EP if setup.startswith(EP) else "")
+    return {"kind": k, "big": PAST[k][0], "mid": PAST[k][1], "avg": PAST[k][2]} if k else None
+
 
 
 def _starts(site: Path, date: str) -> dict[str, list[dict]]:
@@ -75,6 +84,7 @@ def today(bo: dict, prices: dict, meta: dict, report: dict, why: dict, alive: se
                      "vol_x": round(float(df["volume"].iloc[-1]) / v50, 1) if v50 else None, "base": round(ref),
                      "base_gap": round((ref / c - 1) * 100, 1), "was": was,
                      "why": "" if was in ("픽", "관심") else below.get(code) or why.get(code, "")})
+        rows[-1]["past"] = past_of(was, rows[-1]["why"], b["setup"])
     order = {"픽": 0, "관심": 1, "다음 순위": 2, "기준 미달": 3}
     return sorted(rows, key=lambda x: (order.get(x["was"], 4), -x["chg"]))
 
