@@ -670,10 +670,17 @@ async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, l
 @mcp.tool()
 async def screener_stock(code: str, date: str = "", loss_budget: float = 0, cost_pct: float = 0.25) -> dict:
     """한 종목이 스캔에서 어디(픽·관심·다음 순위)에 있는지, 픽이면 전체 근거·조건 체크표(통과·실패·모름)·점수 구성,
-    픽에서 빠졌으면 이유, 돌파 다음 날 종가 확인, 최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용.
+    픽에서 빠졌으면 이유, 이어지는 추세(trend)·이어지는 픽(holding) 상태, 돌파 다음 날 종가 확인, 최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용.
     loss_budget(원)을 주면 주수(sizing)도 계산."""
     lb, cp = _budget(loss_budget, cost_pct)
     return await _srun(scr.stock, _code(code), date, 10, lb, cp)
+
+
+@mcp.tool()
+async def screener_trends(date: str = "", limit: int = 20) -> dict:
+    """이어지는 추세 목록(오늘 시작·진행·쉬는 중·끝남)과 이어지는 픽(보유 상태). '추세 이어지는 종목', '오늘 돌파 시작한 종목' 질문용.
+    한 종목만 볼 때는 screener_stock 의 trend·holding·started_today."""
+    return await _srun(scr.trends, date, max(1, min(int(limit), 100)))
 
 
 @mcp.tool()
