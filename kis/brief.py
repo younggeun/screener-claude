@@ -109,6 +109,26 @@ def _pct(x) -> str:
     return f"{x:g}%" if isinstance(x, (int, float)) else f"{x}%"
 
 
+def holding_lines(rep: dict) -> list[str]:
+    """이어지는 픽 (앞선 날 픽 중 손절·10일선 이탈 전): 요약 한 줄 + 팔 것·오늘 끝난 것 이름."""
+    hs = rep.get("holding") or []
+    if not hs:
+        return []
+    live = [h for h in hs if h["state"] in ("유지", "2R 도달")]
+    n = lambda s: [h for h in hs if h["state"] == s]  # noqa: E731
+    parts = [f"유지 {len(live)}" + (f"(2R {len(n('2R 도달'))})" if n("2R 도달") else "")]
+    parts += [f"{k} {len(n(k))}" for k in ("내일 매도", "진입 대기") if n(k)]
+    ended = n("손절") + n("매도 완료") + n("미진입")
+    if ended:
+        parts.append(f"오늘 끝남 {len(ended)}")
+    out = ["", _b("📌 이어지는 픽") + " " + " · ".join(parts)]
+    nm = lambda h: f"{_e(h['name'])}" + (f" {h['ret']:+.1f}%" if h.get("ret") is not None else "")  # noqa: E731
+    for label, xs in (("유지", live), ("내일 시가 매도", n("내일 매도")), ("오늘 끝남", ended)):
+        if xs:
+            out.append(f"• {label}: " + ", ".join(nm(h) for h in xs[:8]) + (f" 외 {len(xs) - 8}" if len(xs) > 8 else ""))
+    return out
+
+
 def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
@@ -170,6 +190,8 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
                 extra.append(f"🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%")
             if extra:
                 lines.append("   " + " · ".join(extra))
+
+    lines += holding_lines(rep)
 
     if pw:
         lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]

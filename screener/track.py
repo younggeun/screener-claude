@@ -231,6 +231,59 @@ def records(site: Path, prices: dict) -> list[dict]:
     return out
 
 
+def holding(site: Path, prices: dict, updated: str) -> list[dict]:
+    """이어지는 픽: updated 보다 앞선 날의 픽 중 카드 규칙(손절가·종가 10일선)으로 아직 끝나지 않은 것 + 오늘 끝난 것.
+    state: 유지·2R 도달·내일 매도·진입 대기 / 오늘 끝남: 손절·매도 완료·미진입.
+    승률 기록(records)은 20일 규칙으로 중복을 빼므로 따로 센다: 10일선으로 판 뒤 다시 픽이 되면 새로 이어진다."""
+    p = site / "dates.json"
+    dates = sorted(d for d in (json.loads(p.read_text()) if p.exists() else []) if START <= d < updated)
+    cur: dict[str, tuple[dict, str | None]] = {}       # code → (마지막 픽, 끝난 날)
+    for d in dates:
+        f = site / "reports" / f"{d}.json"
+        if not f.exists():
+            continue
+        for c in _cands(json.loads(f.read_text()) | {"watch": []}):
+            old = cur.get(c["code"])
+            if old and (old[1] is None or old[1] > d):
+                continue
+            df = prices.get(c["code"])
+            if df is None:
+                continue
+            df = df[df.index <= pd.Timestamp(updated)]
+            if df.empty:
+                continue
+            x = _hold_row(c, df)
+            cur[c["code"]] = (x, x.pop("end"))
+    rows = [x for x, end in cur.values() if end is None or end == updated]
+    order = {"내일 매도": 0, "2R 도달": 1, "유지": 2, "진입 대기": 3}
+    return sorted(rows, key=lambda x: (order.get(x["state"], 4), -(x.get("ret") or 0)))
+
+
+def _hold_row(c: dict, df: pd.DataFrame) -> dict:
+    x = {k: c[k] for k in ("code", "name", "kind", "setup", "stop")} | {"pick_date": c["date"], "end": None}
+    last = df.index[-1]
+    x |= {"close": round(float(df["close"].iloc[-1])), "close_date": last.strftime("%Y-%m-%d")}
+    if len(df) >= 10:
+        ma = float(df["close"].iloc[-10:].mean())
+        x |= {"ma10": round(ma), "ma10_gap": round((float(df["close"].iloc[-1]) / ma - 1) * 100, 1)}
+    r = follow(df, c["date"], c["kind"], c["plan_entry"], c["stop"])
+    if r["status"] == "대기중":
+        return x | {"state": "진입 대기", "entry": round(c["plan_entry"])}
+    if r["status"] == "미진입":
+        return x | {"state": "미진입", "why": r.get("why"), "entry": round(c["plan_entry"]), "end": r["end"]}
+    held = df[df.index >= pd.Timestamp(r["entry_date"])]
+    entry = r["entry"]
+    x |= {"entry": entry, "entry_date": r["entry_date"], "days": len(held), "t2": r["t2"]}
+    if "r10" in r:                                     # 카드 규칙으로 끝남 (R 을 판 가격으로 되돌림)
+        end = r["exit10_date"]
+        px = entry + r["r10"] * (entry - c["stop"])
+        return x | {"state": "손절" if r["exit10_why"] == "손절" else "매도 완료", "why": r["exit10_why"], "r": r["r10"],
+                    "ret": round((px / entry - 1) * 100, 2), "days": int((held.index <= pd.Timestamp(end)).sum()), "end": end}
+    x |= {"r": r["r10_now"], "ret": round((x["close"] / entry - 1) * 100, 2)}
+    hit = bool((held["high"] >= r["t2"]).any())
+    return x | {"state": "내일 매도" if r.get("exit10_why") else "2R 도달" if hit else "유지", "hit2r": hit}
+
+
 def stats(rs: list[dict]) -> dict:
     done = [x for x in rs if x["status"] in ("승", "패", "만기")]
     wins = sum(x["status"] == "승" for x in done)
@@ -279,4 +332,11 @@ def update(site: Path, cache: Path, updated: str, prices: dict | None = None) ->
     prices = prices if prices is not None else data.load_cache(cache)
     out = summarize(records(site, prices), updated)
     (site / "track.json").write_text(json.dumps(out, ensure_ascii=False))
+    try:                                               # 이어지는 픽은 그날 리포트에 넣는다 (지난 날짜를 열어도 그날 상태)
+        f = site / "reports" / f"{updated}.json"
+        if f.exists():
+            f.write_text(json.dumps(json.loads(f.read_text()) | {"holding": holding(site, prices, updated)},
+                                    ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001
+        print(f"[track] 이어지는 픽 실패 (나머지는 계속): {e!r}")
     return out
