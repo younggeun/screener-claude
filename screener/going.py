@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -42,6 +43,14 @@ def _row(b: dict, df: pd.DataFrame) -> dict | None:
             "was": WAS.get(b["status"], ""), "why": b["why"] if b["status"] in ("", "B") else ""}
 
 
+def _reasons(site: Path, date: str) -> dict[str, str]:
+    """그날 '기준 미달'에 적힌 빠진 이유 (장부에는 목록 밖 종목의 이유만 있음)."""
+    f = site / "reports" / f"{date}.json"
+    if not f.exists():
+        return {}
+    return {x["code"]: ", ".join(x.get("reasons") or []) for x in json.loads(f.read_text()).get("below") or []}
+
+
 def going(site: Path, prices: dict, date: str) -> list[dict]:
     """date 스캔 기준. 같은 종목이 여러 번 돌파했으면 지금까지 지켜진 가장 이른 돌파 하나 + 돌파 횟수(times)."""
     now = pd.Timestamp(date)
@@ -51,7 +60,11 @@ def going(site: Path, prices: dict, date: str) -> list[dict]:
     for f in sorted((site / "ledger" / "bf").glob("*.csv.gz")):
         if not since <= f.name[:10] < date:
             continue
+        why = _reasons(site, f.name[:10])
         for b in read(f):
+            if b["setup"].startswith("EP 당일"):          # 급등 당일 종가가 기준이라 '넘어선 돌파선'이 없음
+                continue
+            b["why"] = b["why"] or why.get(b["code"], "")
             df = prices.get(b["code"])
             df = None if df is None else df[df.index <= now]
             if df is None or len(df) < 60 or df.index[-1] != now:
