@@ -296,7 +296,35 @@ def _by_date(xs: list[dict], key: str, per_line: int = 3) -> list[str]:
     return out
 
 
-def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: dict | None, site: str = "") -> str:
+def weekly_going(week: list[str], reps: list[dict]) -> list[str]:
+    """주간 추세 요약. reps: 이번 주 리포트들(오름차순). 이어지는 수·많이 오른 것은 마지막 날, 끝난 것은 그 주 전체 기준."""
+    gs = [g for g in (reps[-1].get("going") if reps else None) or [] if g["state"] != "끝남"]
+    ended = {}
+    for r in reps:
+        ended.update({g["code"]: g for g in r.get("going") or [] if g["state"] == "끝남"})
+    for g in gs:
+        ended.pop(g["code"], None)      # 끝났다가 다시 시작한 종목은 이어지는 쪽
+    if not gs and not ended:
+        return []
+
+    def names(xs: list[dict]) -> str:
+        xs = sorted(xs, key=lambda g: -g["gain"])
+        return ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in xs[:6]) + (f" 외 {len(xs) - 6}" if len(xs) > 6 else "")
+    new = [g for g in gs if week[0] <= g["date"] <= week[-1]]
+    out = ["", _b(f"📈 이어지는 추세 {len(gs)}") + " (지켜보기)"]
+    if new:
+        out.append(f"• 이번 주 시작 {len(new)}: {names(new)}")
+    if ended:       # 추세 기록이 없는 날이 있으면 '이번 주'라고 하지 않고 기록이 있는 날을 적는다
+        rec = [r["date"] for r in reps if r.get("going")]
+        full = len(rec) == len(week)
+        out.append(f"• {'이번 주 ' if full else ''}끝남 {len(ended)}"
+                   + ("" if full else f" ({_md(rec[0])} 하루 기록)" if len(rec) == 1 else f" ({'·'.join(map(_md, rec))} 기록)")
+                   + f": {names(list(ended.values()))}")
+    return out
+
+
+def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: dict | None, site: str = "",
+                reps: list[dict] | None = None) -> str:
     """week: 이번 주 스캔 날짜들(오름차순). track: track.json, sec: 오늘 업종 저장분, flows: 오늘 수급 저장분(cum5)."""
     lo, hi = week[0], week[-1]
     inw = lambda d: bool(d) and lo <= d <= hi  # noqa: E731
@@ -325,6 +353,8 @@ def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: di
     for tag, xs, key in (("✅ 2R 도달", wins, "win_date"), ("❌ 손절", stops, "exit_date"), ("⏱ 20일 만기", expired, "exit_date")):
         if xs:
             lines += ["", _b(tag)] + _by_date(xs, key)
+
+    lines += weekly_going(week, reps or [])
 
     if sec and sec.get("markets"):
         ch_lines = []
