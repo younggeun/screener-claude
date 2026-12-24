@@ -1,0 +1,28 @@
+# 추세 안 짧은 눌림 측정 (연구용, 게시 없음). 기준은 research/trend-pullback-2026-12/README.md. 네이버 일봉만 (한투 호출 없음).
+name: trend-lab
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/trend-lab.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 5년치 일봉 묶음 복원 (없으면 받음)
+        uses: actions/cache/restore@v4
+        with: { path: bars, key: bars5y-none, restore-keys: bars5y- }
+      - name: 측정
+        env: { SCREENER_SOURCE: naver }
+        run: |
+          git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
+          python -m tools.trend_lab --src site --bars-cache bars/bars5y.pkl.gz
+      - uses: actions/upload-artifact@v4
+        with: { name: trend-lab, path: trend_lab, retention-days: 30 }
