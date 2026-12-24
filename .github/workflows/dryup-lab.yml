@@ -2,6 +2,7 @@
 name: dryup-lab
 on:
   workflow_dispatch:
+  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/dryup_near.py] }
 permissions:
   contents: read
 jobs:
@@ -20,4 +21,4 @@ jobs:
         env: { SCREENER_SOURCE: naver }
         run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
-          python -m tools.dryup_lab --src site --bars-cache bars/bars5y.pkl.gz
+          python -m ${{ github.event_name == 'push' && 'tools.dryup_near' || 'tools.dryup_lab' }} --src site --bars-cache bars/bars5y.pkl.gz
