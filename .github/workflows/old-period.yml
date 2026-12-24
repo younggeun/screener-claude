@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
     inputs:
       ma50: { type: boolean, default: false, description: '지수 50일선 시험만' }
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/index_ma50_lab.py] }
 permissions:
   contents: read
 jobs:
@@ -43,10 +42,10 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: old, key: "old11y-${{ github.run_id }}" }
       - name: 측정 (후보 4가지)
-        if: ${{ github.event_name != 'push' && !inputs.ma50 }}
+        if: ${{ !inputs.ma50 }}
         run: python -m tools.old_period_lab --src old --bars-cache bars11/bars11y.pkl.gz
       - name: 측정 (지수 50일선)
-        if: ${{ github.event_name == 'push' || inputs.ma50 }}
+        if: ${{ inputs.ma50 }}
         run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
           python -m tools.index_ma50_lab --src old --recent site
