@@ -362,6 +362,9 @@ details.bofold .bor .l{font-weight:500}
 .bk{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:7px;margin:3px 4px 0 0}
 .bk.fail{background:var(--dn-wash);color:var(--dn)}.bk.hold{background:var(--r-atk-wash);color:var(--r-atk)}.bk.wait{border:1.5px dashed var(--faint);color:var(--mute);padding:0 6px}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
+.hold{margin-top:14px}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
+.since.hold li .hs.ok{color:var(--r-atk)}.since.hold li .hs.sell{color:var(--paper);background:var(--dn)}
+.hold .hl{color:var(--mute);font-size:12.5px;line-height:1.5}.hold .hr{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.hold .hr small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .since li .st-f{color:var(--dn);font-weight:700}.since li .st-h{color:var(--r-atk);font-weight:700}
 /* 조건 체크표 */
 details.ckl{margin:10px 0 0;background:var(--paper);border-radius:9px}
@@ -785,7 +788,23 @@ function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.cha
   return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
 const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
 const sortNote=()=>ord==='score'?'':`<p class="snote">${ORD[ord]} 순 · 왼쪽 숫자는 원래 점수 순위 · 값이 없으면 맨 아래</p>`;
-function picks(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
+/* 이어지는 픽: 앞선 날 픽 중 카드 규칙(손절가·종가 10일선)으로 아직 안 끝난 것 + 그날 끝난 것 */
+const HST={'유지':'ok','내일 매도':'sell','진입 대기':'wait','시세 없음':'wait','손절':'end','매도 완료':'end','미진입':'end'};
+let holdOpen=(()=>{try{return localStorage.getItem('hold')!=='0'}catch(e){return true}})();
+function holding(){const L=R.holding;if(!L||!L.length)return'';
+  const n=s=>L.filter(x=>s.includes(x.state)).length,live=n(['유지']),end=n(['손절','매도 완료','미진입']);
+  const sum=[`유지 ${live}`,n(['내일 매도'])?`매도 ${n(['내일 매도'])}`:'',n(['진입 대기'])?`진입 대기 ${n(['진입 대기'])}`:'',n(['시세 없음'])?`시세 없음 ${n(['시세 없음'])}`:'',end?`끝남 ${end}`:''].filter(Boolean).join(' · ');
+  const today=new Set(R.picks.map(p=>p.code));
+  const row=x=>{const e=HST[x.state]==='end',w=x.state==='진입 대기'||x.state==='미진입';
+    const l2=w?`진입가 ${f(x.entry)} · 손절 ${f(x.stop)}`:`진입 ${f(x.entry)} → ${e?x.why:'종가 '+f(x.close)}`;
+    const l3=e?(x.state==='미진입'?esc(x.why||''):''):w?`종가 ${f(x.close)}`:`손절 ${f(x.stop)}${x.ma10!=null?` · 10일선 ${f(x.ma10)} (${x.ma10_gap>=0?'위':'아래'} ${p1(Math.abs(x.ma10_gap))}%)`:''}`;
+    return `<li class="${e?'off':''}"><div><b>${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${x.state==='내일 매도'?'다음 거래일 시가 매도':esc(x.state)}</span>${x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
+     <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}일째`:''} · ${l2}</div>${l3?`<div class="hl">${l3}${x.close_date&&x.close_date!==R.date&&!e?` · ${md(x.close_date)} 시세`:''}</div>`:''}</div>
+     ${x.ret!=null?`<div class="hr ${x.ret>0?'up':x.ret<0?'dn':''}">${pct(x.ret,1)}<small>${x.r>0?'+':x.r<0?'−':''}${p1(Math.abs(x.r))}R</small></div>`:''}</li>`};
+  return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
+   <p>앞선 날 픽을 다음 날 시가에 샀다고 보고, 손절가에 닿거나 종가가 10일선 아래로 내려갈 때까지 들고 가요. 2R은 참고선이라 거기서 팔지 않아요. 새로 사라는 신호가 아니라 들고 있는 종목을 확인하는 칸이에요.</p><ul>${L.map(row).join('')}</ul></details>`}
+function picks(){return picksToday()+holding()}
+function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
 function pRow(p,i){const k=kindsOf(p),r=p.risk||{},c=p.change_pct;
   return `<div class="prow" role="listitem" data-pk="${i}"><div class="av ${kcls(k[0]||'대기')}" aria-hidden="true">${esc(p.name[0])}</div>
@@ -909,7 +928,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;

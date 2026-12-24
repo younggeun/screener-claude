@@ -91,7 +91,7 @@ def test_full_run(tmp_path, monkeypatch):
     monkeypatch.setattr(arena, "gpt_picks", lambda d: [])
     cache = tmp_path / "c.pkl.gz"
     r = scan.run(tmp_path / "site", cache, force=True)
-    assert isinstance(r["near"], list)
+    assert isinstance(r["near"], list) and r["holding"] == []
     codes = [p["code"] for p in r["picks"]]
     assert "000010" in codes and "000040" not in codes, codes
     p = next(p for p in r["picks"] if p["code"] == "000010")
