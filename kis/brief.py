@@ -131,6 +131,19 @@ def holding_lines(rep: dict) -> list[str]:
     return out
 
 
+def going_lines(rep: dict) -> list[str]:
+    """돌파 후 지속: 몇 종목인지 + 그중 오늘 10일선 가까이 눌린 것 이름 (지켜보는 목록)."""
+    gs = rep.get("going") or []
+    if not gs:
+        return []
+    pull = [g for g in gs if g["pull"]]
+    out = ["", _b(f"📈 돌파 후 지속 {len(gs)}") + " (지켜보기 · 픽 아님)"]
+    if pull:
+        out.append(f"• 10일선 가까이 눌림 {len(pull)}: " + ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in pull[:8])
+                   + (f" 외 {len(pull) - 8}" if len(pull) > 8 else ""))
+    return out
+
+
 def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
@@ -194,6 +207,7 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
                 lines.append("   " + " · ".join(extra))
 
     lines += holding_lines(rep)
+    lines += going_lines(rep)
 
     if pw:
         lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]

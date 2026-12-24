@@ -520,6 +520,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[holding] 건너뜀: {e!r}")
         report["holding"] = []
+    try:  # 돌파 후 지속 (지켜보는 목록, 픽·점수와 무관)
+        from . import going
+        report["going"] = going.going(out, live, report["date"])
+        print(f"[going] 돌파 후 지속 {len(report['going'])}종목")
+    except Exception as e:  # noqa: BLE001
+        print(f"[going] 건너뜀: {e!r}")
+        report["going"] = []
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))

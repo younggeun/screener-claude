@@ -39,7 +39,7 @@ def walk(code: str) -> list[tuple[str, list, list]]:
     rs = P["rs"][code].reindex(df.index)
     out = []
     for i in np.flatnonzero(gate.to_numpy() & (df.index >= G["test0"]) & (df.index <= G["last"])):
-        if i < WARMUP - 40 or i + 1 + B.FWD > len(df):
+        if i < WARMUP - 40 or (not G["pending"] and i + 1 + B.FWD > len(df)):
             continue
         d = df.index[i]
         ds = d.strftime("%Y-%m-%d")
@@ -60,13 +60,17 @@ def walk(code: str) -> list[tuple[str, list, list]]:
         f = B.feature_rows(ds, code, meta, sub, bos, rs=r, leader=bool(leader.iloc[i]), group=G["gname"].get(code, ""),
                            regime=rg.get("state", ""), size=rg.get("size"), status="C" if s else "",
                            why="" if s else (ctx.get("why") or {}).get(code, ""), src="back")
+        if G["pending"]:                                # 결과는 20거래일 뒤 야간 스캔(outcomes_for)이 채움
+            out.append((ds, f, []))
+            continue
         after = df.iloc[i + 1:i + 1 + B.FWD]
         o = [B.outcome_row(ds, code, b["setup"], b["pivot"], b["stop"], after) for b in bos]
         out.append((ds, f, o))
     return out
 
 
-def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | None = None) -> dict:
+def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | None = None,
+        pending: bool = False) -> dict:
     t0 = time.time()
     index = {m: data.ohlcv(m, bars) for m in ("KOSPI", "KOSDAQ")}
     uni = data.universe()
@@ -76,7 +80,7 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
               if len(d) >= C.MIN_CANDLES + 60}
     t_fetch = time.time() - t0
     days = index["KOSPI"].index
-    test0 = days[min(WARMUP, len(days) - 1)]
+    test0 = days[-1 - B.FWD - 5] if pending else days[min(WARMUP, len(days) - 1)]
     test_days = days[days >= test0]
     P = panels(prices, meta, index, test_days)
     # 국면 상태(공격·주의·방어)까지: panels 는 비중만 주므로 같은 방식으로 다시
@@ -99,7 +103,7 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
     except Exception as e:  # noqa: BLE001
         print(f"[bo_backfill] 그룹 지도 없음: {e!r}")
     G.update({"prices": prices, "meta": meta, "panels": P, "index": index, "test0": test0,
-              "last": days[-1 - B.FWD], "skip": skip, "reg": reg, "gname": gm})
+              "last": pd.Timestamp(max(skip)) if pending else days[-1 - B.FWD], "pending": pending, "skip": skip, "reg": reg, "gname": gm})
     t1 = time.time()
     fs, os_ = defaultdict(list), defaultdict(list)
     with Pool(procs) as pool:
@@ -109,7 +113,8 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
                 os_[ds] += o
     for ds in sorted(fs):
         B.write(base / "bf" / f"{ds}.csv.gz", B.F_COLS, sorted(fs[ds], key=lambda r: (r[1], r[6])))
-        B.write(base / "bo" / f"{ds}.csv.gz", B.O_COLS, sorted(os_[ds], key=lambda r: (r[1], r[2])))
+        if not pending:
+            B.write(base / "bo" / f"{ds}.csv.gz", B.O_COLS, sorted(os_[ds], key=lambda r: (r[1], r[2])))
     n = sum(len(v) for v in fs.values())
     info = {"days": len(fs), "rows": n, "period": [min(fs, default=None), max(fs, default=None)],
             "stocks": len(prices), "seconds": {"fetch": round(t_fetch), "walk": round(time.time() - t1)}}
@@ -124,5 +129,6 @@ if __name__ == "__main__":
     ap.add_argument("--procs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--cache-dir", default="cache")
     ap.add_argument("--bars-cache", default="", help="긴 일봉 묶음 파일 (있으면 읽고 없으면 받아서 저장)")
+    ap.add_argument("--pending", action="store_true", help="아직 20거래일이 안 지난 최근 빈 날의 재료만 채움")
     a = ap.parse_args()
-    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir), Path(a.bars_cache) if a.bars_cache else None)
+    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir), Path(a.bars_cache) if a.bars_cache else None, a.pending)
