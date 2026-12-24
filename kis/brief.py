@@ -129,6 +129,11 @@ def held_note(rep: dict, code: str) -> str:
     return ""
 
 
+def sell_line(h: dict) -> int:
+    """파는 선: 10일선(매일 바뀜)과 픽 날 고정된 손절가 중 높은 쪽 (사이트 sellLine 과 같음)."""
+    return max(h.get("ma10") or 0, h["stop"])
+
+
 def holding_lines(rep: dict) -> list[str]:
     """이어지는 픽 (앞선 날 픽 중 손절·10일선 이탈 전): 요약 한 줄 + 팔 것·오늘 끝난 것 이름."""
     hs = rep.get("holding") or []
@@ -145,9 +150,13 @@ def holding_lines(rep: dict) -> list[str]:
         parts.append(f"끝남 {len(ended)}")
     out = ["", _b("📌 이어지는 픽") + " " + " · ".join(parts)]
     nm = lambda h: f"{_e(h['name'])}" + (f" {h['ret']:+.1f}%" if h.get("ret") is not None else "")  # noqa: E731
-    for label, xs in (("유지", live), ("다음 거래일 시가 매도", n("내일 매도")), ("끝남", ended)):
+    if live:
+        out.append("• 유지 (파는 선): " + ", ".join(f"{nm(h)} ({_w(sell_line(h))})" for h in live[:8]) + (f" 외 {len(live) - 8}" if len(live) > 8 else ""))
+    for label, xs in (("들고 있다면 다음 거래일 시가 매도", n("내일 매도")), ("끝남", ended)):
         if xs:
             out.append(f"• {label}: " + ", ".join(nm(h) for h in xs[:8]) + (f" 외 {len(xs) - 8}" if len(xs) > 8 else ""))
+    if any(h.get("ret") is not None for h in hs):
+        out.append("수익률은 픽대로 샀을 때 기준 · 종가가 파는 선 아래면 다음 거래일 시가 매도")
     return out
 
 
