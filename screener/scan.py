@@ -513,6 +513,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         report["breakout_check"] = None
     failed = {x["code"] for x in ((report["breakout_check"] or {}).get("items") or []) if x["status"] == "실패"}
     report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
+    try:  # 이어지는 픽: 앞선 날 픽을 손절·10일선까지 (사이트·텔레그램·레벨 파일이 같은 값을 씀)
+        from . import track
+        report["holding"] = track.holding(out, prices, report["date"])
+        print(f"[holding] 이어지는 픽 {len(report['holding'])}종목")
+    except Exception as e:  # noqa: BLE001
+        print(f"[holding] 건너뜀: {e!r}")
+        report["holding"] = []
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))

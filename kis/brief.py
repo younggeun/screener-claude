@@ -114,16 +114,18 @@ def holding_lines(rep: dict) -> list[str]:
     hs = rep.get("holding") or []
     if not hs:
         return []
-    live = [h for h in hs if h["state"] in ("유지", "2R 도달")]
+    live = [h for h in hs if h["state"] == "유지"]
     n = lambda s: [h for h in hs if h["state"] == s]  # noqa: E731
-    parts = [f"유지 {len(live)}" + (f"(2R {len(n('2R 도달'))})" if n("2R 도달") else "")]
-    parts += [f"{k} {len(n(k))}" for k in ("내일 매도", "진입 대기") if n(k)]
+    parts = [f"유지 {len(live)}"]
+    parts += [f"{k} {len(n(k))}" for k in ("진입 대기", "시세 없음") if n(k)]
+    if n("내일 매도"):
+        parts.insert(1, f"매도 {len(n('내일 매도'))}")
     ended = n("손절") + n("매도 완료") + n("미진입")
     if ended:
-        parts.append(f"오늘 끝남 {len(ended)}")
+        parts.append(f"끝남 {len(ended)}")
     out = ["", _b("📌 이어지는 픽") + " " + " · ".join(parts)]
     nm = lambda h: f"{_e(h['name'])}" + (f" {h['ret']:+.1f}%" if h.get("ret") is not None else "")  # noqa: E731
-    for label, xs in (("유지", live), ("내일 시가 매도", n("내일 매도")), ("오늘 끝남", ended)):
+    for label, xs in (("유지", live), ("다음 거래일 시가 매도", n("내일 매도")), ("끝남", ended)):
         if xs:
             out.append(f"• {label}: " + ", ".join(nm(h) for h in xs[:8]) + (f" 외 {len(xs) - 8}" if len(xs) > 8 else ""))
     return out
