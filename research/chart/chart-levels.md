@@ -23,7 +23,7 @@
   - 확인됨 (2026-12-23): `Access-Control-Allow-Origin: *`, `Content-Type: application/json`, `Cache-Control: public, max-age=300`
   - 없는 파일은 404 (예전처럼 200 + HTML이 오지 않음)
   - 개발 중 예비 주소 (12/23 데이터 고정, 갱신 안 됨): `https://levels-try.screener-claude.pages.dev/levels/latest.json`
-- 평일 장 마감 뒤 스캔이 끝나면 덮어씀: 보통 16:50~17:20 KST, 늦으면 18:15·20:30 예비 스캔. 주말·휴장일은 마지막 평일 것 그대로
+- 평일 장 마감 뒤 스캔이 끝나면 덮어씀: 보통 18:30~19:00 KST, 늦으면 19:40·20:30 예비 스캔. 주말·휴장일은 마지막 평일 것 그대로
 - 크기 약 120KB (전송은 압축돼 약 20KB), 하루 약 80~130종목
 - 형식 (version 1):
 

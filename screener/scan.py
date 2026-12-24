@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -15,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C
-from . import breakouts, data, day, evidence, fundamentals, health, patterns
+from . import breakouts, closecheck, data, day, evidence, fundamentals, health, patterns
 from .indicators import atr, choch_level, adr_pct, safe, sma, weighted_return
 from .regime import regime
 
@@ -400,6 +401,11 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             raise Holiday("장중이라 오늘 봉이 아직 안 끝났어요 (15:40 이후나 다음 날 09:00 전에 스캔) — 건너뜀")
         if session.date() != want:
             raise Holiday(f"{want} 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
+    close_check = None                                  # 오늘 종가가 15:30 확정 종가인지 (시간외 가격이면 기다림)
+    if data._kis_ready() and os.environ.get("SCREENER_SOURCE", "").lower() != "naver":
+        import kis
+        close_check = closecheck.wait_final(kis.get_client(), session)
+        lap("종가 확인", str(close_check))
     uni = data.universe()
     lap("종목 목록", f"{len(uni)}종목")
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
@@ -490,7 +496,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     report = {
         "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
         "strategy_version": C.STRATEGY_VERSION, "source": data.source_note() + " · 실적·수급 네이버 모바일 증권(실패 시 한투) · 업종 강도 한투 업종 지수",
-        "price_source": dict(data.SERVED),
+        "price_source": dict(data.SERVED), "close_check": close_check,
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
         "seconds": {"fetch": round(t_fetch), "total": round(time.time() - t0), "stages": lap.stages},
