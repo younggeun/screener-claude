@@ -27,7 +27,7 @@ def test_dry_then_surge():
     assert got["가"]["i"] == 77 and got["나"]["i"] == 77          # 종가 136 > 마른 구간 최고가 135
     assert got["가"]["low"] == 132 and got["가"]["age"] == 17     # 73일부터 신호일까지 최저가
     assert "다" not in got
-    assert ctrl and max(ctrl) < 70
+    assert ctrl and max(ctrl) == 70                       # 70일(135)까지 오름, 그 뒤엔 마른 날이 섞임
 
 
 def test_quiet_buy_needs_dry_day_and_prior_high():

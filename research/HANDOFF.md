@@ -15,7 +15,7 @@
 | 12/24 스캔 뒤 | https://screener-claude.pages.dev/levels/latest.json 의 date 가 12/24 로 바뀌었는지 (매일 스캔에서 처음 도는 날, 5년치 일봉을 받느라 1~2분 더 걸림) |
 | 차트 작업 중 | research/chart/chart-levels.md 맨 위 5가지 결정 확정. 시험용 데이터는 research/chart/levels-sample.json (7종목) |
 | 1월 중순 | 실전 장부·돌파 성적 첫 해석 (tools/bo_stats.py) |
-| 2~3월 | 새 데이터로 재확인: 저점 따라가기 매도, 지수 50일선 비중, 손절폭 초과 플래그, 추세 안 눌림 B·C 추세용(research/trend-pullback-2026-12), 과열 거래량 5배→4배, 주도주 정의, 플랫베이스 |
+| 2~3월 | 새 데이터로 재확인: 저점 따라가기 매도, 지수 50일선 비중, 손절폭 초과 플래그, 추세 안 눌림 B·C 추세용(research/trend-pullback-2026-12), 고점 3% 안에서 조용할 때 산 것(research/trend-dryup-2026-12), 과열 거래량 5배→4배, 주도주 정의, 플랫베이스 |
 | 급하지 않음 | 저장소 비공개 전환 |
 
 ## 화면 원칙 (사용자 확인)
@@ -24,6 +24,7 @@
 
 ## 이미 측정해서 넣지 않기로 한 것
 - 추세 시작한 날 순위 매기기: research/trend-start-2026-12 (뒤 2년에서 실패, 이유별 비율만 화면에)
+- 거래량 말랐다 다시 붙는 자리 매수 6가지: research/trend-dryup-2026-12 (모두 손실, 신호로 안 씀)
 - 추세 안 짧은 눌림 매수 6가지: research/trend-pullback-2026-12 (단타용은 모두 손실)
 - 청산 규칙 변경: research/exits-2026-12 (카드 규칙 유지)
 - 3주 타이트·쌍바닥: research/setups-2026-12
