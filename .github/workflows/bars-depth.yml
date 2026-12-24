@@ -2,7 +2,6 @@
 name: bars-depth
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/bars_depth.py] }
 permissions:
   contents: read
 jobs:

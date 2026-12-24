@@ -3,7 +3,6 @@
 name: old-period
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/old_period_lab.py] }
 permissions:
   contents: read
 jobs:
