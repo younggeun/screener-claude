@@ -2,7 +2,6 @@
 name: low-pivot
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/low_pivot_lab.py] }
 permissions:
   contents: read
 jobs:
