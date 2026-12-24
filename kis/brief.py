@@ -132,15 +132,20 @@ def holding_lines(rep: dict) -> list[str]:
 
 
 def going_lines(rep: dict) -> list[str]:
-    """돌파 후 지속: 몇 종목인지 + 그중 오늘 10일선 가까이 눌린 것 이름 (지켜보는 목록)."""
+    """이어지는 추세: 몇 종목인지 + 새로 시작·거래량 다시 붙음·오늘 끝난 것의 이름 (지켜보는 목록)."""
     gs = rep.get("going") or []
+    live = [g for g in gs if g["state"] != "끝남"]
     if not gs:
         return []
-    pull = [g for g in gs if g["pull"]]
-    out = ["", _b(f"📈 돌파 후 지속 {len(gs)}") + " (지켜보기 · 픽 아님)"]
-    if pull:
-        out.append(f"• 10일선 가까이 눌림 {len(pull)}: " + ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in pull[:8])
-                   + (f" 외 {len(pull) - 8}" if len(pull) > 8 else ""))
+
+    def names(xs: list[dict]) -> str:
+        return ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in xs[:6]) + (f" 외 {len(xs) - 6}" if len(xs) > 6 else "")
+    go = [g for g in live if g["state"] == "진행"]
+    out = ["", _b(f"📈 이어지는 추세 {len(live)}") + f" (진행 {len(go)} · 쉬는 중 {len(live) - len(go)}, 지켜보기)"]
+    for lab, xs in (("새로 시작", [g for g in live if g["days"] <= 3]), ("거래량 다시 붙음", [g for g in live if g["vol"] == "다시 붙음"]),
+                    ("추세 끝남", [g for g in gs if g["state"] == "끝남"])):
+        if xs:
+            out.append(f"• {lab} {len(xs)}: {names(xs)}")
     return out
 
 

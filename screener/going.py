@@ -1,79 +1,167 @@
-"""돌파 후 지속: 최근 20거래일 안에 돌파했고, 그 뒤 종가가 한 번도 돌파선 아래로 내려가지 않았으며, 지금 10일선 위인 종목.
+"""이어지는 추세: 돌파·급등(EP)·눌림 픽으로 시작한 추세를, 깨질 때까지 날짜·개수 제한 없이 끌고 간다.
 
-돌파 장부(ledger/bf)에서 고르므로 픽이 아니었던 것(기준에 걸려 빠진 것)도 들어간다. 지켜보는 목록이고 매수 신호가 아니다:
-과거 4년에서 다음 날 돌파선을 지킨 종목이 못 지킨 종목보다 더 오르지는 않았다 (픽 선정·점수에는 쓰지 않음).
+끝나는 때는 하나뿐: 종가가 추세 기준 저점 아래. 기준 저점 = 시작일까지 확정된 마지막 스윙 저점(좌우 5봉), 이후 더 높은 스윙 저점이
+확정되면 올린다 (내리지 않음). 과거 비교에서 가장 오래 끌고 간 '저점 따라가기'(exits.choch, track.exit_choch)와 같은 기준.
+10일선 이탈·돌파선 아래·거래량 마름은 '쉬는 중'일 뿐 끝이 아니다.
+
+지켜보는 목록이고 매수 신호가 아니다. 중간 눌림에서 새로 사는 방법은 4년 측정에서 기준을 통과하지 못했다
+(research/trend-pullback-2026-12). 픽 선정·점수에는 쓰지 않는다.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+from . import config as C
 from .breakouts import read
+from .exits import Prep
 
-WINDOW = 20         # 거래일
-NEAR_MA10 = 2.0     # 저가가 10일선 +2% 안까지 내려왔고 종가는 10일선 위 = 눌림 자리
-MAX_ROWS = 60
+NEW_DAYS = 3            # 이 안에 시작했으면 '새로 시작' (묶어 보여 줄 때만 씀, 자르지 않음)
+DRY = 0.5               # 최근 5일 평균 거래량 ≤ 50일 평균의 절반 = 거래량 마름
+STALE = 14              # 시세가 이 날수 넘게 끊기면(상장폐지·긴 거래정지) 뺀다
+LIVE = ("진행", "쉬는 중", "시세 없음")
 WAS = {"P": "픽", "C": "통과", "W": "관심", "N": "다음 순위", "B": "기준 미달"}
+EP = "EP 당일"
 
 
-def _row(b: dict, df: pd.DataFrame) -> dict | None:
-    ts = pd.Timestamp(b["date"])
-    if ts not in df.index or not b["pivot"] or not b["close"]:
-        return None
-    i = df.index.get_loc(ts)
-    after = df.iloc[i + 1:]
-    if after.empty or len(after) > WINDOW:
-        return None
-    k = float(df["close"].iloc[i]) / float(b["close"])        # 돌파 뒤 액면분할·증자면 돌파선도 같은 비율로
-    pivot = float(b["pivot"]) * (k if abs(k - 1) > 0.03 else 1)
-    c = float(df["close"].iloc[-1])
-    ma10 = float(df["close"].iloc[-10:].mean())
-    if (after["close"] < pivot).any() or c < ma10:
-        return None
-    top = float(df["high"].iloc[i:].max())
-    vol50 = float(df["volume"].iloc[-51:-1].mean())
-    return {"code": b["code"], "name": b["name"], "market": b["market"], "date": b["date"], "days": len(after),
-            "setup": b["setup"].replace(" 돌파", ""), "pivot": round(pivot), "close": round(c),
-            "gain": round((c / pivot - 1) * 100, 1), "from_top": round((c / top - 1) * 100, 1),
-            "ma10": round(ma10), "ma10_gap": round((c / ma10 - 1) * 100, 1),
-            "pull": bool(len(after) >= 2 and float(df["low"].iloc[-1]) <= ma10 * (1 + NEAR_MA10 / 100)),
-            "vol_x": round(float(df["volume"].iloc[-1]) / vol50, 2) if vol50 else None,
-            "was": WAS.get(b["status"], ""), "why": b["why"] if b["status"] in ("", "B") else ""}
+def _starts(site: Path, date: str) -> dict[str, list[dict]]:
+    """추세가 시작될 수 있는 날들: 돌파 장부 전부 + 눌림 픽."""
+    out: dict[str, dict[str, dict]] = {}
+
+    def add(s: dict) -> None:
+        old = out.setdefault(s["code"], {}).get(s["date"])
+        # 같은 날 여럿이면 돌파선이 있는 것 우선, 그중 높은 돌파선
+        if old is None or (old["setup"] == EP, -old["pivot"]) > (s["setup"] == EP, -s["pivot"]):
+            out[s["code"]][s["date"]] = s
+
+    for f in sorted((site / "ledger" / "bf").glob("*.csv.gz")):
+        if f.name[:10] >= date:
+            continue
+        for b in read(f):
+            if b["pivot"] and b["close"]:
+                add({k: b[k] for k in ("code", "name", "market", "date", "why")} | {
+                    "setup": b["setup"].replace(" 돌파", ""), "pivot": float(b["pivot"]), "at": float(b["close"]), "was": WAS.get(b["status"], "")})
+    for f in sorted((site / "reports").glob("20*.json")):
+        if f.stem >= date:
+            continue
+        for s in json.loads(f.read_text()).get("picks") or []:
+            r = s.get("risk") or {}
+            if s.get("action") == "눌림" and r.get("entry") and s.get("close"):
+                add({"code": s["code"], "name": s["name"], "market": s.get("market", ""), "date": f.stem, "why": "", "was": "픽",
+                     "setup": s.get("main_setup") or "눌림", "pivot": float(r["entry"]), "at": float(s["close"])})
+    return {c: [v[d] for d in sorted(v)] for c, v in out.items()}
 
 
-def _reasons(site: Path, date: str) -> dict[str, str]:
-    """그날 '기준 미달'에 적힌 빠진 이유 (장부에는 목록 밖 종목의 이유만 있음)."""
-    f = site / "reports" / f"{date}.json"
-    if not f.exists():
-        return {}
-    return {x["code"]: ", ".join(x.get("reasons") or []) for x in json.loads(f.read_text()).get("below") or []}
+def _run(P: Prep, i: int, base: float | None = None) -> tuple[float, int | None]:
+    """i 에서 시작한 추세의 (지금 기준 저점, 끝난 위치 또는 None)."""
+    ref = P.sw[i] if base is None else base
+    if np.isnan(ref):                                    # 확정된 저점이 아직 없으면 직전 20봉 최저가
+        ref = float(P.l[max(0, i - 19):i + 1].min())
+    for k in range(i + 1, len(P.c)):
+        if not np.isnan(P.sw[k]):
+            ref = max(ref, P.sw[k])
+        if P.c[k] < ref:
+            return float(ref), k
+    return float(ref), None
+
+
+def _volume(df: pd.DataFrame) -> str:
+    """마름: 최근 5일 평균이 50일 평균의 절반 이하 / 다시 붙음: 최근 10일 안에 말랐다가 오늘 1.5배 이상으로 오름."""
+    v = df["volume"]
+    if len(v) < 65:
+        return ""
+    avg = v.rolling(50).mean().shift(1)
+    dry = (v.rolling(5).mean() <= avg * DRY).iloc[-11:]
+    up = df["close"].iloc[-1] > df["close"].iloc[-2]
+    if dry.iloc[:-1].any() and v.iloc[-1] >= avg.iloc[-1] * C.BREAKOUT_VOL and up:
+        return "다시 붙음"
+    return "마름" if dry.iloc[-1] else ""
+
+
+def _row(s: dict, df: pd.DataFrame, P: Prep, i: int | None, ref: float, end: int | None, times: int, days: int) -> dict:
+    k = len(P.c) - 1 if end is None else end
+    c, pv, ma = float(P.c[k]), s["pivot"], float(P.ma10[k])
+    first = 0 if i is None else i
+    top = max(float(P.h[first:k + 1].max()), s.get("top") or 0)
+    state = "끝남" if end is not None else "진행" if c >= ma and c >= pv else "쉬는 중"
+    return {"code": s["code"], "name": s["name"], "market": s["market"], "state": state, "date": s["date"], "days": days,
+            "setup": s["setup"], "pivot": round(pv), "times": times, "close": round(c), "close_date": P.idx[k].strftime("%Y-%m-%d"),
+            "gain": round((c / pv - 1) * 100, 1), "top": round(top), "from_top": round((c / top - 1) * 100, 1),
+            "base": round(ref), "base_gap": round((ref / c - 1) * 100, 1),
+            "vol": _volume(df.iloc[:k + 1]), "was": s["was"], "why": s["why"]}
+
+
+def _previous(site: Path, date: str) -> tuple[str, dict[str, dict]]:
+    ds = sorted(f.stem for f in (site / "reports").glob("20*.json") if f.stem < date)
+    if not ds:
+        return "", {}
+    rep = json.loads((site / "reports" / f"{ds[-1]}.json").read_text())
+    return ds[-1], {g["code"]: g for g in rep.get("going") or [] if g.get("state") in LIVE}
+
+
+def _reasons(site: Path, rows: list[dict]) -> None:
+    """'기준 미달'이던 종목의 빠진 이유는 그날 결과 파일에 있다."""
+    memo: dict[str, dict] = {}
+    for x in rows:
+        if x["was"] == "기준 미달" and not x["why"]:
+            if x["date"] not in memo:
+                f = site / "reports" / f"{x['date']}.json"
+                memo[x["date"]] = {b["code"]: ", ".join(b.get("reasons") or []) for b in json.loads(f.read_text()).get("below") or []} \
+                    if f.exists() else {}
+            x["why"] = memo[x["date"]].get(x["code"], "")
 
 
 def going(site: Path, prices: dict, date: str) -> list[dict]:
-    """date 스캔 기준. 같은 종목이 여러 번 돌파했으면 지금까지 지켜진 가장 이른 돌파 하나 + 돌파 횟수(times)."""
+    """date 스캔 기준. 살아 있는 추세 전부 + 직전 스캔 뒤에 끝난 것."""
     now = pd.Timestamp(date)
-    since = (now - pd.Timedelta(days=WINDOW * 2)).strftime("%Y-%m-%d")
-    seen: dict[str, dict] = {}
-    days: dict[str, set] = {}
-    for f in sorted((site / "ledger" / "bf").glob("*.csv.gz")):
-        if not since <= f.name[:10] < date:
+    last, prev = _previous(site, date)
+    starts = _starts(site, date)
+    rows = []
+    for code in sorted(starts.keys() | prev.keys()):
+        df, old = prices.get(code), prev.get(code)
+        df = None if df is None else df[df.index <= now]
+        if df is None or len(df) < 20:
+            if old and (now - pd.Timestamp(old["close_date"])).days <= STALE:
+                rows.append(old | {"state": "시세 없음"})     # 조용히 사라지지 않게
             continue
-        why = _reasons(site, f.name[:10])
-        for b in read(f):
-            if b["setup"].startswith("EP 당일"):          # 급등 당일 종가가 기준이라 '넘어선 돌파선'이 없음
+        P = Prep(df)
+        cur = None                                       # (시작, 위치, 기준 저점, 끝, 횟수)
+        if old and pd.Timestamp(old["date"]) < df.index[0]:      # 받은 일봉보다 오래된 추세는 어제 기록에서 이어감
+            j = int(df.index.searchsorted(pd.Timestamp(old["close_date"]), side="right")) - 1
+            if j >= 0:
+                k = float(P.c[j]) / old["close"]
+                k = k if abs(k - 1) > 0.03 else 1
+                s = old | {"pivot": old["pivot"] * k, "top": old["top"] * k}
+                ref, end = _run(P, j, old["base"] * k)
+                cur = [s, None, ref, end, old["times"], old["days"] + (len(P.c) - 1 if end is None else end) - j]
+        for s in starts.get(code, []):
+            ts = pd.Timestamp(s["date"])
+            if ts not in df.index:
                 continue
-            b["why"] = b["why"] or why.get(b["code"], "")
-            df = prices.get(b["code"])
-            df = None if df is None else df[df.index <= now]
-            if df is None or len(df) < 60 or df.index[-1] != now:
+            i = df.index.get_loc(ts)
+            if cur and (cur[3] is None or cur[3] > i):
+                if cur[1] is not None or s["date"] > old["close_date"]:
+                    cur[4] += 1                          # 같은 추세 안에서 또 돌파
                 continue
-            x = _row(b, df)
-            if x:
-                days.setdefault(x["code"], set()).add(x["date"])
-                old = seen.get(x["code"])
-                if old is None or (old["date"] == x["date"] and x["pivot"] > old["pivot"]):
-                    seen[x["code"]] = x
-    rows = [x | {"times": len(days[c])} for c, x in seen.items()]
-    return sorted(rows, key=lambda x: (not x["pull"], -x["gain"]))[:MAX_ROWS]
+            k = float(P.c[i]) / s["at"]                  # 그 뒤 액면분할·증자면 돌파선도 같은 비율로
+            s = s | {"pivot": s["pivot"] * (k if abs(k - 1) > 0.03 else 1)}
+            ref, end = _run(P, i)
+            cur = [s, i, ref, end, 1, (len(P.c) - 1 if end is None else end) - i]
+        if cur is None or cur[5] < 1:
+            continue
+        s, i, ref, end, times, days = cur
+        if end is not None and P.idx[end].strftime("%Y-%m-%d") <= last:
+            continue
+        x = _row(s, df, P, i, ref, end, times, days)
+        gap = (now - df.index[-1]).days
+        if end is None and gap:
+            if gap > STALE:
+                continue
+            x["state"] = "시세 없음"
+        rows.append(x)
+    _reasons(site, rows)
+    order = {"진행": 0, "쉬는 중": 1, "시세 없음": 2, "끝남": 3}
+    return sorted(rows, key=lambda x: (order[x["state"]], -x["gain"]))

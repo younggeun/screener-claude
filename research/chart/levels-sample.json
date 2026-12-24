@@ -102,7 +102,18 @@
      "label": "월봉 지지3",
      "src": "volume"
     }
-   ]
+   ],
+   "trend": {
+    "state": "진행",
+    "date": "2026-11-11",
+    "days": 30,
+    "setup": "EP 당일",
+    "pivot": 5050,
+    "times": 4,
+    "gain": 49.9,
+    "base": 6580,
+    "vol": "마름"
+   }
   },
   "141000": {
    "name": "비아트론",
@@ -189,7 +200,17 @@
      "label": "월봉 지지3",
      "src": "both"
     }
-   ]
+   ],
+   "trend": {
+    "state": "진행",
+    "date": "2026-11-12",
+    "days": 29,
+    "setup": "EP 당일",
+    "pivot": 12190,
+    "times": 1,
+    "gain": 34.4,
+    "base": 8850
+   }
   },
   "003490": {
    "name": "대한항공",
@@ -332,6 +353,16 @@
     "entry": 31406,
     "stop": 29054,
     "ma10": 30000
+   },
+   "trend": {
+    "state": "쉬는 중",
+    "date": "2026-11-10",
+    "days": 31,
+    "setup": "55일 신고가",
+    "pivot": 32500,
+    "times": 2,
+    "gain": -8.5,
+    "base": 29100
    }
   },
   "011200": {
@@ -590,7 +621,17 @@
      "label": "월봉 저항1",
      "src": "swing"
     }
-   ]
+   ],
+   "trend": {
+    "state": "진행",
+    "date": "2026-11-26",
+    "days": 19,
+    "setup": "55일 신고가",
+    "pivot": 39900,
+    "times": 4,
+    "gain": 33.1,
+    "base": 39900
+   }
   },
   "053800": {
    "name": "안랩",
@@ -665,7 +706,17 @@
      "label": "월봉 지지3",
      "src": "volume"
     }
-   ]
+   ],
+   "trend": {
+    "state": "진행",
+    "date": "2026-09-22",
+    "days": 62,
+    "setup": "2단계",
+    "pivot": 69800,
+    "times": 13,
+    "gain": 404.3,
+    "base": 158200
+   }
   },
   "356680": {
    "name": "엑스게이트",
@@ -775,7 +826,17 @@
      "label": "월봉 저항1",
      "src": "swing"
     }
-   ]
+   ],
+   "trend": {
+    "state": "쉬는 중",
+    "date": "2026-11-30",
+    "days": 17,
+    "setup": "EP 당일",
+    "pivot": 18550,
+    "times": 4,
+    "gain": 59.8,
+    "base": 26800
+   }
   },
   "064400": {
    "name": "LG씨엔에스",
@@ -905,6 +966,16 @@
     "ret": 5.74,
     "r": 1.45,
     "ma10": 95550
+   },
+   "trend": {
+    "state": "진행",
+    "date": "2026-12-03",
+    "days": 14,
+    "setup": "55일 신고가",
+    "pivot": 82600,
+    "times": 3,
+    "gain": 18.2,
+    "base": 60500
    }
   },
   "236200": {
@@ -1005,6 +1076,16 @@
     "ret": -1.16,
     "r": -0.19,
     "ma10": 66820
+   },
+   "trend": {
+    "state": "진행",
+    "date": "2026-12-14",
+    "days": 7,
+    "setup": "55일 신고가",
+    "pivot": 66900,
+    "times": 2,
+    "gain": 1.8,
+    "base": 60200
    }
   },
   "126340": {
@@ -1135,6 +1216,150 @@
     "ret": -6.19,
     "r": -0.53,
     "ma10": 105450
+   },
+   "trend": {
+    "state": "쉬는 중",
+    "date": "2026-09-16",
+    "days": 66,
+    "setup": "EP 당일",
+    "pivot": 76400,
+    "times": 5,
+    "gain": 34.9,
+    "base": 94200
+   }
+  },
+  "204320": {
+   "name": "HL만도",
+   "market": "KOSPI",
+   "tier": "이어지는 추세",
+   "rank": 1,
+   "setup": "셋업 없음",
+   "setup_name": "플래그",
+   "close": 45600,
+   "why": "",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 44800,
+     "label": "지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 44228,
+     "label": "지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 40697,
+     "label": "지지3",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 46423,
+     "label": "저항1",
+     "src": "both"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 48308,
+     "label": "저항2",
+     "src": "both"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 49150,
+     "label": "저항3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 44228,
+     "label": "주봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 41403,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 37600,
+     "label": "주봉 지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 46347,
+     "label": "주봉 저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 49172,
+     "label": "주봉 저항2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 50584,
+     "label": "주봉 저항3",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 45288,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 37872,
+     "label": "월봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 46347,
+     "label": "월봉 저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 48112,
+     "label": "월봉 저항2",
+     "src": "volume"
+    }
+   ],
+   "trend": {
+    "state": "진행",
+    "date": "2026-12-21",
+    "days": 2,
+    "setup": "플래그",
+    "pivot": 43050,
+    "times": 1,
+    "gain": 5.9,
+    "base": 29750
    }
   }
  }
