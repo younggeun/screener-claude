@@ -362,9 +362,8 @@ details.bofold .bor .l{font-weight:500}
 .bk{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:7px;margin:3px 4px 0 0}
 .bk.fail{background:var(--dn-wash);color:var(--dn)}.bk.hold{background:var(--r-atk-wash);color:var(--r-atk)}.bk.wait{border:1.5px dashed var(--faint);color:var(--mute);padding:0 6px}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
-.hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.held{margin:4px 0 0;font-size:12.5px;line-height:1.45;opacity:.8}.held.warn{opacity:1;font-weight:600;color:var(--dn)}.hold .hm{min-width:0;flex:1}.hold .bt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px}.hold .own .bt{display:block}.hold .sl{margin-top:2px;font-size:12.5px;line-height:1.5;color:var(--mute)}.hold .sl b{display:block;font-size:14.5px;color:var(--ink)}.hold .sl b i{font-style:normal;font-size:12.5px}.since.hold li .sl span{display:block;margin:0;text-align:left}
+.hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.held{margin:4px 0 0;font-size:12.5px;line-height:1.45;opacity:.8}.held.warn{opacity:1;font-weight:600;color:var(--dn)}.hold .hm{min-width:0;flex:1}.hold .sl{margin-top:2px;font-size:12.5px;line-height:1.5;color:var(--mute)}.hold .sl b{display:block;font-size:14.5px;color:var(--ink)}.hold .sl b i{font-style:normal;font-size:12.5px}
 .sw{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}.sw i{position:relative;width:36px;height:21px;border-radius:11px;background:rgba(128,140,155,.45);transition:background .15s}.sw i::after{content:"";position:absolute;left:2px;top:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true] i{background:var(--r-atk)}.sw[aria-checked=true] i::after{transform:translateX(15px)}
-.hold .ow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;font-size:13px}.hold .ow input{width:96px;min-height:36px;padding:4px 8px;border:1px solid var(--faint);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:16px;text-align:right}
 .gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
 .since.hold li .hs.ok{color:var(--r-atk)}.since.hold li .hs.sell{color:var(--paper);background:var(--dn)}
 .hold .hl{color:var(--mute);font-size:12.5px;line-height:1.5}.hold .hr{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.hold .hr small{display:block;font-weight:500;color:var(--mute);font-size:12px}
@@ -804,33 +803,25 @@ const HST={'유지':'ok','내일 매도':'sell','진입 대기':'wait','시세 �
 let holdOpen=(()=>{try{return localStorage.getItem('hold')!=='0'}catch(e){return true}})();
 /* 파는 선 = 10일선(매일 바뀜)과 픽 날 고정된 손절가 중 높은 쪽 (kis/brief.py sell_line 과 같음) */
 const sellLine=(x,k='ma10')=>Math.max(x[k]||0,x.stop);
-/* '샀어요'와 산 가격은 이 기기(localStorage)에만 저장하고 어디로도 보내지 않음. 픽 날짜가 다르면 새 픽이라 이어받지 않음 */
 let lineOn=(()=>{try{return localStorage.getItem('sline')!=='0'}catch(e){return true}})();
-let OWN=(()=>{try{const v=JSON.parse(localStorage.getItem('own')||'{}');return v&&typeof v==='object'?v:{}}catch(e){return{}}})();
-const ownOf=x=>{const o=OWN[x.code];return o&&o.pick===x.pick_date?o:null};
-const ownSave=()=>{try{localStorage.setItem('own',JSON.stringify(OWN))}catch(e){}};
-document.addEventListener('click',e=>{const a=e.target.closest('[data-sline]'),b=e.target.closest('[data-own]');
-  if(a){lineOn=!lineOn;try{localStorage.setItem('sline',lineOn?'1':'0')}catch(x){}render()}
-  if(b){const x=(R.holding||[]).find(h=>h.code===b.dataset.own);if(!x)return;if(ownOf(x))delete OWN[x.code];else OWN[x.code]={pick:x.pick_date,price:null};ownSave();render()}});
-document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.ownp;if(!c||!OWN[c])return;const v=+String(e.target.value).replace(/[^0-9.]/g,'');OWN[c].price=v>0?v:null;ownSave();render()});
-function lineTxt(x,o){const buy=o&&o.price;if(x.state==='내일 매도')return`<div class="sl"><b>${o?'':'들고 있다면 '}다음 거래일 시가 매도</b>${o?`<span>종가가 10일선 ${f(x.ma10)} 아래로 내려갔어요</span>`:''}</div>`;
-  const v=sellLine(x),ma=v>x.stop,d=x.ma10_prev!=null&&x.days>1?v-sellLine(x,'ma10_prev'):0;
-  return`<div class="sl"><b>파는 선 ${f(v)}${d?` <i class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${f(Math.abs(d))}</i>`:''}</b>${o?`<span>${ma?'종가가 이 아래면 다음 거래일 시가 매도':'장중에 닿으면 바로 매도'} </span><span>지금 종가에서 ${pct((v/x.close-1)*100,1)}${buy?` · 산 가격보다 ${pct((v/buy-1)*100,1)}`:''}</span>${ma?`<span>급락 대비 손절 ${f(x.stop)} (픽 날 고정)</span>`:''}`:''}</div>`}
-function holding(){const L=R.holding&&[...R.holding].sort((a,b)=>!!ownOf(b)-!!ownOf(a));if(!L||!L.length)return'';
+document.addEventListener('click',e=>{if(!e.target.closest('[data-sline]'))return;lineOn=!lineOn;try{localStorage.setItem('sline',lineOn?'1':'0')}catch(x){}render()});
+function lineTxt(x){if(x.state==='내일 매도')return'<div class="sl"><b>들고 있다면 다음 거래일 시가 매도</b></div>';
+  const v=sellLine(x),d=x.ma10_prev!=null&&x.days>1?v-sellLine(x,'ma10_prev'):0;
+  return`<div class="sl"><b>파는 선 ${f(v)}${d?` <i class="${d>0?'up':'dn'}">${d>0?'▲':'▼'}${f(Math.abs(d))}</i>`:''}</b></div>`}
+function holding(){const L=R.holding;if(!L||!L.length)return'';
   const n=s=>L.filter(x=>s.includes(x.state)).length,live=n(['유지']),end=n(['손절','매도 완료','미진입']);
   const sum=[`유지 ${live}`,n(['내일 매도'])?`매도 ${n(['내일 매도'])}`:'',n(['진입 대기'])?`진입 대기 ${n(['진입 대기'])}`:'',n(['시세 없음'])?`시세 없음 ${n(['시세 없음'])}`:'',end?`끝남 ${end}`:''].filter(Boolean).join(' · ');
-  const today=new Set(R.picks.map(p=>p.code)),alive=new Set((R.going||[]).filter(g=>g.state!=='끝남').map(g=>g.code));
+  const today=new Set(R.picks.map(p=>p.code));
   const row=x=>{const e=HST[x.state]==='end',w=x.state==='진입 대기'||x.state==='미진입';
-    const live=x.state==='유지'||x.state==='내일 매도',o=live?ownOf(x):null,buy=o&&o.price,my=buy?(x.close/buy-1)*100:null;
+    const live=x.state==='유지'||x.state==='내일 매도';
     const l2=e?esc(x.why||''):w?`${f(x.entry)}원을 돌파하면 진입 · 손절 ${f(x.stop)} · 종가 ${f(x.close)}`:`종가 ${f(x.close)}`;
-    const ret=o?my:x.ret,st=x.state==='유지'?(o?'보유 중':'이어지는 중'):x.state==='내일 매도'?'매도 신호':x.state;
-    return `<li class="${e?'off':''}${o?' own':''}"><div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${esc(st)}</span>${o&&x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${o&&alive.has(x.code)&&x.state==='내일 매도'?'<span class="hs">추세는 살아 있음</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
+    const ret=x.ret,st=x.state==='유지'?'이어지는 중':x.state==='내일 매도'?'매도 신호':x.state;
+    return `<li class="${e?'off':''}"><div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${esc(st)}</span>${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}일째`:''}${l2?` · ${l2}`:''}${x.close_date&&x.close_date!==R.date&&!e?` · ${md(x.close_date)} 시세`:''}</div>
-     ${live?'<div class="bt">':''}${live&&lineOn?lineTxt(x,o):''}
-     ${live?`<div class="ow"><button type="button" class="sw" role="switch" aria-checked="${!!o}" data-own="${x.code}" aria-label="${esc(x.name)} 샀어요"><i></i>샀어요</button>${o?`<label>산 가격 <input inputmode="numeric" data-ownp="${x.code}" value="${buy?f(buy):''}" placeholder="${f(x.entry)}" aria-label="${esc(x.name)} 산 가격"></label>`:''}</div></div>`:''}</div>
-     ${ret!=null?`<div class="hr ${ret>0?'up':ret<0?'dn':''}">${pct(ret,1)}<small>${o?'내 수익률':'픽대로면'}</small></div>`:''}</li>`};
+     ${live&&lineOn?lineTxt(x):''}</div>
+     ${ret!=null?`<div class="hr ${ret>0?'up':ret<0?'dn':''}">${pct(ret,1)}<small>픽대로면</small></div>`:''}</li>`};
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
-   <p>종가가 파는 선 아래로 내려가면 끝나요. <b>안 샀다면 지금 사라는 뜻이 아니에요.</b> '샀어요'를 켜면 내 수익률과 손절이 나오고, 이 기기에만 저장돼요. '픽대로면'은 픽 다음 거래일 시가(대기 픽은 돌파 가격)에 샀을 때예요.</p>
+   <p>종가가 파는 선 아래로 내려가면 끝나요. <b>안 샀다면 지금 사라는 뜻이 아니에요.</b> '픽대로면'은 픽 다음 거래일 시가(대기 픽은 돌파 가격)에 샀을 때예요.</p>
    <button type="button" class="sw" role="switch" aria-checked="${lineOn}" data-sline><i></i>파는 선 보기</button><ul>${L.map(row).join('')}</ul></details>`}
 function picks(){return picksToday()+holding()}
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
