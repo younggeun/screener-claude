@@ -504,16 +504,11 @@ h1{font-size:21px}
 .rsn li{color:var(--ink)!important}
 .rbox{font-size:19px!important;margin-top:12px!important;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}.rgsh .hlth summary{font-size:15px}
 /* 오늘 픽 목록 */
-.plist{background:var(--surface);border-radius:20px;padding:6px 0}
-.prow{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:11px 16px;cursor:pointer}
-.prow+.prow{border-top:1px solid var(--wash)}
 .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:var(--av-wait)}
 .av.k-돌파{background:var(--av-up)}.av.k-눌림{background:var(--av-pb)}.av.k-대기{background:var(--av-wait)}
 .av.k-돌파,.av.k-눌림,.av.k-대기{border:0;color:#fff}
-.prow .pn{font-size:16px;font-weight:600;line-height:1.3;display:flex;align-items:center;gap:2px;flex-wrap:wrap}
-.prow .ps{font-size:13px;color:var(--faint);margin-top:1px}
-.prow .pr{text-align:right}.prow .pr b{font-size:16px;font-weight:600}.prow .pr span{display:block;font-size:13px;font-weight:600}
-.prow:active{background:var(--wash)}
+.prow{cursor:pointer}.cards .prow>.held{grid-column:1/-1;margin:9px 0 0}
+.cards .prow:active{background:var(--wash)}
 .dsh .pick{padding:0;background:none}
 .dsh .pick .rank{display:none}
 .dsh .pick .ph{grid-template-columns:1fr auto;padding-right:34px}
@@ -807,7 +802,7 @@ function sorted(L){const v={mcap:p=>p.mcap_eok,value:p=>p.value_eok,chg:p=>p.cha
   const dir=ord==='stop'?1:-1;
   return a.sort((x,y)=>{const X=v(x.p),Y=v(y.p);if(X==null&&Y==null)return x.i-y.i;if(X==null)return 1;if(Y==null)return -1;return dir*(X-Y)||x.i-y.i})}
 const sizeTxt=p=>[p.mcap_eok!=null?`시총 ${big(p.mcap_eok)}`:'',p.value_eok!=null?`거래대금 ${big(p.value_eok)}`:''].filter(Boolean).join(' · ');
-const sortNote=()=>ord==='score'?'':`<p class="snote">${ORD[ord]} 순 · 왼쪽 숫자는 원래 점수 순위 · 값이 없으면 맨 아래</p>`;
+const sortNote=()=>ord==='score'?'':`<p class="snote">${ORD[ord]} 순 · 값이 없으면 맨 아래</p>`;
 /* 이어지는 픽: 앞선 날 픽 중 카드 규칙(손절가·종가 10일선)으로 아직 안 끝난 것 + 그날 끝난 것 */
 const HST={'유지':'ok','내일 매도':'sell','진입 대기':'wait','시세 없음':'wait','손절':'end','매도 완료':'end','미진입':'end'};
 let holdOpen=(()=>{try{return localStorage.getItem('hold')!=='0'}catch(e){return true}})();
@@ -835,11 +830,10 @@ function holding(){const L=R.holding;if(!L||!L.length)return'';
    <button type="button" class="sw" role="switch" aria-checked="${lineOn}" data-sline><i></i>파는 선 보기</button><ul>${L.map(row).join('')}</ul></details>`}
 function picks(){return picksToday()+holding()}
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
-  return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
-function pRow(p,i){const k=kindsOf(p),r=p.risk||{},c=p.change_pct;
-  return `<div class="prow" role="listitem" data-pk="${i}">${av(p.name,kcls(k[0]||'대기'),p.code)}
-   <div><div class="pn">${esc(p.name)}${star(p,'P')}</div><div class="ps">${dots(k.join('·'),f(p.score.total,0)+'점',r.stop_pct!=null?'손절 −'+p1(r.stop_pct)+'%':'')}</div>${heldLine(p)}</div>
-   <div class="pr"><b>${f(p.close)}</b><span class="${c>0?'up':c<0?'dn':''}">${pct(c)}</span></div></div>`}
+  return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
+function pRow(p,i){const k=kindsOf(p),r=p.risk||{};
+  return `<div class="row ar prow" role="listitem" data-pk="${i}">${av(p.name,kcls(k[0]||'대기'),p.code)}<div><div class="name">${esc(p.name)}${star(p,'P')}</div><div class="tags">${kbadges(k)}${sqTag(p)}${trChip(trOf(p.code))}</div></div>${pxR(p)}
+   ${cells([['점수',f(p.score.total,0)],['진입',r.entry!=null?f(r.entry):'-'],['손절',r.stop!=null?f(r.stop):'-'],['손절폭',r.stop_pct!=null?'−'+p1(r.stop_pct)+'%':'-']])}${heldLine(p)}</div>`}
 function openPick(i){const p=R.picks[i];if(!p)return;DOPEN='pick'+i;
   sheetOpen(`<button type="button" class="x xabs" data-x aria-label="닫기">×</button>${pickCard(p,i)}`);
   const sh=$('#dsh'),d=sh.querySelector('details.more');
