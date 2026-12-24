@@ -2,7 +2,7 @@
 
   python -m screener.telegram check              → 봇 확인(getMe) + 채팅 ID 확인 + 연결 확인 메시지 1통
   python -m screener.telegram scan --site site    → 오늘 스캔 요약(돌파·픽·주도 그룹) 1통. 오늘 스캔이 없으면 안 보냄
-  python -m screener.telegram weekly --site site  → 금요일이면 주간 요약 1통 (이번 주 픽 결과·업종 변화·5일 누적 수급)
+  python -m screener.telegram weekly --site site  → 금요일(금요일 스캔이 없던 주는 다음 주 첫 스캔)에 주간 요약 1통 (이번 주 픽 결과·업종 변화·5일 누적 수급)
   python -m screener.telegram missing --site site --why "..." → 개장일인데 오늘 스캔 결과가 없으면 알림 1통
 
 환경변수: TELEGRAM_BOT_TOKEN (또는 TELEGRAM_TOKEN), TELEGRAM_CHAT_ID (없으면 봇이 받은 최근 대화에서 찾는다)
@@ -146,34 +146,43 @@ def _kst():
     return datetime.now(timezone(timedelta(hours=9)))
 
 
-def weekly(site: Path, force: bool = False, test: bool = False) -> int:
-    from datetime import timedelta
+def week_to_send(dates: list[str], today, force: bool = False) -> list[str]:
+    """오늘 보낼 주간 요약의 스캔 날짜들(오름차순), 없으면 [].
+    금요일 스캔이면 이번 주. 금요일 스캔이 없던 주(금요일 휴장 등)는 다음에 열린 주의 첫 스캔 때 보낸다."""
+    from datetime import date, timedelta
+    mon = lambda d: date.fromisoformat(d) - timedelta(days=date.fromisoformat(d).weekday())  # noqa: E731
+    ds = sorted(dates, reverse=True)
+    if not ds or (ds[0] != today.isoformat() and not force):
+        return []
+    if today.weekday() == 4 or force:
+        end = ds[0]
+    elif len(ds) > 1 and mon(ds[1]) != mon(ds[0]) and date.fromisoformat(ds[1]).weekday() != 4:
+        end = ds[1]
+    else:
+        return []
+    return sorted(d for d in ds if mon(d) == mon(end))
 
+
+def weekly(site: Path, force: bool = False, test: bool = False) -> int:
     from kis.brief import weekly_text
     now = _kst()
-    if now.weekday() != 4 and not force:
-        print("[telegram] 금요일 아님 → 주간 요약 안 보냄")
-        return 0
     try:
         dates = json.loads((site / "dates.json").read_text())
     except (OSError, ValueError):
         dates = []
-    if not dates:
+    week = week_to_send(dates, now.date(), force)
+    if not week:
+        print(f"[telegram] 주간 요약 보낼 날 아님 (최신 스캔 {dates[0] if dates else '없음'}) → 안 보냄")
         return 0
-    last = dates[0]
-    if last != now.date().isoformat() and not force:
-        print(f"[telegram] 오늘 스캔 없음 (최신 {last}) → 주간 요약 안 보냄")
-        return 0
-    from datetime import date as _d
-    mon = (_d.fromisoformat(last) - timedelta(days=_d.fromisoformat(last).weekday())).isoformat()
-    week = sorted(d for d in dates if mon <= d <= last)
+    last = week[-1]
 
     def load(p):
         try:
             return json.loads((site / p).read_text())
         except (OSError, ValueError):
             return None
-    text = weekly_text(week, load("track.json"), load(f"sectors/{last}.json"), load(f"flows/{last}.json"), SITE_URL)
+    text = weekly_text(week, load("track.json"), load(f"sectors/{last}.json"), load(f"flows/{last}.json"), SITE_URL,
+                       [r for r in (load(f"reports/{d}.json") for d in week) if r])
     if test:
         text = _test_mark(text)
     if not token():

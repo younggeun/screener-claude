@@ -163,3 +163,25 @@ def test_held_note_explains_overlap_between_today_pick_and_earlier_pick():
     assert "엇갈리니" in note("내일 매도", "눌림") and "더 사라는 뜻은 아님" in note("유지", "눌림")
     assert note("손절", "눌림") == "12/22 픽은 손절로 끝남 · 오늘 새로 나온 픽" and note("진입 대기", "대기") == "12/22부터 돌파 대기 중"
     assert brief.held_note({"picks": [{"code": "a"}]}, "a") == ""
+
+
+def test_week_without_friday_scan_is_sent_on_next_first_scan():
+    from datetime import date
+    from screener.telegram import week_to_send as w
+    wk = ["2026-12-24", "2026-12-23", "2026-12-22", "2026-12-21"]
+    assert w(wk, date(2026, 12, 24)) == []                                     # 목요일엔 아직
+    assert w(["2026-12-28"] + wk, date(2026, 12, 28)) == sorted(wk)            # 금요일 휴장 → 월요일에
+    assert w(["2026-12-29", "2026-12-28"] + wk, date(2026, 12, 29)) == []      # 한 번만
+    assert w(["2026-12-18", "2026-12-17"], date(2026, 12, 18)) == ["2026-12-17", "2026-12-18"]
+    assert w(["2026-12-21", "2026-12-18"], date(2026, 12, 21)) == []           # 금요일에 이미 보냄
+    assert w(wk, date(2026, 12, 25)) == [] and w([], date(2026, 12, 25)) == []
+
+
+def test_weekly_going_lines():
+    from kis import brief
+    g = lambda c, st, d, gain: {"code": c, "name": c, "state": st, "date": d, "gain": gain}  # noqa: E731
+    reps = [{"going": [g("a", "끝남", "2026-12-01", 5), g("b", "끝남", "2026-12-01", -3)]},
+            {"going": [g("a", "진행", "2026-12-23", 7), g("c", "쉬는 중", "2026-12-01", 30)]}]
+    t = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-24"], reps))
+    assert "이어지는 추세 2" in t and "이번 주 시작 1: a +7%" in t and "이번 주 끝남 1: b -3%" in t
+    assert brief.weekly_going(["2026-12-21"], []) == [] and brief.weekly_going(["2026-12-21"], [{}]) == []
