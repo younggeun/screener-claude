@@ -312,9 +312,14 @@ def weekly_going(week: list[str], reps: list[dict]) -> list[str]:
         return ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in xs[:6]) + (f" 외 {len(xs) - 6}" if len(xs) > 6 else "")
     new = [g for g in gs if week[0] <= g["date"] <= week[-1]]
     out = ["", _b(f"📈 이어지는 추세 {len(gs)}") + " (지켜보기)"]
-    for lab, xs in (("이번 주 시작", new), ("이번 주 끝남", list(ended.values()))):
-        if xs:
-            out.append(f"• {lab} {len(xs)}: {names(xs)}")
+    if new:
+        out.append(f"• 이번 주 시작 {len(new)}: {names(new)}")
+    if ended:       # 추세 기록이 없는 날이 있으면 '이번 주'라고 하지 않고 기록이 있는 날을 적는다
+        rec = [r["date"] for r in reps if r.get("going")]
+        full = len(rec) == len(week)
+        out.append(f"• {'이번 주 ' if full else ''}끝남 {len(ended)}"
+                   + ("" if full else f" ({_md(rec[0])} 하루 기록)" if len(rec) == 1 else f" ({'·'.join(map(_md, rec))} 기록)")
+                   + f": {names(list(ended.values()))}")
     return out
 
 

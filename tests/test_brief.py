@@ -180,8 +180,12 @@ def test_week_without_friday_scan_is_sent_on_next_first_scan():
 def test_weekly_going_lines():
     from kis import brief
     g = lambda c, st, d, gain: {"code": c, "name": c, "state": st, "date": d, "gain": gain}  # noqa: E731
-    reps = [{"going": [g("a", "끝남", "2026-12-01", 5), g("b", "끝남", "2026-12-01", -3)]},
-            {"going": [g("a", "진행", "2026-12-23", 7), g("c", "쉬는 중", "2026-12-01", 30)]}]
+    reps = [{"date": "2026-12-21", "going": [g("a", "끝남", "2026-12-01", 5), g("b", "끝남", "2026-12-01", -3)]},
+            {"date": "2026-12-24", "going": [g("a", "진행", "2026-12-23", 7), g("c", "쉬는 중", "2026-12-01", 30)]}]
     t = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-24"], reps))
     assert "이어지는 추세 2" in t and "이번 주 시작 1: a +7%" in t and "이번 주 끝남 1: b -3%" in t
+    part = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-24"], [{"date": "2026-12-21"}, {**reps[0], "date": "2026-12-24"}]))
+    assert "• 끝남 2 (12/24 하루 기록): a +5%" in part and "이번 주 끝남" not in part
+    part = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-22", "2026-12-24"], reps))
+    assert "• 끝남 1 (12/21·12/24 기록): b -3%" in part
     assert brief.weekly_going(["2026-12-21"], []) == [] and brief.weekly_going(["2026-12-21"], [{}]) == []
