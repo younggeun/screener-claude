@@ -38,7 +38,7 @@ jobs:
           python -m tools.bo_stats --src site --json site/breakouts.json
       - name: 시험 결과 (게시 안 함)
         if: ${{ !inputs.publish }}
-        run: cd site && git add ledger && git diff --cached --name-status && mkdir -p ../new && git diff --cached --name-only -z | xargs -0 -r cp --parents -t ../new
+        run: cd site && git add ledger && git diff --cached --name-status && mkdir -p ../new && git diff --cached --name-only -z | xargs -0 -r cp --parents -t ../new && for f in ../new/ledger/bf/*.gz; do zcat "$f" | sed 's/^/BF|/'; done
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.publish }}
         with: { name: bf-new, path: new }
