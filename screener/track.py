@@ -265,7 +265,7 @@ def holding(site: Path, prices: dict, updated: str) -> list[dict]:
     for h in (reps.get(last) or {}).get("holding") or []:      # 들고 있던 종목의 시세가 통째로 빠지면 조용히 사라지지 않게
         gone = (pd.Timestamp(updated) - pd.Timestamp(h.get("close_date") or updated)).days
         if h["state"] in LIVE and h["code"] not in cur and gone <= 14:
-            out.append({k: v for k, v in h.items() if k not in ("ma10", "ma10_gap")} | {"state": "시세 없음"})
+            out.append({k: v for k, v in h.items() if k not in ("ma10", "ma10_gap", "ma10_prev")} | {"state": "시세 없음"})
     order = {"내일 매도": 0, "유지": 1, "진입 대기": 2, "시세 없음": 3}
     return sorted(out, key=lambda x: (order.get(x["state"], 4), -(x.get("ret") or 0)))
 
@@ -288,6 +288,8 @@ def _hold_row(c: dict, df: pd.DataFrame) -> dict:
     if len(df) >= 10:
         ma = float(df["close"].iloc[-10:].mean())
         x |= {"ma10": round(ma), "ma10_gap": round((float(df["close"].iloc[-1]) / ma - 1) * 100, 1)}
+        if len(df) >= 11:
+            x["ma10_prev"] = round(float(df["close"].iloc[-11:-1].mean()))      # 파는 선이 어제보다 오르내린 폭 표시용
     r = follow(df, c["date"], c["kind"], c["plan_entry"], c["stop"])
     if r["status"] == "대기중":
         return x | {"state": "진입 대기", "entry": round(c["plan_entry"])}

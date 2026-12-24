@@ -155,7 +155,6 @@ def stock_entry(tier: str, rank: int, x: dict, df: pd.DataFrame, bl: dict) -> di
 HOLD_TIER = "이어지는 픽"
 TREND_TIER = "이어지는 추세"
 TREND_KEYS = ("state", "date", "days", "setup", "pivot", "times", "gain", "base", "vol")
-HOLD_KEYS = ("state", "pick_date", "entry_date", "days", "entry", "stop", "t2", "hit2r", "ret", "r", "ma10")
 
 
 def hold_of(report: dict) -> dict[str, dict]:
@@ -184,16 +183,14 @@ def targets(report: dict) -> list[tuple[str, int, dict]]:
 
 
 def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str) -> dict:
-    stocks, holds, trends = {}, hold_of(report), trend_of(report)
+    # 이어지는 픽의 진입가·손절가(hold)는 차트에 넘기지 않는다: 가정한 진입이라 안 산 사람에게 헷갈림. 차트에는 추세만
+    stocks, trends = {}, trend_of(report)
     for tier, rank, x in targets(report):
         df = frames.get(x["code"])
         if df is None or df.empty:
             continue
         try:
             stocks[x["code"]] = stock_entry(tier, rank, x, df, below_lv)
-            h = holds.get(x["code"])
-            if h:
-                stocks[x["code"]]["hold"] = {k: h[k] for k in HOLD_KEYS if h.get(k) is not None}
             g = trends.get(x["code"])
             if g:
                 stocks[x["code"]]["trend"] = {k: g[k] for k in TREND_KEYS if g.get(k) not in (None, "")}

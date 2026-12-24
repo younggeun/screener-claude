@@ -67,11 +67,14 @@ def test_past_date_ignores_later_bars(tmp_path):
 def test_telegram_lines(tmp_path):
     s = _site(tmp_path, {D[-4]: [("a", "눌림", 100, 95)]})
     rep = {"date": D[-1], "regime": {}, "picks": [], "watch": [], "holding": track.holding(s, {"a": _df(UP)}, D[-1])}
-    assert brief.holding_lines(rep) == ["", "<b>📌 이어지는 픽</b> 유지 1", "• 유지: Na +6.0%"]
+    assert brief.holding_lines(rep) == ["", "<b>📌 이어지는 픽</b> 유지 1", "• 유지 (파는 선): Na +6.0% (101)",
+                                       "수익률은 픽대로 샀을 때 기준 · 종가가 파는 선 아래면 다음 거래일 시가 매도"]
+    assert brief.sell_line({"stop": 95, "ma10": 90}) == 95 and brief.sell_line({"stop": 95}) == 95   # 높은 쪽
+    assert rep["holding"][0].get("ma10_prev") is not None
     assert "이어지는 픽" in brief.telegram_text(rep, None) and brief.holding_lines({}) == []
 
 
-def test_levels_file_carries_hold():
+def test_levels_file_leaves_out_assumed_entry_and_stop():
     h = {"name": "N", "market": "KOSPI", "setup": "10일선 눌림", "pick_date": "2026-12-16", "entry_date": "2026-12-17",
          "days": 5, "entry": 100, "stop": 95, "t2": 110, "ret": 2.0, "r": 0.4, "ma10": 99, "close": 102}
     rep = {"date": D[-1], "near": [{"code": "000001", "name": "N", "market": "KOSPI", "close": 102.0, "why": "오늘 셋업 없음"}],
@@ -79,8 +82,8 @@ def test_levels_file_carries_hold():
                        h | {"code": "000003", "state": "손절"}]}
     st = levels.build(rep, {c: _df(UP) for c in ("000001", "000002", "000003")}, {}, "g")["stocks"]
     assert set(st) == {"000001", "000002"}                 # 끝난 픽은 안 넘김
-    assert st["000001"]["tier"] == "다음 순위" and st["000001"]["hold"]["state"] == "유지"   # 원래 등급은 그대로
-    assert st["000002"]["tier"] == "이어지는 픽" and st["000002"]["hold"]["entry"] == 100
+    assert st["000001"]["tier"] == "다음 순위" and "hold" not in st["000001"]   # 원래 등급은 그대로
+    assert st["000002"]["tier"] == "이어지는 픽" and "hold" not in st["000002"]
     assert {x["kind"] for s in st.values() for x in s["lines"]} <= {"support", "resistance"}  # 선 종류는 안 늘림
 
 
