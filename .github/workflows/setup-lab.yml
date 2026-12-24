@@ -2,9 +2,6 @@
 # 셋업별 성적(20일 보유·2R 먼저·청산 규칙별 R, 앞/뒤 2년)을 비교한다. 5년치 일봉은 Actions 캐시(bars5y-)에 두고 다시 씀.
 name: setup-lab
 on:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/setup-lab.yml"]
   workflow_dispatch:
 permissions:
   contents: read

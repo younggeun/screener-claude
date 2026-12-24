@@ -7,6 +7,8 @@ import time
 
 import requests
 
+from kis.brief import held_note
+
 BASE = os.environ.get("SCREENER_BASE", "https://screener-claude.pages.dev").rstrip("/")
 _cache: dict[str, tuple[float, object]] = {}
 _lock = threading.Lock()
@@ -138,7 +140,7 @@ def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: fl
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
         "breakout": _breakout(p), "breakout_followup": _followup(rep, p["code"]),
         "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
-        "squeeze": _squeeze(p), "pullback_wait": _pullback(p),
+        "squeeze": _squeeze(p), "pullback_wait": _pullback(p), "held_note": held_note(rep, p["code"]) or None,
     }
 
 

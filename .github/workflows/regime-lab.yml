@@ -1,9 +1,6 @@
 # 시장 국면·최근 돌파 성공률 비중 비교 (연구용, 게시 없음). 일봉은 setup-lab 이 저장한 묶음(bars5y-)만 읽음.
 name: regime-lab
 on:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/regime-lab.yml"]
   workflow_dispatch:
 permissions:
   contents: read
