@@ -364,7 +364,7 @@ details.bofold .bor .l{font-weight:500}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
 .hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.held{margin:4px 0 0;font-size:12.5px;line-height:1.45;opacity:.8}.held.warn{opacity:1;font-weight:600;color:var(--dn)}.hold .hm{min-width:0;flex:1}.hold .sl{margin-top:2px;font-size:12.5px;line-height:1.5;color:var(--mute)}.hold .sl b{display:block;font-size:14.5px;color:var(--ink)}.hold .sl b i{font-style:normal;font-size:12.5px}
 .sw{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}.sw i{position:relative;width:36px;height:21px;border-radius:11px;background:rgba(128,140,155,.45);transition:background .15s}.sw i::after{content:"";position:absolute;left:2px;top:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true] i{background:var(--r-atk)}.sw[aria-checked=true] i::after{transform:translateX(15px)}
-.gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
+.gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.since.hold ul li,li[data-code]{margin:0 -14px;padding-left:14px;padding-right:14px}.since.hold ul li{align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}.since.hold li>.av{flex:none;align-self:flex-start}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
 .since.hold li .hs.ok{color:var(--r-atk)}.since.hold li .hs.sell{color:var(--paper);background:var(--dn)}
 .hold .hl{color:var(--mute);font-size:12.5px;line-height:1.5}.hold .hr{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.hold .hr small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .since li .st-f{color:var(--dn);font-weight:700}.since li .st-h{color:var(--r-atk);font-weight:700}
@@ -816,7 +816,7 @@ function holding(){const L=R.holding;if(!L||!L.length)return'';
     const live=x.state==='유지'||x.state==='내일 매도';
     const l2=e?esc(x.why||''):w?`${f(x.entry)}원을 돌파하면 진입 · 손절 ${f(x.stop)} · 종가 ${f(x.close)}`:`종가 ${f(x.close)}`;
     const ret=x.ret,st=x.state==='유지'?'이어지는 중':x.state==='내일 매도'?'매도 신호':x.state;
-    return `<li class="${e?'off':''}"><div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${esc(st)}</span>${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
+    return `<li class="${e?'off':''}">${av(x.name,kcls(x.kind||'대기'))}<div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${esc(st)}</span>${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}일째`:''}${l2?` · ${l2}`:''}${x.close_date&&x.close_date!==R.date&&!e?` · ${md(x.close_date)} 시세`:''}</div>
      ${live&&lineOn?lineTxt(x):''}</div>
      ${ret!=null?`<div class="hr ${ret>0?'up':ret<0?'dn':''}">${pct(ret,1)}<small>픽대로면</small></div>`:''}</li>`};
@@ -857,19 +857,19 @@ function bRow(p){return `<div class="row brow ar">${av(p.name,'')}<div><div clas
 function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
   return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
 /* 이어지는 추세: 시작한 뒤 기준 저점이 안 깨진 종목 전부 (날짜로 자르지 않음. 지켜보기, 픽 아님) */
-let goOpen=(()=>{try{return localStorage.getItem('going')!=='0'}catch(e){return true}})();const goAll={};
+let goOpen=(()=>{try{return localStorage.getItem('goingOpen')==='1'}catch(e){return false}})();const goAll={};
 function goingBox(){const L=R.going||[],T=R.started||[];if(!L.length&&!T.length)return'';
   const live=L.filter(x=>x.state!=='끝남'),end=L.filter(x=>x.state==='끝남');
   const now={};[['near','다음 순위'],['below','기준 미달'],['watch','관심'],['picks','픽']].forEach(([k,v])=>(R[k]||[]).forEach(p=>now[p.code]=v));
   const isNew=x=>x.days<=3;
   const G=[['오늘 시작',T],['최근 3일 안 시작',live.filter(isNew)],['계속 가는 중',live.filter(x=>!isNew(x)&&x.state==='진행')],['쉬는 중 (추세는 살아 있음)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain>=0)],['시작 가격 아래 (저점은 안 깨짐)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain<0)],['추세 끝남',end]];
-  const row=x=>`<li${x.state==='끝남'?' class="off"':''}><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${isNew(x)&&x.state==='쉬는 중'?'<span class="hs">쉬는 중</span>':''}${x.state==='시세 없음'?'<span class="hs">시세 없음</span>':''}${x.vol?`<span class="hs">거래량 ${x.vol}</span>`:''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
+  const row=x=>`<li${x.state==='끝남'?' class="off"':''}>${av(x.name,'')}<div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${isNew(x)&&x.state==='쉬는 중'?'<span class="hs">쉬는 중</span>':''}${x.state==='시세 없음'?'<span class="hs">시세 없음</span>':''}${x.vol?`<span class="hs">거래량 ${x.vol}</span>`:''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
      <div class="hl">${md(x.date)} ${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · ${x.days}일째${x.times>1?` · 돌파 ${x.times}번`:''}</div>
      <div class="hl">시작 ${f(x.pivot)} → 종가 ${f(x.close)}${x.from_top<0?` · 고점 대비 ${pct(x.from_top,1)}`:''}</div>
      <div class="hl">${x.state==='끝남'?`기준 저점 ${f(x.base)} 아래로 마감`:`추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})`}</div>
      ${x.why?`<div class="hl">시작 때 빠진 이유: ${esc(x.why)}</div>`:''}</div>
      <div class="hr ${x.gain>0?'up':x.gain<0?'dn':''}">${pct(x.gain,1)}<small>시작 대비</small></div></li>`;
-  const sRow=x=>`<li><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${x.was?`<span class="hs">오늘 ${x.was}</span>`:''}
+  const sRow=x=>`<li>${av(x.name,'')}<div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${x.was?`<span class="hs">오늘 ${x.was}</span>`:''}
      <div class="hl">${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · 거래량 ${x.vol_x??'-'}배 · 종가 ${f(x.close)}</div>
      <div class="hl">추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})</div>
      ${x.why?`<div class="hl">픽이 아닌 이유: ${esc(x.why)}</div>`:''}
@@ -972,7 +972,7 @@ function since(){const d=R.diff;
   return `<details class="since" id="since"${sinceOpen?' open':''}><summary><b>${md(d.prev_date)} 스캔 대비</b><span class="sum">${sum}</span></summary><p>${parts}</p>
    ${dr.length?`<ul>${dr.map(x=>`<li data-code="${x.code}" data-nm="${esc(x.name)}"><span>${esc(x.name)} <span class="mute">전 ${x.prev_rank}위</span></span><span>${esc(x.reason)}</span></li>`).join('')}</ul>`:'<p>픽에서 빠진 종목은 없어요.</p>'}</details>`}
 let sinceOpen=(()=>{try{return localStorage.getItem('since')==='1'}catch(e){return false}})();
-document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='going'){goOpen=e.target.open;try{localStorage.setItem('going',goOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='bchk'){bchkOpen=e.target.open;try{localStorage.setItem('bchk',bchkOpen?'1':'0')}catch(x){}}if(e.target.id==='going'){goOpen=e.target.open;try{localStorage.setItem('goingOpen',goOpen?'1':'0')}catch(x){}}if(e.target.id==='hold'){holdOpen=e.target.open;try{localStorage.setItem('hold',holdOpen?'1':'0')}catch(x){}}if(e.target.id==='since'){sinceOpen=e.target.open;try{localStorage.setItem('since',sinceOpen?'1':'0')}catch(x){}}},true);
 
 /* ---------- 차트 ---------- */
 let libP=null;
