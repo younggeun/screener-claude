@@ -362,7 +362,7 @@ details.bofold .bor .l{font-weight:500}
 .bk{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:7px;margin:3px 4px 0 0}
 .bk.fail{background:var(--dn-wash);color:var(--dn)}.bk.hold{background:var(--r-atk-wash);color:var(--r-atk)}.bk.wait{border:1.5px dashed var(--faint);color:var(--mute);padding:0 6px}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
-.hold{margin-top:14px}.gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
+.hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.gh{margin-top:16px;font-weight:700;font-size:14px}.gb{width:100%;margin-top:10px;padding:10px;border:0;border-radius:10px;background:rgba(128,140,155,.18);color:inherit;font:inherit;font-size:13px;cursor:pointer}.hold li{align-items:center}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
 .since.hold li .hs.ok{color:var(--r-atk)}.since.hold li .hs.sell{color:var(--paper);background:var(--dn)}
 .hold .hl{color:var(--mute);font-size:12.5px;line-height:1.5}.hold .hr{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.hold .hr small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .since li .st-f{color:var(--dn);font-weight:700}.since li .st-h{color:var(--r-atk);font-weight:700}
@@ -798,7 +798,7 @@ function holding(){const L=R.holding;if(!L||!L.length)return'';
   const row=x=>{const e=HST[x.state]==='end',w=x.state==='진입 대기'||x.state==='미진입';
     const l2=w?`진입가 ${f(x.entry)} · 손절 ${f(x.stop)}`:`진입 ${f(x.entry)} → ${e?x.why:'종가 '+f(x.close)}`;
     const l3=e?(x.state==='미진입'?esc(x.why||''):''):w?`종가 ${f(x.close)}`:`손절 ${f(x.stop)}${x.ma10!=null?` · 10일선 ${f(x.ma10)} (${x.ma10_gap>=0?'위':'아래'} ${p1(Math.abs(x.ma10_gap))}%)`:''}`;
-    return `<li class="${e?'off':''}"><div><b>${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${x.state==='내일 매도'?'다음 거래일 시가 매도':esc(x.state)}</span>${x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${alive.has(x.code)&&['내일 매도','매도 완료'].includes(x.state)?'<span class="hs">추세는 살아 있음</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
+    return `<li class="${e?'off':''}"><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b><span class="hs ${HST[x.state]||''}">${x.state==='내일 매도'?'다음 거래일 시가 매도':esc(x.state)}</span>${x.hit2r&&x.state==='유지'?'<span class="hs">2R 넘김 · 계속 보유</span>':''}${alive.has(x.code)&&['내일 매도','매도 완료'].includes(x.state)?'<span class="hs">추세는 살아 있음</span>':''}${today.has(x.code)?'<span class="hs">오늘도 픽</span>':''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}일째`:''} · ${l2}</div>${l3?`<div class="hl">${l3}${x.close_date&&x.close_date!==R.date&&!e?` · ${md(x.close_date)} 시세`:''}</div>`:''}</div>
      ${x.ret!=null?`<div class="hr ${x.ret>0?'up':x.ret<0?'dn':''}">${pct(x.ret,1)}<small>${x.r>0?'+':x.r<0?'−':''}${p1(Math.abs(x.r))}R</small></div>`:''}</li>`};
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
@@ -838,20 +838,26 @@ function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
   return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
 /* 이어지는 추세: 시작한 뒤 기준 저점이 안 깨진 종목 전부 (날짜로 자르지 않음. 지켜보기, 픽 아님) */
 let goOpen=(()=>{try{return localStorage.getItem('going')!=='0'}catch(e){return true}})();const goAll={};
-function goingBox(){const L=R.going;if(!L||!L.length)return'';
+function goingBox(){const L=R.going||[],T=R.started||[];if(!L.length&&!T.length)return'';
   const live=L.filter(x=>x.state!=='끝남'),end=L.filter(x=>x.state==='끝남');
   const now={};[['near','다음 순위'],['below','기준 미달'],['watch','관심'],['picks','픽']].forEach(([k,v])=>(R[k]||[]).forEach(p=>now[p.code]=v));
   const isNew=x=>x.days<=3;
-  const G=[['새로 시작 (3일 안)',live.filter(isNew)],['계속 가는 중',live.filter(x=>!isNew(x)&&x.state==='진행')],['쉬는 중 (추세는 살아 있음)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain>=0)],['시작 가격 아래 (저점은 안 깨짐)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain<0)],['추세 끝남',end]];
-  const row=x=>`<li${x.state==='끝남'?' class="off"':''}><div><b>${esc(x.name)}</b>${isNew(x)&&x.state==='쉬는 중'?'<span class="hs">쉬는 중</span>':''}${x.state==='시세 없음'?'<span class="hs">시세 없음</span>':''}${x.vol?`<span class="hs">거래량 ${x.vol}</span>`:''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
+  const G=[['오늘 시작',T],['최근 3일 안 시작',live.filter(isNew)],['계속 가는 중',live.filter(x=>!isNew(x)&&x.state==='진행')],['쉬는 중 (추세는 살아 있음)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain>=0)],['시작 가격 아래 (저점은 안 깨짐)',live.filter(x=>!isNew(x)&&x.state!=='진행'&&x.gain<0)],['추세 끝남',end]];
+  const row=x=>`<li${x.state==='끝남'?' class="off"':''}><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${isNew(x)&&x.state==='쉬는 중'?'<span class="hs">쉬는 중</span>':''}${x.state==='시세 없음'?'<span class="hs">시세 없음</span>':''}${x.vol?`<span class="hs">거래량 ${x.vol}</span>`:''}${now[x.code]?`<span class="hs">오늘 ${now[x.code]}</span>`:''}
      <div class="hl">${md(x.date)} ${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · ${x.days}일째${x.times>1?` · 돌파 ${x.times}번`:''}</div>
      <div class="hl">시작 ${f(x.pivot)} → 종가 ${f(x.close)}${x.from_top<0?` · 고점 대비 ${pct(x.from_top,1)}`:''}</div>
      <div class="hl">${x.state==='끝남'?`기준 저점 ${f(x.base)} 아래로 마감`:`추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})`}</div>
      ${x.why?`<div class="hl">시작 때 빠진 이유: ${esc(x.why)}</div>`:''}</div>
      <div class="hr ${x.gain>0?'up':x.gain<0?'dn':''}">${pct(x.gain,1)}<small>시작 대비</small></div></li>`;
-  const part=([t,l],i)=>!l.length?'':`<div class="gh">${t} ${l.length}</div><ul>${(goAll[i]?l:l.slice(0,5)).map(row).join('')}</ul>
+  const sRow=x=>`<li><div><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${x.was?`<span class="hs">오늘 ${x.was}</span>`:''}
+     <div class="hl">${esc(x.setup)}${/눌림|EP/.test(x.setup)?'':' 돌파'} · 거래량 ${x.vol_x??'-'}배 · 종가 ${f(x.close)}</div>
+     <div class="hl">추세 기준 저점 ${f(x.base)} (${pct(x.base_gap,1)})</div>
+     ${x.why?`<div class="hl">픽이 아닌 이유: ${esc(x.why)}</div>`:''}
+     ${x.past?`<div class="hl">과거 4년 ${x.past.kind==='통과'?'기준을 통과한':'같은 이유로 빠진'} 시작 100번 중 ${x.past.big}번이 +20%를 넘겼고, 깨질 때까지 들면 평균 ${pct(x.past.avg,0)}</div>`:''}</div>
+     <div class="hr ${x.chg>0?'up':x.chg<0?'dn':''}">${pct(x.chg,1)}<small>오늘</small></div></li>`;
+  const part=([t,l],i)=>!l.length?'':`<div class="gh">${t} ${l.length}</div><ul>${(goAll[i]?l:l.slice(0,5)).map(l===T?sRow:row).join('')}</ul>
    ${l.length>5?`<button type="button" class="gb" data-goall="${i}">${goAll[i]?'5개만 보기':`${l.length}개 모두 보기`}</button>`:''}`;
-  return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>이어지는 추세 ${live.length}</b><span class="sum">진행 ${live.filter(x=>x.state==='진행').length} · 쉬는 중 ${live.filter(x=>x.state!=='진행').length}</span></summary>
+  return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>이어지는 추세 ${live.length}</b><span class="sum">${T.length?`오늘 시작 ${T.length} · `:''}진행 ${live.filter(x=>x.state==='진행').length} · 쉬는 중 ${live.filter(x=>x.state!=='진행').length}</span></summary>
    <p>돌파나 급등으로 시작한 추세를 깨질 때까지 계속 보여줘요. 종가가 추세 기준 저점(마지막으로 확인된 저점) 아래로 내려가야 끝나고, 10일선을 깨거나 거래량이 마르는 건 쉬는 것으로 봐요. 픽에서 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요. 추세가 깨진 종목은 빠지니 실제보다 좋아 보일 수 있어요.</p>${G.map(part).join('')}</details>`}
 function cand(){return goingBox()+candList()}
 function candList(){const G=candGroups();
@@ -879,7 +885,7 @@ function snapLoad(){const need=snapNeed().filter(d=>SN[d]===undefined);if(!need.
   need.forEach(d=>{SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine'&&snapNeed().every(z=>SN[z]!==null))render()})});return true}
 function inReport(c){for(const [k,s] of [['picks','P'],['watch','W'],['below','B'],['near','N']]){const p=(R[k]||[]).find(x=>x.code===c);if(p)return{close:p.close,st:s}}return null}
 function mSeries(w){const pts=[];
-  for(const d of snapNeed().slice().reverse()){const r=SN[d]&&SN[d].c&&SN[d].c[w.code];if(d>=w.added&&r)pts.push({d,c:r[1],st:r[3],why:r[4]})}
+  for(const d of snapNeed().slice().reverse()){const r=SN[d]&&SN[d].c&&SN[d].c[w.code];if(d>=w.added&&r)pts.push({d,c:r[1],st:r[3],why:r[4],tr:r[5]})}
   if(!pts.length||pts[0].d!==w.added)pts.unshift({d:w.added,c:w.px,st:w.st,why:''});
   if(pts.length===1&&R.date>w.added){const q=inReport(w.code);if(q)pts.push({d:R.date,c:q.close,st:q.st,why:''})}
   return pts}
@@ -917,7 +923,7 @@ function mineView(){const loading=snapLoad();histLoad();
     <div class="sub">${dots(w.code,md(w.added)+' 담음 '+f(w.px)+'원',MST[w.st]??'-')}</div></div>
    <div class="r"><b>${f(now.c)}</b><br><span class="${r>0?'up':r<0?'dn':''}">${pct(r)}</span></div>
    ${mChart(w,pts)}${HI?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 16:47) 뒤부터 그려져요.'}</p>`}
-   <div class="hist">지금 <span class="stp ${now.st}">${MST[now.st]??'-'}</span>${pts.length>1?` · 담은 뒤 최고 ${pct(hi)} · 최저 ${pct(lo)} · ${pts.length-1}거래일`:' · 다음 스캔부터 따라가요'}${tr.length?`<br>변화: ${tr.slice(-4).join(' → ')}`:''}</div></div>`}).join('')}</div>
+   <div class="hist">지금 <span class="stp ${now.st}">${now.tr&&now.st===''?'추세 이어짐':MST[now.st]??'-'}</span>${now.tr?` · ${now.tr[1]?`추세 ${now.tr[1]}일째 (${esc(now.tr[0])}, 시작 대비 ${pct(now.tr[2],1)})`:'오늘 추세 시작'}`:''}${pts.length>1?` · 담은 뒤 최고 ${pct(hi)} · 최저 ${pct(lo)} · ${pts.length-1}거래일`:' · 다음 스캔부터 따라가요'}${tr.length?`<br>변화: ${tr.slice(-4).join(' → ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
   <p class="note">이 기기에만 저장돼요 (폰·PC 따로). 기기를 바꾸기 전에 내보내기로 복사해 두세요. ★를 누르면 빠져요.</p>`}
 function bindMine(){
@@ -1038,6 +1044,10 @@ function gStock(s){const tag=s.st?`<span class="grp g-${s.st==='P'?'W':s.st}">${
     <div class="sub">${dots(s.code,'RS '+(s.rs??'-'),'템플릿 '+s.tt+'/8','고점 '+pct(s.hi52,1))}</div></div>
     <div class="r"><b>${f(s.close)}</b><br><span class="${s.chg>0?'up':s.chg<0?'dn':''}">${pct(s.chg)}</span></div></div></summary>
    <div class="gdet">${detBody(s)}</div></details>`}
+function trLine(c){const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남'),t=(R.started||[]).find(x=>x.code===c),h=(R.holding||[]).find(x=>x.code===c);
+  const li=(l,v)=>`<div class="it">${mark(null)}<div class="lb">${l}</div><div class="vl">${v}</div></div>`;
+  return (g?li('이어지는 추세',`${md(g.date)} ${esc(g.setup)} 시작 · ${g.days}일째 · ${pct(g.gain,1)} · ${g.state}${g.vol?` · 거래량 ${g.vol}`:''} · 기준 저점 ${f(g.base)}`):t?li('이어지는 추세',`오늘 시작 (${esc(t.setup)}) · 기준 저점 ${f(t.base)}`):'')
+   +(h?li('이어지는 픽',`${md(h.pick_date)} 픽 · ${esc(h.state)}${h.ret!=null?` · ${pct(h.ret,1)}`:''} · 손절 ${f(h.stop)}`):'')}
 function detBody(s){return `<div class="gchart"></div>    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
     <section class="sec"><h3>위치·흐름</h3>
      <div class="it">${mark(null)}<div class="lb">이평 대비</div><div class="vl">${['10','20','50','150','200'].map(k=>`${k}일 ${pct(s.ma[k],1)}`).join(' · ')}</div></div>
@@ -1045,6 +1055,7 @@ function detBody(s){return `<div class="gchart"></div>    <section class="sec"><
      <div class="it">${mark(null)}<div class="lb">수익률</div><div class="vl">1개월 ${pct(s.r1m,1)} · 3개월 ${pct(s.r3m,1)}</div></div>
      <div class="it">${mark(null)}<div class="lb">거래량·변동성</div><div class="vl">오늘 거래량 50일 평균의 ${s.vol??'-'}배 · 거래대금 ${big(s.value_eok)} · ADR ${s.adr}%${s.mcap_eok?` · 시총 ${big(s.mcap_eok)}`:''}</div></div>
      <div class="it">${mark(s.st?(s.st==='B'?false:true):null)}<div class="lb">스캔 상태</div><div class="vl">${s.st?STN[s.st]+(s.st==='B'?' (셋업 모양은 있지만 1.3 기준에 걸림, 매수 대상 아님)':''):'목록 밖'+(s.why?` · ${esc(s.why)}`:'')}</div></div>
+     ${trLine(s.code)}
     </section>`}
 function gChart(d){histChart(d.querySelector('.gchart'),d.dataset.code)}
 function histChart(el,code){if(!el||el.dataset.done)return;
