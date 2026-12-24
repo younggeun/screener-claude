@@ -44,6 +44,10 @@ def main() -> None:
     with ThreadPoolExecutor(8) as ex:
         res = list(ex.map(one, codes))
     ok = [d for _, d, _ in res if not isinstance(d, str) and not d.empty]
+    size = len(gzip.compress(pickle.dumps(ok), 6))        # 지금 묶음과 같은 저장 방식의 크기
+    rows = sum(map(len, ok))
+    print("DEP| 용량: 표본", rows, "봉", round(size / 1e6, 1), "MB → 전체", len(have), "종목", round(size / len(ok) * len(have) / 1e6), "MB,",
+          "지금 묶음", round(Path(sys.argv[1]).stat().st_size / 1e6), "MB")
     y = Counter(d.index[0].year for d in ok)
     print("DEP| 표본", len(ok), "/ 200", f"{time.time() - t:.0f}초", "시작 연도", dict(sorted(y.items())))
     for yr in range(2000, 2023, 2):
