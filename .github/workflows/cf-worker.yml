@@ -1,4 +1,4 @@
-# Cloudflare Worker(screener-cron) 배포: 예약 실행(10분마다 Render 깨우기, 평일 16:47 스캔 요청).
+# Cloudflare Worker(screener-cron) 배포: 예약 실행(10분마다 Render 깨우기, 평일 18:10 스캔 요청).
 # GH_DISPATCH_TOKEN 은 저장소 시크릿에서 Worker 시크릿으로 옮겨 넣음 (값은 로그에 안 나옴).
 name: cf-worker
 on:
@@ -38,7 +38,7 @@ jobs:
       - name: 스캔 요청용 토큰 넣기
         working-directory: cloudflare/worker
         run: |
-          if [ -z "$GH_DISPATCH_TOKEN" ]; then echo "::warning::GH_DISPATCH_TOKEN 시크릿 없음 → 16:47 스캔 요청은 건너뜀 (Render 깨우기만 동작)"; exit 0; fi
+          if [ -z "$GH_DISPATCH_TOKEN" ]; then echo "::warning::GH_DISPATCH_TOKEN 시크릿 없음 → 18:10 스캔 요청은 건너뜀 (Render 깨우기만 동작)"; exit 0; fi
           printf '%s' "$GH_DISPATCH_TOKEN" | npx -y wrangler@3 secret put GH_DISPATCH_TOKEN
       - name: 토큰이 스캔 워크플로를 부를 수 있는지 확인 (실행은 안 함)
         run: |

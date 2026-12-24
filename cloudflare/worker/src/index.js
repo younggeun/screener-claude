@@ -1,4 +1,4 @@
-// 예약 실행: 10분마다 Render 깨우기, 평일 16:47 KST 야간 스캔 실행 요청 (17:47 예비).
+// 예약 실행: 10분마다 Render 깨우기, 평일 18:10 KST 야간 스캔 실행 요청 (19:10 예비).
 // GitHub 호출은 정해진 워크플로 한 개의 workflow_dispatch(POST) 하나뿐.
 
 async function ping(env) {
@@ -26,7 +26,7 @@ async function dispatchScan(env) {
 
 export default {
   async scheduled(event, env, ctx) {
-    if (event.cron.startsWith("47 ")) ctx.waitUntil(dispatchScan(env));   // 16:47 본 요청, 17:47 예비
+    if (event.cron.startsWith("10 ")) ctx.waitUntil(dispatchScan(env));   // 18:10 본 요청, 19:10 예비
     else ctx.waitUntil(ping(env));
   },
 };

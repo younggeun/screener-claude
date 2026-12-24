@@ -26,9 +26,9 @@ def test_market_hours_have_no_scan_day():
 
 
 def test_wait_until_trigger():
-    assert wait_seconds(at(2026, 12, 18, 16, 18)) == 29 * 60          # 16:18에 온 예약 → 16:47까지 대기
-    assert wait_seconds(at(2026, 12, 18, 11, 17)) == 5 * 3600 + 30 * 60
-    assert wait_seconds(at(2026, 12, 18, 11, 16)) == -1                # 6시간 한도에 안 들어감
-    assert wait_seconds(at(2026, 12, 18, 16, 47)) == 0                 # 이미 지남 → 바로 부름
+    assert wait_seconds(at(2026, 12, 18, 17, 41)) == 29 * 60          # 17:41에 온 예약 → 18:10까지 대기
+    assert wait_seconds(at(2026, 12, 18, 12, 40)) == 5 * 3600 + 30 * 60
+    assert wait_seconds(at(2026, 12, 18, 12, 39)) == -1                # 6시간 한도에 안 들어감
+    assert wait_seconds(at(2026, 12, 18, 18, 10)) == 0                 # 이미 지남 → 바로 부름
     assert wait_seconds(at(2026, 12, 18, 22, 0)) == 0
     assert wait_seconds(at(2026, 12, 19, 14, 0)) == 0                  # 토요일

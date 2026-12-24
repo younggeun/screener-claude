@@ -3,8 +3,8 @@
 name: nightly-scan
 on:
   schedule:
-    # 16:47 KST 제시간 실행은 Cloudflare Worker(cloudflare/worker)가 workflow_dispatch(auto)로 부름 (17:47 Worker 예비). 아래 둘은 GitHub 쪽 예비
-    - cron: "15 9 * * 1-5"   # 18:15 KST 예비: 16:47 실행이 빠졌을 때만 실제로 돎
+    # 18:10 KST 제시간 실행은 Cloudflare Worker(cloudflare/worker)가 workflow_dispatch(auto)로 부름 (19:10 Worker 예비). 아래 둘은 GitHub 쪽 예비
+    - cron: "40 10 * * 1-5"  # 19:40 KST 예비: 18:10 실행이 빠졌을 때만 실제로 돎
     - cron: "30 11 * * 1-5"  # 20:30 KST 예비
   workflow_dispatch:
     inputs:
@@ -22,7 +22,7 @@ concurrency: { group: nightly-scan, cancel-in-progress: false }
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
+    timeout-minutes: 130   # 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -100,5 +100,5 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           h=$(TZ=Asia/Seoul date +%H%M)
-          if [ "$h" -lt 2000 ]; then next="예비 실행(18:15·20:30 KST)이 다시 시도해요."; else next="오늘 예비 실행도 끝났어요."; fi
+          if [ "$h" -lt 2000 ]; then next="예비 실행(19:40·20:30 KST)이 다시 시도해요."; else next="오늘 예비 실행도 끝났어요."; fi
           python -m screener.telegram missing --site site --why "스캔 작업이 실패했어요 ($(TZ=Asia/Seoul date +%H:%M) 실행). $next" || true

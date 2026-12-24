@@ -5,7 +5,7 @@ GitHub 예약 실행은 몇 시간씩 늦게 와서 자정을 넘기기도 한�
 - 09:00 전: 직전 평일 장 (늦게 온 예약도 전날 장을 스캔)
 - 그 사이(장중): 없음 → 스캔하지 않음 (오늘 봉이 아직 안 끝남)
 `python -m screener.day` 는 스캔 날짜를, 장중이면 오늘 날짜를 찍는다 (워크플로 셸용).
-`python -m screener.day wait` 는 '깨우기' 작업이 16:47까지 기다릴 초를 찍는다 (-1: 너무 일러 못 기다림, 0: 이미 지남).
+`python -m screener.day wait` 는 '깨우기' 작업이 18:10까지 기다릴 초를 찍는다 (-1: 너무 일러 못 기다림, 0: 이미 지남).
 """
 from __future__ import annotations
 
@@ -29,12 +29,12 @@ def scan_day(now: datetime | None = None) -> date | None:
     return None
 
 
-TRIGGER = time(16, 47)          # 깨우기 작업이 스캔을 부르는 시각 (종가 확정 1시간여 뒤)
+TRIGGER = time(18, 10)          # 깨우기 작업이 스캔을 부르는 시각 (시간외 거래가 18:00에 끝난 뒤)
 MAX_WAIT = 5 * 3600 + 30 * 60   # GitHub 작업 한도 6시간 안에서 기다릴 수 있는 최대 (여유 30분)
 
 
 def wait_seconds(now: datetime | None = None) -> int:
-    """평일 16:47까지 남은 초. 16:47이 지났거나 주말이면 0, 5시간 30분보다 멀면 -1."""
+    """평일 18:10까지 남은 초. 18:10이 지났거나 주말이면 0, 5시간 30분보다 멀면 -1."""
     now = (now or datetime.now(KST)).astimezone(KST)
     if now.weekday() >= 5:
         return 0
