@@ -1,9 +1,6 @@
 # 추세 시작 측정 (연구용, 게시 없음). 기준은 research/trend-start-2026-12/README.md. 네이버 일봉만 (한투 호출 없음).
 name: trend-start
 on:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/trend-start.yml"]
   workflow_dispatch:
 permissions:
   contents: read

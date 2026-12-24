@@ -109,6 +109,26 @@ def _pct(x) -> str:
     return f"{x:g}%" if isinstance(x, (int, float)) else f"{x}%"
 
 
+def held_note(rep: dict, code: str) -> str:
+    """오늘 픽이 앞선 픽과 겹칠 때의 안내 (사이트 heldNote 와 같은 문구). 겹치지 않으면 빈 문자열."""
+    h = next((h for h in rep.get("holding") or [] if h["code"] == code), None)
+    p = next((p for p in rep.get("picks") or [] if p["code"] == code), None)
+    if not h or not p:
+        return ""
+    day, st = _md(h["pick_date"]), h["state"]
+    if st == "내일 매도":
+        e = (p.get("risk") or {}).get("entry")
+        again = f"새로 사는 건 {_w(e)}원을 돌파할 때만" if p.get("action") == "대기" and e else "오늘 픽과 신호가 엇갈리니 확인 필요"
+        return f"{day} 픽을 들고 있다면 다음 거래일 시가 매도 (종가 10일선 아래) · {again}"
+    if st == "유지":
+        return f"{day} 픽으로 이미 이어지는 중 · 더 사라는 뜻은 아님"
+    if st == "진입 대기":
+        return f"{day}부터 돌파 대기 중"
+    if st in ("손절", "매도 완료", "미진입"):
+        return f"{day} 픽은 {'사지 못하고' if st == '미진입' else st + '로'} 끝남 · 오늘 새로 나온 픽"
+    return ""
+
+
 def holding_lines(rep: dict) -> list[str]:
     """이어지는 픽 (앞선 날 픽 중 손절·10일선 이탈 전): 요약 한 줄 + 팔 것·오늘 끝난 것 이름."""
     hs = rep.get("holding") or []
@@ -206,6 +226,9 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
             lines.append(f"   진입 {_w(p['entry'])} · 손절 {_w(p['stop'])}"
                          + (f" ({_e(p['stop_basis'])})" if "ATR" in (p.get("stop_basis") or "") else "")
                          + (f" · 청산 10일선 {_w(p['exit_ma10'])} 아래" if p.get("exit_ma10") is not None else ""))
+            note = held_note(rep, p["code"])
+            if note:
+                lines.append("   ↪ " + _e(note))
             extra = []
             if p.get("sector_tier"):
                 extra.append(f"{_e(p['sector'])} {_e(p['sector_tier'])}")

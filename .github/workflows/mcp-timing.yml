@@ -1,10 +1,7 @@
-# 측정 전용: MCP 도구 응답 시간 (Render와 같은 Docker 빌드, 처음·두 번째 호출). 토큰 1회 발급.
+# 측정 전용: MCP 도구 응답 시간 (Render와 같은 Docker 빌드, 처음·두 번째 호출). 토큰 1회 발급 → 손으로만 실행 (푸시로 돌리지 않음).
 name: mcp-timing
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/kind-planck-nxh4ot]
-    paths: [.github/workflows/mcp-timing.yml, kis_mcp/**, kis/client.py]
 concurrency: { group: nightly-scan, cancel-in-progress: false }   # 실제 스캔과 겹치지 않게
 jobs:
   mcp:

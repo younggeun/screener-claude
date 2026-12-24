@@ -152,3 +152,14 @@ def test_telegram_lead_groups_replace_sectors():
                       {"name": "철강", "rank": 30, "of": 44, "tier": "약세", "rs_med": 20, "above50": 10, "counts": {}}]}
     t = telegram_text(rep, {"KOSPI": {}}, "", grp)
     assert "주도 그룹" in t and "소프트웨어" in t and "↑5" in t and "관심 2" in t and "철강" not in t and "주도 업종" not in t
+
+
+def test_held_note_explains_overlap_between_today_pick_and_earlier_pick():
+    from kis import brief
+    def note(state, action):
+        rep = {"picks": [{"code": "a", "action": action, "risk": {"entry": 361000}}], "holding": [{"code": "a", "state": state, "pick_date": "2026-12-22"}]}
+        return brief.held_note(rep, "a")
+    assert note("내일 매도", "대기") == "12/22 픽을 들고 있다면 다음 거래일 시가 매도 (종가 10일선 아래) · 새로 사는 건 361,000원을 돌파할 때만"
+    assert "엇갈리니" in note("내일 매도", "눌림") and "더 사라는 뜻은 아님" in note("유지", "눌림")
+    assert note("손절", "눌림") == "12/22 픽은 손절로 끝남 · 오늘 새로 나온 픽" and note("진입 대기", "대기") == "12/22부터 돌파 대기 중"
+    assert brief.held_note({"picks": [{"code": "a"}]}, "a") == ""

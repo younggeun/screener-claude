@@ -1,9 +1,6 @@
 # 추세 안 짧은 눌림 측정 (연구용, 게시 없음). 기준은 research/trend-pullback-2026-12/README.md. 네이버 일봉만 (한투 호출 없음).
 name: trend-lab
 on:
-  push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/trend-lab.yml"]
   workflow_dispatch:
 permissions:
   contents: read
