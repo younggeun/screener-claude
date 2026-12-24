@@ -847,7 +847,7 @@ function goingBox(){const L=R.going;if(!L||!L.length)return'';
      ${x.why?`<div class="hl">당시 빠진 이유: ${esc(x.why)}</div>`:x.was?`<div class="hl">당시 ${esc(x.was)}</div>`:''}</div>
      <div class="hr up">${pct(x.gain,1)}<small>돌파선 대비</small></div></li>`;
   return `<details class="since hold" id="going"${goOpen?' open':''}><summary><b>돌파 후 지속 ${L.length}</b><span class="sum">${n?`10일선 눌림 ${n}`:'지켜보기'}</span></summary>
-   <p>최근 20거래일 안에 돌파한 뒤 종가가 돌파선을 계속 지키고 있고, 지금 10일선 위인 종목이에요. 픽 기준에 걸려 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요.</p><ul>${S.map(row).join('')}</ul>
+   <p>최근 20거래일 안에 돌파한 뒤 종가가 돌파선을 계속 지키고 있고, 지금 10일선 위인 종목이에요. 픽 기준에 걸려 빠졌던 종목도 들어가요. 지켜보는 목록이고 사라는 신호는 아니에요. 돌파선이 깨진 종목은 빠지니 돌파하면 다 오르는 것처럼 보일 수 있어요.</p><ul>${S.map(row).join('')}</ul>
    ${L.length>10?`<button type="button" class="lnk" data-goall>${goAll?'10개만 보기':`${L.length}개 모두 보기`}</button>`:''}</details>`}
 function cand(){return goingBox()+candList()}
 function candList(){const G=candGroups();
