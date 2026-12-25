@@ -3,6 +3,7 @@
 name: cand-wide
 on:
   workflow_dispatch:
+  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/wide_preview.py] }
 permissions:
   contents: read
 jobs:
@@ -21,4 +22,5 @@ jobs:
         with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
       - run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
-          python -m tools.cand_wide
+          git fetch --depth 1 origin cand-list && git checkout FETCH_HEAD -- screener/wide.py
+          python -m tools.wide_preview
