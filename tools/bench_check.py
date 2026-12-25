@@ -23,14 +23,8 @@ from .vcp_prob_lab import PERIODS, ride, stairs
 CHIP = ("005930", "000660")
 
 
-def main() -> None:
-    raw = pickle.load(gzip.open("bars11/bars11y.pkl.gz", "rb"))
-    u = data.universe()
-    mk = dict(zip(u["code"], u["market"]))
-    codes = [k for k in raw if k in mk]
-    ks = data.ohlcv("KOSPI", 3000)[["open", "close"]].astype(float)
-    days = ks.index
-    f = {x: pd.DataFrame({k: raw[k][x].astype(float) for k in codes}).reindex(days) for x in ("open", "close", "volume")}
+def bench(f: dict, codes: list, mk: dict, u: pd.DataFrame, ks: pd.DataFrame) -> tuple[dict, pd.DataFrame, pd.Series, pd.Series, pd.DataFrame]:
+    """비교 대상마다 (시가 기준 누적, 종가 기준 누적). 뒤는 연도별 출력에 쓰는 중간값과 거래대금 통과표 (하루 전 기준)."""
     c, o = f["close"].ffill(limit=30), f["open"].where(f["open"] > 0)
     floor = pd.Series({k: C.LIQ_KOSPI if mk[k] == "KOSPI" else C.LIQ_KOSDAQ for k in codes})
     liq = ((f["close"] * f["volume"]).rolling(20, min_periods=20).mean().ge(floor, axis=1) & (f["close"].notna().cumsum() >= C.MIN_CANDLES)).shift(1, fill_value=False)
@@ -48,6 +42,18 @@ def main() -> None:
         cl = ((1 + n) * (1 + d)).cumprod()
         return (cl.shift(1, fill_value=1.) * (1 + n)).to_numpy(), cl.to_numpy()
     B = {"코스피": (ks["open"].to_numpy(), ks["close"].to_numpy()), "코스피 다시 만든 것": two(W * kospi.astype(float)), "반도체 둘 뺀 코스피": two(W * ex.astype(float)), "평균 종목": two(liq.astype(float))}
+    return B, W, kospi, floor, liq
+
+
+def main() -> None:
+    raw = pickle.load(gzip.open("bars11/bars11y.pkl.gz", "rb"))
+    u = data.universe()
+    mk = dict(zip(u["code"], u["market"]))
+    codes = [k for k in raw if k in mk]
+    ks = data.ohlcv("KOSPI", 3000)[["open", "close"]].astype(float)
+    days = ks.index
+    f = {x: pd.DataFrame({k: raw[k][x].astype(float) for k in codes}).reindex(days) for x in ("open", "close", "volume")}
+    B, W, kospi, floor, _ = bench(f, codes, mk, u, ks)
     y = days.year.astype(str)
     for n, (_, cl) in B.items():
         s = pd.Series(cl, index=days)
