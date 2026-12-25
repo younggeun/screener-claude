@@ -2,7 +2,6 @@
 name: flow-fill
 on:
   workflow_dispatch:
-  push: { branches: [flow-fill], paths: [.github/workflows/flow-fill.yml] }
 permissions:
   contents: write
 concurrency: { group: nightly-scan, cancel-in-progress: false }
