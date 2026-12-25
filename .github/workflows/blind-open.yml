@@ -3,7 +3,6 @@
 name: blind-open
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/blind_open.py] }
 permissions:
   contents: read
 jobs:
