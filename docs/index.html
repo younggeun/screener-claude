@@ -867,7 +867,7 @@ function picks(){return picksToday()+(hasFlow()&&R.watch.length?`<section class=
 const WS=[['오늘 돌파','up'],['뚫기 직전','dn'],['지지 중','ok'],['뚫었다 밀림','cau']];
 let WB,wNew=false;const wdOpen={'오늘 돌파':true,'뚫기 직전':true};
 function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc)})})}
-function wCandle(code){const x=(R.wide||[]).concat(R.strong||[]).find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
+function wCandle(code){const x=[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
   const W=180,H=84,w=W/B.length,hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
@@ -884,7 +884,7 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
    <p>한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
    <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
-   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}${!wNew&&(R.strong||[]).length?`<details class="wg w-st" data-wst="강한 종목"${wdOpen['강한 종목']?' open':''}><summary><b>강한 종목 ${R.strong.length}</b></summary><p>시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.</p><ul>${R.strong.map(row).join('')}</ul></details>`:''}</section>`}
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${l.map(row).join('')}</ul></details>`:'').join('')}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}

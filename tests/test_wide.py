@@ -37,8 +37,8 @@ def test_build(tmp_path):
             "5": df(tuple(q[:-1] for q in make(13000, 14000)))}
     live["5"].index = pd.bdate_range(end="2026-12-23", periods=len(live["5"]))
     meta = {k: {"name": "종목" + k, "market": "KOSDAQ"} for k in live}
-    rows, more, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"}, ["4", "1", "5"])
-    assert [x["code"] for x in more] == ["4"] and not more[0]["new"] and len(bars["4"]) == wide.BARS   # 흐름에 있거나 봉이 없는 종목은 뺌
+    rows, more, thin, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"}, ["4", "1", "5"])
+    assert [x["code"] for x in more] == ["4"] and not more[0]["new"] and len(bars["4"]) == wide.BARS and not thin   # 흐름에 있거나 봉이 없는 종목은 뺌
     assert [(x["code"], x["st"]) for x in rows] == [("2", "오늘 돌파"), ("3", "뚫기 직전"), ("1", "지지 중")]
     assert rows[2]["group"] == "기계" and rows[0]["sup"] is None and rows[0]["top"] == 15030
     assert not any(x["new"] for x in rows[1:])                  # 어제도 있던 종목
@@ -69,3 +69,12 @@ def test_wall():
     x = make(13000, 14000)
     x[0][-wide.YEAR - 1] = 30000                                # 1년보다 오래된 고점은 안 봄
     assert wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0][0]["wall"] is None
+
+
+def test_thin():
+    x = make(13000, 14000)
+    d = {k: df((*x[:3], x[3] * m)) for k, m in (("1", 1), ("2", .11), ("3", .08), ("4", .04), ("5", .11))}   # 거래대금만 다름
+    meta = {k: {"name": k, "market": "KOSDAQ"} for k in d}
+    rows, more, thin, bars = wide.build(d, meta, "2026-12-24", {}, ["5"])
+    assert [r["code"] for r in rows] == ["1"] and [r["code"] for r in more] == ["5"]
+    assert [r["code"] for r in thin] == ["2", "3"] and all(15 <= r["value_eok"] < 30 for r in thin) and "2" in bars and "4" not in bars

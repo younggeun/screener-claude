@@ -18,6 +18,7 @@ from . import config as C
 RUN_UP, RUN_DAYS, RUN_VOL = .30, 40, 0.        # 40일 안에 30% 넘게 오름. 거래량 배수(앞 50일 대비)는 안 봄: 조용히 오르는 종목이 빠져서 1.5배 조건을 없앰
 BACK, FAR, LOOK = .60, .15, 60                 # 오른 폭의 60% 넘게 토하면 뺌 · 60일 고점에서 15% 안
 NEAR, SUP_FAR = .05, .15                       # 뚫기 직전 · 이보다 먼 지지는 '가까운 지지 없음'
+THIN = 15e8                                    # 거래 적은 종목: 흐름 모양은 맞는데 20일 평균 거래대금이 기준에 모자란 것, 이 값까지
 YEAR, SAME = 250, .02                          # 1년 최고가 표시. 뚫을 자리와 2% 안이면 같은 자리로 봄
 SW, BARS, MIN = 5, 90, 260
 ST = ("오늘 돌파", "뚫기 직전", "지지 중", "뚫었다 밀림")
@@ -74,21 +75,22 @@ def wall(h: np.ndarray, top: float, close: float) -> float | None:
     return y if y > top * (1 + SAME) and y > close else None
 
 
-def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) -> tuple[list[dict], list[dict], dict]:
-    """(흐름, 강한 종목 = near 중 흐름에 없는 것을 받은 순서대로, 작은 차트용 90일 봉)."""
-    rows, more, bars = [], {}, {}
+def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) -> tuple[list[dict], list[dict], list[dict], dict]:
+    """(흐름, 강한 종목 = near 중 흐름에 없는 것을 받은 순서대로, 거래 적은 종목 = 대금 큰 순, 작은 차트용 90일 봉)."""
+    rows, more, thin, bars = [], {}, [], {}
     for k, d in live.items():
         d = d[(d["high"] > 0) & (d["low"] > 0) & (d["volume"] > 0)]
         if len(d) < MIN or d.index[-1] != pd.Timestamp(date):
             continue
         h, lo, c, v = (d[z].to_numpy(float) for z in ("high", "low", "close", "volume"))
         val, floor = c * v, C.LIQ_KOSPI if meta[k]["market"] == "KOSPI" else C.LIQ_KOSDAQ
-        if val[-20:].mean() < floor and k not in near:
+        vm = val[-20:].mean()
+        if vm < min(THIN, floor) and k not in near:
             continue
         r = flags(h, lo, c, v, 2)
         on = r["on"].to_numpy(bool)
-        flow = bool(on[-1]) and val[-20:].mean() >= floor
-        if not flow and k not in near:
+        flow = bool(on[-1]) and vm >= floor
+        if not on[-1] and k not in near:
             continue
         top = float(h[-LOOK - 1:-1].max())                      # 어제까지의 고점
         st = ST[0] if c[-1] > top else ST[3] if h[-1] > top else ST[1] if c[-1] >= top * (1 - NEAR) else ST[2]
@@ -97,14 +99,16 @@ def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) 
         s = s if s and s[0] <= c[-1] else None                  # 강한 종목은 50일선 아래일 수도 있음
         x = {"code": k, "name": meta[k]["name"], "market": meta[k]["market"], "st": st, "top": round(top), "wall": round(w) if w else None,
                      "sup": round(s[0]) if s else None, "why": s[1] if s else "", "close": round(float(c[-1])),
-                     "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(val[-20:].mean() / 1e8),
+                     "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(vm / 1e8),
                      "group": gname.get(k, ""), "new": bool(not on[-2] or val[-21:-1].mean() < floor)}
         if flow:
             rows.append(x)
-        else:
+        elif k in near:
             more[k] = x | {"new": False}
+        else:
+            thin.append(x | {"new": False})
         bars[k] = d[["open", "high", "low", "close"]].iloc[-BARS:].round().astype(int).to_numpy().tolist()
-    return sorted(rows, key=lambda x: (ST.index(x["st"]), -x["value_eok"])), [more[k] for k in near if k in more], bars
+    return sorted(rows, key=lambda x: (ST.index(x["st"]), -x["value_eok"])), [more[k] for k in near if k in more], sorted(thin, key=lambda x: -x["value_eok"]), bars
 
 
 def write(out: Path, date: str, bars: dict) -> None:
