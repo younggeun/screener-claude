@@ -27,7 +27,7 @@ def web(code: str, page: int) -> tuple[pd.DataFrame, int]:
 
 
 def main() -> None:
-    for c in CODES:
+    for c in []:                                          # 웹 화면은 읽을 도구(html5lib)가 없고 API 로 충분
         try:
             t0 = time.time()
             a, last = web(c, 1)
@@ -44,18 +44,18 @@ def main() -> None:
                 print("FLOW|", c, "API", d or "최근", len(r), json.dumps(r[0], ensure_ascii=False)[:420] if r else "없음", "...", r[-1].get("bizdate") if r else "")
             except Exception as e:  # noqa: BLE001
                 print("FLOW|", c, "API", d, "실패", repr(e)[:140])
-    for page in (50, 100, 150, 200):                          # 옛날 쪽을 바로 열 수 있나 + 날짜가 빠지지 않나
-        try:
-            d, _ = web("000990", page)
-            v = d[["inst", "frgn"]].astype(str)
-            print("FLOW|", "000990 쪽", page, d["date"].iloc[0], "~", d["date"].iloc[-1], len(d), "줄, 0 또는 빈 줄", int((v.isin(["0", "0.0", "nan"])).all(axis=1).sum()))
-        except Exception as e:  # noqa: BLE001
-            print("FLOW| 쪽", page, repr(e)[:140])
+    ds = pd.bdate_range("2016-01-04", "2026-12-01", periods=300).strftime("%Y%m%d")
+    jobs = [(c, d) for c in ("000990", "138080", "033270") for d in ds]
+    f = lambda q: data._get(API.format(q[0]), {"pageSize": 20, "bizdate": q[1]}).json()  # noqa: E731
     t0 = time.time()
     with ThreadPoolExecutor(8) as ex:
-        ok = sum(len(x[0]) > 0 for x in ex.map(lambda p: web("005930", p), range(10, 58)))
-    print("FLOW| 속도: 48쪽 중", ok, "성공", f"{time.time() - t0:.1f}초")
-
+        res = list(ex.map(f, jobs))
+    n = [len(r) for r in res]
+    print("FLOW| 속도:", len(jobs), "번", f"{time.time() - t0:.0f}초, 20줄 다 온 비율", round(sum(x == 20 for x in n) / len(n), 3), "빈 답", n.count(0))
+    zero = sum(x["foreignerPureBuyQuant"] == "0" and x["organPureBuyQuant"] == "0" for r in res for x in r)
+    print("FLOW| 외국인·기관 둘 다 0 인 줄", round(zero / sum(n), 4))
+    r = data._get(API.format("000990"), {"pageSize": 60, "bizdate": "20201217"}).json()
+    print("FLOW| 60줄 요청하면", len(r))
 
 if __name__ == "__main__":
     main()
