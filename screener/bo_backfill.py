@@ -70,7 +70,8 @@ def walk(code: str) -> list[tuple[str, list, list]]:
 
 
 def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | None = None,
-        pending: bool = False) -> dict:
+        pending: bool = False, until: str = "") -> dict:
+    """until: 이 날까지의 돌파만 (연구용 옛날 기간)."""
     t0 = time.time()
     index = {m: data.ohlcv(m, bars) for m in ("KOSPI", "KOSDAQ")}
     uni = data.universe()
@@ -82,6 +83,8 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
     days = index["KOSPI"].index
     test0 = days[-1 - B.FWD - 5] if pending else days[min(WARMUP, len(days) - 1)]
     test_days = days[days >= test0]
+    if until:
+        test_days = test_days[test_days <= pd.Timestamp(until)]
     P = panels(prices, meta, index, test_days)
     # 국면 상태(공격·주의·방어)까지: panels 는 비중만 주므로 같은 방식으로 다시
     close = pd.DataFrame({k: d["close"] for k, d in prices.items()}).reindex(days)
@@ -102,8 +105,11 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
         gm = {k: m["groups"].get(no, "") for k, no in m["stocks"].items()}
     except Exception as e:  # noqa: BLE001
         print(f"[bo_backfill] 그룹 지도 없음: {e!r}")
+    last = pd.Timestamp(max(skip)) if pending else days[-1 - B.FWD]
+    if until:
+        last = min(last, pd.Timestamp(until))
     G.update({"prices": prices, "meta": meta, "panels": P, "index": index, "test0": test0,
-              "last": pd.Timestamp(max(skip)) if pending else days[-1 - B.FWD], "pending": pending, "skip": skip, "reg": reg, "gname": gm})
+              "last": last, "pending": pending, "skip": skip, "reg": reg, "gname": gm})
     t1 = time.time()
     fs, os_ = defaultdict(list), defaultdict(list)
     with Pool(procs) as pool:
@@ -130,5 +136,6 @@ if __name__ == "__main__":
     ap.add_argument("--cache-dir", default="cache")
     ap.add_argument("--bars-cache", default="", help="긴 일봉 묶음 파일 (있으면 읽고 없으면 받아서 저장)")
     ap.add_argument("--pending", action="store_true", help="아직 20거래일이 안 지난 최근 빈 날의 재료만 채움")
+    ap.add_argument("--until", default="", help="이 날까지의 돌파만 (연구용)")
     a = ap.parse_args()
-    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir), Path(a.bars_cache) if a.bars_cache else None, a.pending)
+    run(Path(a.out), a.bars, a.procs, Path(a.cache_dir), Path(a.bars_cache) if a.bars_cache else None, a.pending, a.until)

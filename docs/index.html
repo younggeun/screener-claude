@@ -1278,7 +1278,8 @@ function boView(){
   return `<div class="sec bo"><h3>돌파 성적표 <span class="mute">(${md(BO.period[0])} ~ ${md(BO.period[1])} · 돌파 ${f(a.n)}건)</span></h3>
    <p class="mute" style="font-size:13px">픽 여부와 상관없이 돌파가 나온 모든 종목을 다음 날 시가에 샀다고 보고 20거래일 따라간 결과예요. 손절은 최대 8%, 비용 0.25% 뺌. <b>2R 먼저</b>가 손익분기 약 ${BE}%보다 높아야 남는 장사예요. 앞 → 뒤는 기간을 반으로 나눈 값(${md(BO.split)} 기준)으로, 둘 다 좋아야 믿을 만해요.</p>
    ${hd}${top}${fold}
-   <p class="mute" style="font-size:12.5px">과거분은 지금 상장 종목·네이버 일봉 기준이라 실제보다 조금 좋게 나올 수 있어요. 그룹 등급·픽 여부는 12/22 스캔부터 쌓여요. 같은 종목이 14일 안에 다시 돌파하면 한 번으로 셌어요.</p></div>`}
+   <p class="mute" style="font-size:12.5px">과거분은 지금 상장 종목·네이버 일봉 기준이라 실제보다 조금 좋게 나올 수 있어요. 그룹 등급·픽 여부는 12/22 스캔부터 쌓여요. 같은 종목이 14일 안에 다시 돌파하면 한 번으로 셌어요.</p>
+   <p class="note">최근 성적만 믿지 마세요. 거르기를 통과한 돌파를 모두 사서 10일선이 깨질 때 팔았다면 2016년~2022년 10월에는 한 번에 평균 −0.7%로 손실이었어요. 최근 4년의 이익은 모두 2025~26년에 나왔어요. 실적·수급까지 본 오늘 픽의 성적은 위 실제 승률로 확인해요.</p></div>`}
 
 function btSector(){
   if(BT===undefined){BT=null;j('backtest.json').then(x=>{BT=x}).catch(()=>{BT=false}).then(()=>{if(tab==='wr')render()});return''}

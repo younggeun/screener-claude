@@ -1,0 +1,51 @@
+# 2016~2022-10 안 본 기간 시험 (연구용, 게시 없음). 기준은 research/old-period-2026-12/README.md. 네이버 일봉만 (한투 호출 없음).
+# 일봉 11년치(bars11y-)와 그때의 돌파 장부(old11y-)는 Actions 캐시에만 둔다. 7일 안 쓰면 지워지고, 다시 돌리면 새로 받는다.
+name: old-period
+on:
+  workflow_dispatch:
+    inputs:
+      ma50: { type: boolean, default: false, description: '지수 50일선 시험만' }
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 11년치 일봉 복원
+        id: bars
+        uses: actions/cache/restore@v4
+        with: { path: bars11, key: bars11y-none, restore-keys: bars11y- }
+      - name: 옛날 장부 복원
+        id: old
+        uses: actions/cache/restore@v4
+        with: { path: old, key: old11y-none, restore-keys: old11y- }
+      - name: 일봉 받기 (처음 한 번)
+        if: ${{ !steps.bars.outputs.cache-matched-key }}
+        run: python -c "from pathlib import Path; from screener import data; data.bars_bundle(Path('bars11/bars11y.pkl.gz'), list(data.universe()['code']), 3000)"
+      - name: 일봉 저장
+        if: ${{ !steps.bars.outputs.cache-matched-key }}
+        uses: actions/cache/save@v4
+        with: { path: bars11, key: "bars11y-${{ github.run_id }}" }
+      - name: 옛날 장부 만들기 (처음 한 번)
+        if: ${{ !steps.old.outputs.cache-matched-key }}
+        run: |
+          python -m screener.bo_backfill --out old --bars 3000 --bars-cache bars11/bars11y.pkl.gz --until 2022-10-31
+          python -m screener.exit_backfill --out old --bars 3000 --bars-cache bars11/bars11y.pkl.gz
+      - name: 옛날 장부 저장
+        if: ${{ !steps.old.outputs.cache-matched-key }}
+        uses: actions/cache/save@v4
+        with: { path: old, key: "old11y-${{ github.run_id }}" }
+      - name: 측정 (후보 4가지)
+        if: ${{ !inputs.ma50 }}
+        run: python -m tools.old_period_lab --src old --bars-cache bars11/bars11y.pkl.gz
+      - name: 측정 (지수 50일선)
+        if: ${{ inputs.ma50 }}
+        run: |
+          git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
+          python -m tools.index_ma50_lab --src old --recent site

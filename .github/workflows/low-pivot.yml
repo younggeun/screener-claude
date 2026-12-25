@@ -1,0 +1,29 @@
+# 전고점 아래 작은 고점 피벗 단기 돌파 측정 (연구용, 게시 없음). 기준은 research/low-pivot-2026-12/README.md. 네이버 일봉만 (한투 호출 없음).
+name: low-pivot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 11년치 일봉 복원
+        id: bars
+        uses: actions/cache/restore@v4
+        with: { path: bars11, key: bars11y-none, restore-keys: bars11y- }
+      - name: 일봉 받기 (처음 한 번)
+        if: ${{ !steps.bars.outputs.cache-matched-key }}
+        run: python -c "from pathlib import Path; from screener import data; data.bars_bundle(Path('bars11/bars11y.pkl.gz'), list(data.universe()['code']), 3000)"
+      - name: 일봉 저장
+        if: ${{ !steps.bars.outputs.cache-matched-key }}
+        uses: actions/cache/save@v4
+        with: { path: bars11, key: "bars11y-${{ github.run_id }}" }
+      - name: 측정
+        run: python -m tools.low_pivot_lab --bars-cache bars11/bars11y.pkl.gz
