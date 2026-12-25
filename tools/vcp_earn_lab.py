@@ -32,7 +32,7 @@ def num(s: pd.Series) -> pd.Series:
 
 def quarters(d: pd.DataFrame) -> pd.DataFrame:
     """회사·분기마다 매출·영업이익과 1년 전 값, 분기 끝, 알게 된 날. 연결이 있으면 연결."""
-    d = d.copy()
+    d = d[d["account_nm"].isin(["매출액", "영업이익", "영업이익(손실)"])].copy()
     d["k"] = np.where(d["account_nm"] == "매출액", "rev", "op")
     for c in ("thstrm_amount", "thstrm_add_amount", "frmtrm_amount", "frmtrm_add_amount"):
         d[c] = num(d[c])

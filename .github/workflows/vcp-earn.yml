@@ -1,5 +1,5 @@
 # 정석 + 분기 이익 (연구용, 게시 없음). 기준은 research/vcp-2026-12 4단계. 한투 호출 없음
-# DART 를 해마다 따로 받아 캐시(dart-v1-해)에 둔다. 11년치 일봉·옛날 장부 캐시는 claude/kind-planck-nxh4ot 에 있다.
+# DART 를 해마다 따로 받아 캐시(dart-v2-해)에 둔다. 11년치 일봉·옛날 장부 캐시는 claude/kind-planck-nxh4ot 에 있다.
 name: vcp-earn
 on:
   workflow_dispatch:
@@ -10,13 +10,13 @@ jobs:
   dart:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { max-parallel: 6, fail-fast: false, matrix: { year: [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026] } }
+    strategy: { max-parallel: 6, fail-fast: false, matrix: { year: [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026] } }
     env: { SCREENER_SOURCE: naver }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         id: c
-        with: { path: dart, key: "dart-v1-${{ matrix.year }}" }
+        with: { path: dart, key: "dart-v2-${{ matrix.year }}" }
       - uses: actions/setup-python@v5
         if: steps.c.outputs.cache-hit != 'true'
         with: { python-version: "3.12", cache: pip }
@@ -24,7 +24,7 @@ jobs:
         env: { DART_API_KEY: "${{ secrets.DART_API_KEY }}" }
         run: pip install -q -r requirements.txt && python -m tools.dart_fetch ${{ matrix.year }}
       - uses: actions/upload-artifact@v4
-        with: { name: "dart-${{ matrix.year }}", path: dart, retention-days: 3 }
+        with: { name: "dart-${{ matrix.year }}", path: dart, retention-days: 30 }
   lab:
     needs: dart
     runs-on: ubuntu-latest

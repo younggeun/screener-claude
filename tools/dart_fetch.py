@@ -1,4 +1,4 @@
-"""DART 분기 매출·영업이익 받기 (연구용, 저장소에 안 넣음).  python -m tools.dart_fetch 2020 → dart/2020.csv.gz"""
+"""DART 분기 손익(매출·영업이익·세전이익·순이익) 받기 (연구용). 저장은 research/data/dart.  python -m tools.dart_fetch 2020 → dart/2020.csv.gz"""
 from __future__ import annotations
 
 import sys
@@ -12,7 +12,7 @@ from screener import data
 
 from .dart_depth import REP, corp_map, multi
 
-COLS = ["stock_code", "fs_div", "account_nm", "thstrm_dt", "thstrm_amount", "thstrm_add_amount", "frmtrm_amount", "frmtrm_add_amount", "rcept_no"]
+COLS = ["stock_code", "fs_div", "sj_div", "account_nm", "thstrm_dt", "thstrm_amount", "thstrm_add_amount", "frmtrm_amount", "frmtrm_add_amount", "rcept_no"]
 
 
 def main() -> None:
@@ -32,13 +32,14 @@ def main() -> None:
     with ThreadPoolExecutor(5) as ex:
         res = list(ex.map(one, jobs))
     bad = [st for st, d in res if d is None]
-    out = [d[d["account_nm"].isin(["매출액", "영업이익", "영업이익(손실)"])].reindex(columns=COLS).assign(year=year, q=q) for (q, _), (_, d) in zip(jobs, res) if d is not None and len(d)]
+    out = [d[d["sj_div"] == "IS"].reindex(columns=COLS).assign(year=year, q=q) for (q, _), (_, d) in zip(jobs, res) if d is not None and len(d)]
     x = pd.concat(out)
     print(f"DART|{year} 요청 {len(jobs)} {time.time() - t:.0f}초 실패 {bad} 줄 {len(x)} 회사", x.groupby("q")["stock_code"].nunique().to_dict())
     if bad:
         raise SystemExit("DART|못 받은 묶음이 있어 멈춤")
     Path("dart").mkdir(exist_ok=True)
-    x.to_csv(f"dart/{year}.csv.gz", index=False)
+    x.to_csv(f"dart/{year}.csv.gz", index=False, compression={"method": "gzip", "mtime": 1})
+    print(f"DART|{year} 항목", x["account_nm"].value_counts().head(12).to_dict())
 
 
 if __name__ == "__main__":
