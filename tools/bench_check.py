@@ -53,7 +53,7 @@ def main() -> None:
         s = pd.Series(cl, index=days)
         e = s.groupby(y).last()
         print("YEAR|" + n, json.dumps({k: round((e[k] / (e.shift(1)[k] if i else s.iloc[0]) - 1) * 100, 1) for i, k in enumerate(e.index)}, ensure_ascii=False))
-    print("YEAR|두 종목 비중", json.dumps({k: round(float(v), 2) for k, v in (W[list(CHIP)].sum(axis=1) / W * kospi.astype(float).sum(axis=1)).groupby(y).last().items()}))
+    print("YEAR|두 종목 비중", json.dumps({k: round(float(v), 2) for k, v in (W[list(CHIP)].sum(axis=1) / (W * kospi.astype(float)).sum(axis=1)).groupby(y).last().items()}))
     rows = [("정석", k, x["date"], np.nan) for k in codes for x in find_user(raw[k], float(floor[k]))]
     for src, last in (("old", "2022-10-31"), ("site", "2026-10-31")):
         rows += [("지금 방식", r.code, r.date, float(r.stop) / float(r.entry)) for r in passed(src, last).itertuples()]
