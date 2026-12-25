@@ -1,0 +1,98 @@
+"""흐름 (사이트 이름): 거래량이 붙으며 한번 크게 올랐고 아직 버티고 있는 종목 전부. 오늘 픽·관심·점수와 무관하고, 매수 신호가 아니다.
+
+테마·업종이 유망한지는 사용자가 보고 고른다. 여기서는 빠뜨리지 않게 뽑고, 뚫을 자리와 지지 자리만 표시한다.
+기준과 과거에 세어 본 결과: research/blind-2026-12 (크게 오른 종목의 약 36% 를 가기 전에 올림, 목록에 있다고 더 잘 오르는 것은 거의 아님)
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view as sw
+
+from . import config as C
+
+RUN_UP, RUN_DAYS, RUN_VOL = .30, 40, 1.5       # 40일 안에 30% 넘게 오름, 그동안 거래량은 그 앞 50일의 1.5배
+BACK, FAR, LOOK = .60, .15, 60                 # 오른 폭의 60% 넘게 토하면 뺌 · 60일 고점에서 15% 안
+NEAR, SUP_FAR = .05, .15                       # 뚫기 직전 · 이보다 먼 지지는 '가까운 지지 없음'
+SW, BARS, MIN = 5, 90, 260
+ST = ("오늘 돌파", "뚫기 직전", "지지 중", "뚫었다 밀림")
+
+
+def flags(h: np.ndarray, lo: np.ndarray, c: np.ndarray, v: np.ndarray, last: int | None = None) -> pd.DataFrame:
+    """날마다: on(목록에 오름), p(최근 60일 고점 위치), a(오르기 시작한 저점 위치). 그날까지의 값만 씀. last: 마지막 며칠만."""
+    n = len(c)
+    r = pd.DataFrame({"on": False, "p": -1, "a": -1}, index=range(n))
+    if n < MIN:
+        return r
+    i = np.arange(max(LOOK + RUN_DAYS + 50, n - (last or n)), n)
+    p = i - LOOK + 1 + sw(h, LOOK)[i - LOOK + 1].argmax(1)
+    a = p - RUN_DAYS + sw(lo, RUN_DAYS)[p - RUN_DAYS].argmin(1)
+    cs = np.r_[0, np.cumsum(v)]
+    run_v, old_v = (cs[p + 1] - cs[a]) / (p + 1 - a), (cs[a] - cs[a - 50]) / 50
+    low = np.where(np.arange(LOOK) >= (p - (i - LOOK + 1))[:, None], sw(c, LOOK)[i - LOOK + 1], np.inf).min(1)   # 고점 뒤 가장 낮은 종가
+    m50 = pd.Series(c).rolling(50).mean().to_numpy()
+    r.loc[i, "on"] = ((h[p] / lo[a] - 1 >= RUN_UP) & (run_v >= RUN_VOL * old_v) & (h[p] - low <= BACK * (h[p] - lo[a]))
+                      & (c[i] >= h[p] * (1 - FAR)) & (c[i] > m50[i]))
+    r.loc[i, "p"], r.loc[i, "a"] = p, a
+    return r
+
+
+def swings(h: np.ndarray) -> np.ndarray:
+    """앞뒤 5일보다 높은 고점의 위치."""
+    return np.flatnonzero(sw(h, 2 * SW + 1).argmax(1) == SW) + SW
+
+
+def shelf(tp: np.ndarray, v: np.ndarray, lo: float, hi: float) -> float | None:
+    """lo~hi 사이에서 거래가 가장 많이 쌓인 가격 (2% 칸)."""
+    m = (tp >= lo) & (tp <= hi)
+    if m.sum() < 10:
+        return None
+    s = np.bincount(np.floor(np.log(tp[m] / lo) / .02).astype(int), v[m])
+    return float(lo * np.exp((s.argmax() + .5) * .02)) if s.max() >= 2 * s[s > 0].mean() else None
+
+
+def support(h: np.ndarray, lo: np.ndarray, c: np.ndarray, v: np.ndarray, p: int, a: int) -> tuple[float, str] | None:
+    """지금 값 아래에서 가장 가까운 이전 고점·매물대 (고점 뒤 종가로 깨지지 않은 것만), 없으면 50일선. 15% 넘게 멀면 없음."""
+    n = len(c)
+    lo_, hi_ = lo[a] * 1.03, h[p] * .97
+    x = [(float(h[k]), "이전 고점") for k in swings(h) if n - 250 <= k <= p - 10 and lo_ <= h[k] <= hi_]
+    z = shelf((h + lo + c)[n - 250:p] / 3, v[n - 250:p], lo_, hi_)
+    x += [(z, "매물대")] if z else []
+    x = [q for q in x if q[0] <= c[-1] and c[p:].min() >= q[0] * .98] or [(float(c[-50:].mean()), "50일선")]
+    s = max(x)
+    return s if c[-1] / s[0] - 1 <= SUP_FAR else None
+
+
+def build(live: dict, meta: dict, date: str, gname: dict) -> tuple[list[dict], dict]:
+    """(목록, 작은 차트용 90일 봉)."""
+    rows, bars = [], {}
+    for k, d in live.items():
+        d = d[(d["high"] > 0) & (d["low"] > 0) & (d["volume"] > 0)]
+        if len(d) < MIN or d.index[-1] != pd.Timestamp(date):
+            continue
+        h, lo, c, v = (d[z].to_numpy(float) for z in ("high", "low", "close", "volume"))
+        val, floor = c * v, C.LIQ_KOSPI if meta[k]["market"] == "KOSPI" else C.LIQ_KOSDAQ
+        if val[-20:].mean() < floor:
+            continue
+        r = flags(h, lo, c, v, 2)
+        on = r["on"].to_numpy(bool)
+        if not on[-1]:
+            continue
+        top = float(h[-LOOK - 1:-1].max())                      # 어제까지의 고점
+        st = ST[0] if c[-1] > top else ST[3] if h[-1] > top else ST[1] if c[-1] >= top * (1 - NEAR) else ST[2]
+        s = None if st == ST[0] else support(h, lo, c, v, int(r["p"].iloc[-1]), int(r["a"].iloc[-1]))
+        rows.append({"code": k, "name": meta[k]["name"], "market": meta[k]["market"], "st": st, "top": round(top),
+                     "sup": round(s[0]) if s else None, "why": s[1] if s else "", "close": round(float(c[-1])),
+                     "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(val[-20:].mean() / 1e8),
+                     "group": gname.get(k, ""), "new": bool(not on[-2] or val[-21:-1].mean() < floor)})
+        bars[k] = d[["open", "high", "low", "close"]].iloc[-BARS:].round().astype(int).to_numpy().tolist()
+    return sorted(rows, key=lambda x: (ST.index(x["st"]), -x["value_eok"])), bars
+
+
+def write(out: Path, date: str, bars: dict) -> None:
+    """가장 최근 하루치만 덮어씀."""
+    (out / "snap").mkdir(parents=True, exist_ok=True)
+    (out / "snap" / "wide.json").write_text(json.dumps({"date": date, "b": bars}, separators=(",", ":")))

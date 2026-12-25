@@ -564,6 +564,16 @@ details.gstk:first-child{border-top:0}
 .kd{border-color:transparent!important}.kd.k-돌파{background:var(--up-wash);color:var(--up)}.kd.k-눌림{background:color-mix(in srgb,var(--av-pb) 16%,transparent);color:color-mix(in srgb,var(--av-pb) 75%,var(--ink))}.kd.k-대기,.kd.k-눌림대기{background:var(--wash);color:var(--mute)}
 .cards .row .tags>.stp{background:var(--wash);color:var(--mute)}.cards .row .tags>.stp.P{background:var(--up-wash);color:var(--up)}.big>.hist{border-top:1px solid var(--wash);padding-top:10px;margin-top:0}
 .cards .row .tags>.tag.t-tr,.cards .row .tags>.tg,.cards .row .tags>.tag.t-lead{background:none;padding:0}.cards .row .tags>.tag.t-tr{color:var(--up)}.cards .row .tags>.tg,.cards .row .tags>.tag.t-lead{color:var(--mute);font-weight:500}
+.wbox{margin-top:28px}.wbox h2{margin:0;font-size:20px;letter-spacing:-.02em}.wbox h2 b{color:var(--mute);font-weight:600}.wbox>p{margin:4px 0 14px;color:var(--mute);font-size:13.5px;line-height:1.5}
+.wt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.wt button{border:0;border-radius:16px;background:var(--surface);padding:11px 4px 10px;cursor:pointer;text-align:center}.wt span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}.wt b{display:block;font-size:21px;line-height:1.3;color:var(--wc)}
+.w-up{--wc:var(--up)}.w-dn{--wc:var(--dn)}.w-ok{--wc:var(--r-atk)}.w-cau{--wc:var(--r-cau)}
+.wk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 0}.wk>span{font-size:12px;color:var(--mute);white-space:nowrap}.wk>span i{display:inline-block;vertical-align:middle;width:16px;margin:0 5px 0 10px}.wk .k1{border-top:1.5px dashed var(--ink)}.wk .k2{height:8px;border-radius:2px;background:color-mix(in srgb,var(--r-atk) 25%,transparent)}
+.wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
+.wg>summary:after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-3px) rotate(45deg)}.wg[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
+.wg ul{list-style:none;margin:0;padding:0 0 6px}.wbox .wg li[data-code]{margin:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--wash)}.wg .name{font-size:16.5px;font-weight:700;letter-spacing:-.02em}
+.wn{margin-left:4px;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:600;letter-spacing:0;background:var(--wash);color:var(--mute);white-space:nowrap}.wn.p{background:var(--up-wash);color:var(--up)}
+.wp{font-size:14.5px;margin:1px 0 3px}.wp b{font-weight:600}.ws{font-size:12.5px;line-height:1.55;color:var(--mute)}.ws b{color:var(--ink);font-weight:600}.ws:empty{display:none}.wc{min-height:80px}.wc svg{display:block;width:100%;height:auto}
+@media(min-width:900px){.wg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
 @media(prefers-reduced-motion:no-preference){.draw .wide svg{animation:draw .9s cubic-bezier(.2,.7,.2,1) both}.draw .wide i{animation:pop .25s .75s both}@keyframes draw{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}@keyframes pop{from{opacity:0;transform:scale(.3)}}}
 </style>
 </head>
@@ -851,7 +861,32 @@ function holding(){const L=R.holding;if(!L||!L.length)return'';
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
    <p>종가가 파는 선 아래로 내려가면 끝나요. <b>안 샀다면 지금 사라는 뜻이 아니에요.</b> '픽대로면'은 픽 다음 거래일 시가(대기 픽은 돌파 가격)에 샀을 때예요.</p>
    <button type="button" class="sw" role="switch" aria-checked="${lineOn}" data-sline><i></i>파는 선 보기</button><ul>${L.map(row).join('')}</ul></details>`}
-function picks(){return picksToday()+holding()}
+function picks(){return picksToday()+holding()+wideBox()}
+/* 흐름: 한번 크게 오르고 버티는 종목 전부 (screener/wide.py). 픽과 무관, 업종은 이름표로만 */
+const WS=[['오늘 돌파','up'],['뚫기 직전','dn'],['지지 중','ok'],['뚫었다 밀림','cau']];
+let WB,wNew=false;const wdOpen={'오늘 돌파':true,'뚫기 직전':true};
+function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc)})})}
+function wCandle(code){const x=(R.wide||[]).find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
+  const W=180,H=84,w=W/B.length,hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
+  const d={up:['',''],dn:['','']};
+  B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
+function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
+  const nn=L.filter(x=>x.new).length,V=wNew?L.filter(x=>x.new):L,pk=new Set(R.picks.map(p=>p.code));
+  const row=x=>{const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${x.new?'<span class="wn">새로</span>':''}${pk.has(x.code)?'<span class="wn p">오늘 픽</span>':''}</div>
+    <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
+    <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
+    <div class="ws">${x.st==='오늘 돌파'?'':x.sup?`지지 <b>${f(x.sup)}</b> ${esc(x.why)}`:'가까운 지지 없음'}</div>
+    <div class="ws">${dots(x.group?esc(x.group):'',big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`};
+  return `<section class="wbox" id="wide"><h2>흐름 <b>${L.length}</b></h2>
+   <p>거래량이 붙으며 한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
+   <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
+   <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}</section>`}
+document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
+document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
+  if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
+  if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
 function pRow(p,i){const k=kindsOf(p),r=p.risk||{};
