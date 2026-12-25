@@ -2,7 +2,6 @@
 name: dart-depth
 on:
   workflow_dispatch:
-  push: { branches: [goal], paths: [tools/dart_depth.py] }
 permissions:
   contents: read
 jobs:
