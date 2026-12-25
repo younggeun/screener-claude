@@ -1,26 +1,24 @@
 import numpy as np
 
-from tools import flow_lab as F
+from tools.flow_lab import entry, first
 
 
-def rows(n=20, first="20200102"):
-    return [{"bizdate": first if i == 0 else "20191201", "foreignerPureBuyQuant": "+1,000" if i < 5 else "-100", "organPureBuyQuant": "-500",
-             "accumulatedTradingVolume": "10,000"} for i in range(n)]
+def test_entry_and_cancel():
+    c = np.array([99., 98, 97, 101, 102])
+    h, m = c + 2, np.full(5, 90.)
+    x = {"kind": "A", "i": 0, "top": 100., "sup": 95.}
+    assert entry(c, h, c, m, x) == (3, 3)
+    h2 = h.copy()
+    h2[1] = 100.5                                          # 장중에 먼저 뚫고 밀림 → 그때 삼
+    assert entry(c, h2, c, m, x) == (1, 3)
+    c2 = c.copy()
+    c2[2] = 92                                             # 지지를 2% 넘게 깸 → 취소
+    assert entry(c2, h, c2, m, x) == (None, None)
+    assert entry(c, h, c, np.full(5, 97.5), x | {"kind": "B"}) == (None, None)
 
 
-def test_parse():
-    r = F.parse(rows(), "2020-01-02")
-    assert r == {"f20": 3500.0, "o20": -10000.0, "share5": .05}
-    assert F.parse(rows(19), "2020-01-02") is None
-    assert F.parse(rows(first="20200103"), "2020-01-02") is None      # 신호일 다음 날 값이 섞이면 쓰지 않음
-
-
-def test_compare_and_judge():
-    date = np.array([f"20{y}-{m:02d}-{d:02d}" for y in range(16, 22) for m in range(1, 13) for d in range(1, 9)])
-    on = np.arange(len(date)) % 2 == 0
-    R = np.where(on, .5, -.3)
-    c = F.compare(R, np.full(len(R), 5.), date, on, "2019-06-05")
-    assert c["gap"] == .8 and c["p_gap"] == 1
-    assert F.judge(c, c) == {"ok": "OOOOOOOO", "pass": True, "score_useful": True}
-    d = F.compare(R - .6, np.full(len(R), 5.), date, on, "2019-06-05")       # 둘 다 손실이지만 붙은 쪽이 덜 잃음
-    assert F.judge(d, d) == {"ok": "OXXXXXOX", "pass": False, "score_useful": True}
+def test_first():
+    c, h, lo = np.array([100., 101, 112, 80]), np.array([130., 103, 113, 90]), np.array([80., 99, 100, 70])
+    assert first(100., h, lo, c, 0) == 1 and first(100., h, lo, c, 0, True) == 0
+    assert first(100., h, np.array([80., 89, 100, 70]), c, 0) == 0
+    assert np.isnan(first(100., h[:2], lo[:2], c[:2], 0))

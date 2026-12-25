@@ -1,5 +1,5 @@
-# 외국인·기관이 같이 산 돌파 측정 (연구용, 게시 없음). 기준은 research/flow-breakout-2026-12/README.md. 네이버만 (한투 호출 없음).
-# 옛날 장부(old11y-)가 캐시에서 지워졌으면 old-period 를 먼저 돌린다.
+# 사용자가 말한 그림을 뚫는 순간에 사기 (30번) (연구용, 게시 없음). 네이버만.
+# 11년치 일봉(bars11y-)·옛날 장부(old11y-) 캐시는 claude/kind-planck-nxh4ot 에 있다. 지워졌으면 old-period 를 먼저 돌린다.
 name: flow-lab
 on:
   workflow_dispatch:
@@ -8,18 +8,17 @@ permissions:
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     env: { SCREENER_SOURCE: naver }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - name: 옛날 장부 복원
-        id: old
-        uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v4
+        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v4
         with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
-      - name: 측정
-        run: |
+      - run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
-          python -m tools.flow_lab --src old --recent site
+          python -m tools.flow_lab
