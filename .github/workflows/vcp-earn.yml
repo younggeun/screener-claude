@@ -36,10 +36,7 @@ jobs:
       - run: pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with: { path: dart, pattern: "dart-*", merge-multiple: true }
-      - uses: actions/cache/restore@v4
-        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
-      - uses: actions/cache/restore@v4
-        with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
+      - uses: ./.github/actions/lab-data
       - run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
           python -m tools.vcp_earn_lab
