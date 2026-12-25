@@ -18,10 +18,10 @@ NAMES = ("지금 흐름", "거래량 조건 뺀 흐름", "다음 순위", "합�
 
 
 def flows(h, lo, c, v) -> tuple[np.ndarray, np.ndarray]:
-    a = wide.flags(h, lo, c, v)["on"].to_numpy(bool)
-    old, wide.RUN_VOL = wide.RUN_VOL, 0.
+    b, old = wide.flags(h, lo, c, v)["on"].to_numpy(bool), wide.RUN_VOL
+    wide.RUN_VOL = 1.5                         # 시험 때의 '지금 흐름'
     try:
-        return a, wide.flags(h, lo, c, v)["on"].to_numpy(bool)
+        return wide.flags(h, lo, c, v)["on"].to_numpy(bool), b
     finally:
         wide.RUN_VOL = old
 

@@ -21,7 +21,7 @@ def test_on_only_when_held():
     assert on(13000, 14000)
     assert not on(11000, 14000)              # 오른 폭의 60% 넘게 토함
     assert not on(12500, 12600)              # 고점에서 15% 넘게 떨어져 있음
-    assert not on(13000, 14000, vol=100.)    # 거래량이 안 붙음
+    assert on(13000, 14000, vol=100.)        # 거래량이 안 붙어도 오르고 버티면 올림
     assert not on(13000, 14000, n=-10)       # 상장한 지 얼마 안 됨
 
 
@@ -37,7 +37,8 @@ def test_build(tmp_path):
             "5": df(tuple(q[:-1] for q in make(13000, 14000)))}
     live["5"].index = pd.bdate_range(end="2026-12-23", periods=len(live["5"]))
     meta = {k: {"name": "종목" + k, "market": "KOSDAQ"} for k in live}
-    rows, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"})
+    rows, more, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"}, ["4", "1", "5"])
+    assert [x["code"] for x in more] == ["4"] and not more[0]["new"] and len(bars["4"]) == wide.BARS   # 흐름에 있거나 봉이 없는 종목은 뺌
     assert [(x["code"], x["st"]) for x in rows] == [("2", "오늘 돌파"), ("3", "뚫기 직전"), ("1", "지지 중")]
     assert rows[2]["group"] == "기계" and rows[0]["sup"] is None and rows[0]["top"] == 15030
     assert not any(x["new"] for x in rows[1:])                  # 어제도 있던 종목

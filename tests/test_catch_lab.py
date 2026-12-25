@@ -25,7 +25,7 @@ def test_strength_same_as_scan():
 
 def test_flows_only_differ_by_volume():
     a, b = flows(*(bars(3, up=.006)[z].to_numpy() for z in ("high", "low", "close", "volume")))
-    assert (b | ~a).all() and b.sum() > a.sum() and wide.RUN_VOL == 1.5
+    assert (b | ~a).all() and b.sum() > a.sum() and wide.RUN_VOL == 0
 
 
 def test_next_rank_order_and_cap():

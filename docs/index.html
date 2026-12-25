@@ -570,7 +570,7 @@ details.gstk:first-child{border-top:0}
 .wk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 0}.wk>span{font-size:12px;color:var(--mute);white-space:nowrap}.wk>span i{display:inline-block;vertical-align:middle;width:16px;margin:0 5px 0 10px}.wk .k1{border-top:1.5px dashed var(--ink)}.wk .k2{height:8px;border-radius:2px;background:color-mix(in srgb,var(--r-atk) 25%,transparent)}
 .wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
 .wg>summary:after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-3px) rotate(45deg)}.wg[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
-.wg ul{list-style:none;margin:0;padding:0 0 6px}.wbox .wg li[data-code]{margin:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--wash)}.wg .name{font-size:16.5px;font-weight:700;letter-spacing:-.02em}
+.w-st{--wc:var(--ink)}.wg>p{margin:-4px 0 12px;color:var(--mute);font-size:12.5px;line-height:1.55}.wg ul{list-style:none;margin:0;padding:0 0 6px}.wbox .wg li[data-code]{margin:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--wash)}.wg .name{font-size:16.5px;font-weight:700;letter-spacing:-.02em}
 .wn{margin-left:4px;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:600;letter-spacing:0;background:var(--wash);color:var(--mute);white-space:nowrap}.wn.p{background:var(--up-wash);color:var(--up)}
 .wp{font-size:14.5px;margin:1px 0 3px}.wp b{font-weight:600}.ws{font-size:12.5px;line-height:1.55;color:var(--mute)}.ws b{color:var(--ink);font-weight:600}.ws:empty{display:none}.wc{min-height:80px}.wc svg{display:block;width:100%;height:auto}
 @media(min-width:900px){.wg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
@@ -600,7 +600,7 @@ details.gstk:first-child{border-top:0}
 <nav class="tabs wrap" aria-label="보기">
   <div class="seg" role="tablist">
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
-    <button role="tab" data-t="cand" aria-selected="false">후보<span class="n" id="n-cand"></span></button>
+    <button role="tab" data-t="cand" aria-selected="false"><span id="t-cand">흐름</span><span class="n" id="n-cand"></span></button>
     <button role="tab" data-t="mine" aria-selected="false">★ MY<span class="n" id="n-mine"></span></button>
     <button role="tab" data-t="flow" aria-selected="false">수급</button>
     <button role="tab" data-t="group" aria-selected="false">주도 그룹</button>
@@ -652,7 +652,7 @@ function head(){
   const g=(R.generated_at||'').match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/);
   const t=g?`${+g[1]}/${+g[2]} ${g[3]} 갱신`:'';
   $('#meta').innerHTML=dots(t,f(R.scanned)+'종목');
-  $('#n-picks').textContent=R.picks.length; $('#n-cand').textContent=R.watch.length+(R.near?nearN():0)+((R.below||[]).length); wlCount();histLoad();
+  $('#n-picks').textContent=R.picks.length; $('#t-cand').textContent=hasFlow()?'흐름':'후보';$('#n-cand').textContent=hasFlow()?R.wide.length+(R.strong||[]).length:R.watch.length+(R.near?nearN():0)+((R.below||[]).length); wlCount();histLoad();
   $('#regime').innerHTML=regimeHero();
   strip();
   $('#src').textContent=`전략 ${R.strategy_version} · 출처 ${R.source} · 스캔 ${f(R.scanned)}종목(실패 ${R.failed})`;
@@ -861,12 +861,13 @@ function holding(){const L=R.holding;if(!L||!L.length)return'';
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>이어지는 픽 ${L.length-end}</b><span class="sum">${sum}</span></summary>
    <p>종가가 파는 선 아래로 내려가면 끝나요. <b>안 샀다면 지금 사라는 뜻이 아니에요.</b> '픽대로면'은 픽 다음 거래일 시가(대기 픽은 돌파 가격)에 샀을 때예요.</p>
    <button type="button" class="sw" role="switch" aria-checked="${lineOn}" data-sline><i></i>파는 선 보기</button><ul>${L.map(row).join('')}</ul></details>`}
-function picks(){return picksToday()+holding()+wideBox()}
+const hasFlow=()=>(R.wide||[]).length>0;
+function picks(){return picksToday()+(hasFlow()&&R.watch.length?`<section class="since"><h2>관심 ${R.watch.length}</h2><div class="list cards">${R.watch.map(wRow).join('')}</div></section>`:'')+holding()}
 /* 흐름: 한번 크게 오르고 버티는 종목 전부 (screener/wide.py). 픽과 무관, 업종은 이름표로만 */
 const WS=[['오늘 돌파','up'],['뚫기 직전','dn'],['지지 중','ok'],['뚫었다 밀림','cau']];
 let WB,wNew=false;const wdOpen={'오늘 돌파':true,'뚫기 직전':true};
 function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc)})})}
-function wCandle(code){const x=(R.wide||[]).find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
+function wCandle(code){const x=(R.wide||[]).concat(R.strong||[]).find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
   const W=180,H=84,w=W/B.length,hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
@@ -880,15 +881,15 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
     <div class="ws">${x.st==='오늘 돌파'?'':x.sup?`지지 <b>${f(x.sup)}</b> ${esc(x.why)}`:'가까운 지지 없음'}</div>
     <div class="ws">${dots(x.group?esc(x.group):'',big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`};
   return `<section class="wbox" id="wide"><h2>흐름 <b>${L.length}</b></h2>
-   <p>거래량이 붙으며 한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
+   <p>한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
    <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
-   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}</section>`}
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}${!wNew&&(R.strong||[]).length?`<details class="wg w-st" data-wst="강한 종목"${wdOpen['강한 종목']?' open':''}><summary><b>강한 종목 ${R.strong.length}</b></summary><p>시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.</p><ul>${R.strong.map(row).join('')}</ul></details>`:''}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
   if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
-function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(R.below&&R.below.length?` 걸러진 종목 ${R.below.length}개는 후보 탭 맨 아래 \'1.3 기준 미달\'에서 볼 수 있어요.`:''));
+function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(hasFlow()?' 직접 골라 보려면 흐름 탭을 보세요.':''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
 function pRow(p,i){const k=kindsOf(p),r=p.risk||{};
   const g=(R.going||[]).find(x=>x.code===p.code&&x.state!=='끝남'),a=trOf(p.code);
@@ -946,7 +947,8 @@ function bRow(p){return `<div class="row brow ar">${cTop(p,'B','',flTag(p),pxR(p
    <div class="s warn">${(p.reasons||[]).map(esc).join(' · ')}</div></div>`}
 function candGroups(){const bl=new Set((R.below||[]).map(p=>p.code));
   return{W:R.watch||[],N:(R.near||[]).filter(p=>!bl.has(p.code)),B:R.below||[]}}
-function cand(){const G=candGroups();
+function cand(){return hasFlow()?wideBox():candList()}      // 흐름이 없던 옛 날짜는 예전 후보 목록
+function candList(){const G=candGroups();
   if(!G.W.length&&!G.N.length&&!G.B.length)return empty('후보 종목이 없어요','');
   const L=[];['W','N','B'].forEach(g=>{if(CF[g])G[g].forEach(p=>L.push(Object.assign({},p,{_g:g})))});
   const chips=`<div class="sortbar cf" role="group" aria-label="후보 고르기"><span class="lb">보기</span>${['W','N','B'].map(g=>`<button data-cf="${g}" aria-pressed="${CF[g]}">${CF[g]?'✓ ':''}${CG[g]} ${G[g].length}</button>`).join('')}</div>`;
