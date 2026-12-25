@@ -567,6 +567,7 @@ details.gstk:first-child{border-top:0}
 .wbox{margin-top:28px}.wbox h2{margin:0;font-size:20px;letter-spacing:-.02em}.wbox h2 b{color:var(--mute);font-weight:600}.wbox>p{margin:4px 0 14px;color:var(--mute);font-size:13.5px;line-height:1.5}
 .wt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.wt button{border:0;border-radius:16px;background:var(--surface);padding:11px 4px 10px;cursor:pointer;text-align:center}.wt span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}.wt b{display:block;font-size:21px;line-height:1.3;color:var(--wc)}
 .w-up{--wc:var(--up)}.w-dn{--wc:var(--dn)}.w-ok{--wc:var(--r-atk)}.w-cau{--wc:var(--r-cau)}
+.wg li.wgh{display:block;grid-column:1/-1;padding:14px 0 2px;font-size:13.5px;font-weight:700;color:var(--mute)}.wg li.wgh+li{border-top:0}.wg li.wgh b{color:var(--ink)}
 .sortsel select[data-word]{max-width:200px}
 .wk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 0}.wk>span{font-size:12px;color:var(--mute);white-space:nowrap}.wk>span i{display:inline-block;vertical-align:middle;width:16px;margin:0 5px 0 10px}.wk .k1{border-top:1.5px dashed var(--ink)}.wk .k2{height:8px;border-radius:2px;background:color-mix(in srgb,var(--r-atk) 25%,transparent)}
 .wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
@@ -873,12 +874,14 @@ function wCandle(code){const x=[...(R.wide||[]),...(R.strong||[]),...(R.thin||[]
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
-/* 흐름 정렬: 상태 묶음은 그대로 두고 묶음 안에서만. 값이 없으면 맨 아래. 업종별은 이름순(순위 아님) */
-const WO={value:'거래대금 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종별'};
+/* 흐름 정렬: 상태 묶음은 그대로 두고 묶음 안에서만. 값이 없으면 맨 아래. 업종은 가나다순(순위 아님) */
+const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순'};
 let wOrd=(()=>{try{return WO[localStorage.getItem('wOrd')]?localStorage.getItem('wOrd'):'value'}catch(e){return'value'}})();
-const wKey={value:x=>-x.value_eok,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null};
+const wKey={value:x=>-x.value_eok,mcap:x=>x.mcap_eok!=null?-x.mcap_eok:null,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null};
 function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.group||(a.group||'').localeCompare(b.group||'','ko')||b.value_eok-a.value_eok);
   const k=wKey[wOrd];return l.map(x=>[k(x),x]).sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]).map(x=>x[1])}
+/* 업종 가나다순일 때만 같은 업종 앞에 작은 제목 */
+function wRows(l,row){let g=null;return wSort(l).map(x=>{const n=x.group||'업종 정보 없음',h=wOrd==='group'&&n!==g?`<li class="wgh">${esc(n)} <b>${l.filter(y=>(y.group||'업종 정보 없음')===n).length}</b></li>`:'';g=n;return h+row(x)}).join('')}
 function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
   const nn=L.filter(x=>x.new).length,V=wNew?L.filter(x=>x.new):L,pk=new Set(R.picks.map(p=>p.code));
   const row=x=>{const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${x.new?'<span class="wn">새로</span>':''}${pk.has(x.code)?'<span class="wn p">오늘 픽</span>':''}</div>
@@ -886,13 +889,13 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
     <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
     ${x.wall?`<div class="ws">1년 최고가 <b>${f(x.wall)}</b> (${pct((x.wall/x.close-1)*100,1)})</div>`:''}
     <div class="ws">${x.st==='오늘 돌파'?'':x.sup?`지지 <b>${f(x.sup)}</b> ${esc(x.why)}`:'가까운 지지 없음'}</div>
-    <div class="ws">${dots(x.group?esc(x.group):'',big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`};
+    <div class="ws">${dots(x.group?esc(x.group):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`};
   return `<section class="wbox" id="wide"><h2>흐름 <b>${L.length}</b></h2>
    <p>한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
    <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
    <div class="wk"><label class="sortsel"><span>정렬</span><select data-word aria-label="흐름 정렬">${Object.entries(WO).map(([k,v])=>`<option value="${k}"${k===wOrd?' selected':''}>${v}</option>`).join('')}</select></label></div>
-   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wSort(z).map(row).join('')}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wSort(l).map(row).join('')}</ul></details>`:'').join('')}</section>`}
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}

@@ -36,8 +36,9 @@ def test_build(tmp_path):
     live = {"1": df(make(13000, 14000)), "2": df(make(13000, 15500)), "3": df(make(13000, 14700)), "4": df(make(11000, 14000)),
             "5": df(tuple(q[:-1] for q in make(13000, 14000)))}
     live["5"].index = pd.bdate_range(end="2026-12-23", periods=len(live["5"]))
-    meta = {k: {"name": "종목" + k, "market": "KOSDAQ"} for k in live}
+    meta = {k: {"name": "종목" + k, "market": "KOSDAQ", "mcap_eok": 777.0} for k in live}
     rows, more, thin, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"}, ["4", "1", "5"])
+    assert {x["mcap_eok"] for x in rows + more + thin} == {777.0}         # 시총 순 정렬용
     assert [x["code"] for x in more] == ["4"] and not more[0]["new"] and len(bars["4"]) == wide.BARS and not thin   # 흐름에 있거나 봉이 없는 종목은 뺌
     assert [(x["code"], x["st"]) for x in rows] == [("2", "오늘 돌파"), ("3", "뚫기 직전"), ("1", "지지 중")]
     assert rows[2]["group"] == "기계" and rows[0]["sup"] is None and rows[0]["top"] == 15030
