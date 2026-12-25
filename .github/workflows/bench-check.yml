@@ -3,7 +3,6 @@
 name: bench-check
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/bench_check.py] }
 permissions:
   contents: read
 jobs:
