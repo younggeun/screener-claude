@@ -536,12 +536,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[going] 건너뜀: {e!r}")
         report.setdefault("going", [])
         report["started"] = []
-    try:  # 넓은 후보 (사용자가 보고 고르는 목록, 픽·점수와 무관)
+    try:  # 흐름 탄 종목 (사용자가 보고 고르는 목록, 픽·점수와 무관)
         from . import groups as G0, wide
         gm = G0.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
         report["wide"], wbars = wide.build(live, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()})
         wide.write(out, report["date"], wbars)
-        print(f"[wide] 넓은 후보 {len(report['wide'])}종목")
+        print(f"[wide] 흐름 탄 종목 {len(report['wide'])}종목")
     except Exception as e:  # noqa: BLE001
         print(f"[wide] 건너뜀: {e!r}")
         report["wide"] = []
