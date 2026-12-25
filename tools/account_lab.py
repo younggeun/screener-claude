@@ -17,6 +17,7 @@ from screener import config as C, data
 from screener.costfix import COST
 from screener.exits import Prep, _sim
 
+from . import bo_stats as S
 from .index_ma50_lab import LAST, passed
 
 TAX, SLOTS, RISK, CAP, SWEEP = COST / 100, 10, .005, .15, .0005
@@ -230,7 +231,7 @@ def main() -> None:
         diff = np.array([abs((t.x / t.e - 1) * 100 - COST - led[(t.code, t.sig)]) for t in T[tag]["card"]])
         print(f"INFO|{tag} 장부 손익과 차이 0.1%p 이내 {np.mean(diff < .1):.3f} (장부 비용이 0.25면 0.05 차이), 최대 {diff.max():.2f}, 최저 거래 {min(t.x / t.e for t in T[tag]['card']) - 1:.3f}")
         i0 = days.get_indexer([pd.Timestamp(p["date"].min())])[0]
-        i1 = int(days.searchsorted(pd.Timestamp(LAST if tag == "옛날" else p["date"].max()), side="right") - 1)
+        i1 = int(days.searchsorted(pd.Timestamp(LAST if tag == "옛날" else S.load_exits(src)["date"].max()), side="right") - 1)
         span[tag] = (int(i0), i1)
         print(f"INFO|{tag} {days[i0].date()} ~ {days[i1].date()} 신호 {len(p)} 비중0 {int((p['size_'] == 0).sum())}")
     P = panel(bars, dict(zip((u := data.universe())["code"], u["market"])), days)
