@@ -1,0 +1,31 @@
+# 이미 올라간 차트 레벨 파일에 흐름(flow) 칸만 덧붙여 다시 올림 (스캔·픽·텔레그램 없음). 기존 값이 하나라도 바뀌면 멈춘다
+name: flow-fill
+on:
+  workflow_dispatch:
+  push: { branches: [flow-fill], paths: [.github/workflows/flow-fill.yml] }
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 스캔이 저장한 일봉 복원 (읽기만)
+        uses: actions/cache/restore@v4
+        with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
+      - run: |
+          git fetch -q origin gh-pages:gh-pages && git worktree add site gh-pages
+          git fetch -q origin cfdata && git show FETCH_HEAD:levels/latest.json > old-levels.json
+          python -m tools.flow_fill old-levels.json cache/ohlcv-krx.pkl.gz cfonly
+      - uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: 실제 주소 확인
+        run: |
+          sleep 10; curl -sf "https://screener-claude.pages.dev/levels/latest.json?t=$GITHUB_RUN_ID" \
+            | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|', d['date'], len(d['stocks']), sum('flow' in v for v in d['stocks'].values()))"
