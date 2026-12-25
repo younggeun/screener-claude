@@ -3,7 +3,6 @@
 name: blind-deck2
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/blind_deck.py] }
 permissions:
   contents: read
 jobs:
