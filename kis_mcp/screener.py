@@ -7,7 +7,7 @@ import time
 
 import requests
 
-from kis.brief import held_note
+from kis.brief import past_note
 
 BASE = os.environ.get("SCREENER_BASE", "https://screener-claude.pages.dev").rstrip("/")
 _cache: dict[str, tuple[float, object]] = {}
@@ -140,7 +140,7 @@ def pick_row(rep: dict, p: dict, rank: int, loss_budget: float = 0, cost_pct: fl
         "risk": _risk(p), "vs_prev": _mark(rep, p["code"]),
         "breakout": _breakout(p), "breakout_followup": _followup(rep, p["code"]),
         "checks": checks_brief(p), "sizing": shares(p.get("risk"), loss_budget, cost_pct),
-        "squeeze": _squeeze(p), "pullback_wait": _pullback(p), "held_note": held_note(rep, p["code"]) or None,
+        "squeeze": _squeeze(p), "pullback_wait": _pullback(p), "past_note": past_note(rep, p["code"]) or None,
     }
 
 
@@ -191,9 +191,9 @@ def sizing_rule(loss_budget: float, cost_pct: float) -> str:
 
 
 def trend_of(rep: dict, code: str) -> dict:
-    """이어지는 픽(holding)·이어지는 추세(trend)·오늘 시작(started_today). 없으면 빈 dict."""
+    """지난 픽(past)·이어지는 추세(trend)·오늘 시작(started_today). 없으면 빈 dict."""
     out = {}
-    for key, name in (("holding", "holding"), ("going", "trend"), ("started", "started_today")):
+    for key, name in (("past", "past"), ("going", "trend"), ("started", "started_today")):
         x = next((x for x in rep.get(key) or [] if x.get("code") == code), None)
         if x:
             out[name] = {k: v for k, v in x.items() if k not in ("code", "name", "market") and v not in (None, "")}
@@ -209,7 +209,7 @@ def trends(date: str = "", limit: int = 20) -> dict:
     by = {s: [x for x in g if x["state"] == s] for s in ("진행", "쉬는 중", "시세 없음", "끝남")}
     return {"date": rep["date"], "counts": {k: len(v) for k, v in by.items()} | {"오늘 시작": len(rep.get("started") or [])},
             "started_today": (rep.get("started") or [])[:limit], "items": {k: v[:limit] for k, v in by.items() if v},
-            "holding": rep.get("holding") or [],
+            "past": rep.get("past") or [],
             "note": "지켜보는 목록. 매수 신호 아님. 추세가 깨진 종목은 빠지므로 실제보다 좋아 보일 수 있음"}
 
 
@@ -243,7 +243,7 @@ def stock(code: str, date: str = "", history: int = 10, loss_budget: float = 0, 
     if not out["tier"] and not dropped:
         out["note"] = "이 날짜 스캔의 픽·관심·다음 순위에 없음 (셋업·추세 조건 미달). 차트는 kis_analyze로 확인"
     out |= trend_of(rep, code)
-    if "trend" in out or "holding" in out:
+    if "trend" in out or "past" in out:
         out.pop("note", None)
     hist = []
     for d in dates()[:max(1, min(int(history), 30))]:

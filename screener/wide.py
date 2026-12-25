@@ -99,7 +99,7 @@ def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) 
         s = s if s and s[0] <= c[-1] else None                  # 강한 종목은 50일선 아래일 수도 있음
         x = {"code": k, "name": meta[k]["name"], "market": meta[k]["market"], "st": st, "top": round(top), "wall": round(w) if w else None,
                      "sup": round(s[0]) if s else None, "why": s[1] if s else "", "close": round(float(c[-1])),
-                     "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(vm / 1e8),
+                     "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(vm / 1e8), "mcap_eok": meta[k].get("mcap_eok"),
                      "group": gname.get(k, ""), "new": bool(not on[-2] or val[-21:-1].mean() < floor)}
         if flow:
             rows.append(x)

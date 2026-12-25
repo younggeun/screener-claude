@@ -130,7 +130,7 @@ def follow(df: pd.DataFrame | None, date: str, kind: str, plan_entry: float, sto
 
 def exit10(df: pd.DataFrame, after: pd.DataFrame, i0: int, entry: float, stop: float, limit: int | None = HOLD10) -> dict:
     """10일선 청산: 손절가에 닿으면 손절, 종가가 10일선 아래면 다음 날 시가. 결과 R (r10) 또는 진행 중 R (r10_now).
-    limit: 최대 보유 거래일 (승률 채점은 40일, 이어지는 픽은 None = 추세가 이어지는 한 계속)."""
+    limit: 최대 보유 거래일 (승률 채점은 40일, None 이면 제한 없음)."""
     limit = limit or len(after) + 1
     ma10 = df["close"].rolling(10).mean().reindex(after.index)
     r = entry - stop
@@ -233,20 +233,18 @@ def records(site: Path, prices: dict) -> list[dict]:
     return out
 
 
-LIVE = ("유지", "내일 매도", "진입 대기", "시세 없음")   # 아직 안 끝난 상태
+KEPT, BROKE, NOPX = "지킴", "깨짐", "시세 없음"
 
 
-def holding(site: Path, prices: dict, updated: str) -> list[dict]:
-    """이어지는 픽: updated 보다 앞선 날의 픽 중 카드 규칙(손절가·종가 10일선)으로 아직 끝나지 않은 것 + 직전 스캔 뒤에 끝난 것.
-    state: LIVE (2R은 참고선이라 팔지 않음 → hit2r 로만 표시) / 끝남: 손절·매도 완료·미진입.
-    승률 기록(records)은 20일 규칙으로 중복을 빼므로 따로 센다. 같은 종목이 다시 픽이 되면:
-    들고 있는 중 → 첫 픽 그대로 · 아직 못 산 대기 → 새 픽으로 바꿈 · 팔기로 한 날부터 → 새로 이어짐."""
+def past(site: Path, prices: dict, updated: str) -> list[dict]:
+    """지난 픽: updated 보다 앞선 날의 픽이 지금 어떻게 됐나. 사고파는 가정이 없다 (진입가·10일선·매도 신호 없음).
+    종가가 카드의 손절 자리 아래로 내려간 적이 없으면 날짜와 상관없이 계속 '지킴', 깨지면 그 직후 스캔에 한 번 '깨짐'으로 보이고 빠진다.
+    ret: 픽한 날 종가 대비 %. 지키는 동안 다시 픽이 되면 첫 픽 그대로, 깨진 날부터 다시 픽이 되면 새로 센다. 승률 기록(records)과 따로다."""
     p = site / "dates.json"
     dates = sorted(d for d in (json.loads(p.read_text()) if p.exists() else []) if START <= d < updated)
     reps = {d: json.loads(f.read_text()) for d in dates if (f := site / "reports" / f"{d}.json").exists()}
     last = dates[-1] if dates else ""
-    rows: list[dict] = []
-    cur: dict[str, dict] = {}                          # code → 마지막 픽의 줄
+    rows, cur = [], {}                                 # cur: code → 마지막 픽의 줄
     for d, rep in reps.items():
         for c in _cands(rep | {"watch": []}):
             df = prices.get(c["code"])
@@ -254,20 +252,29 @@ def holding(site: Path, prices: dict, updated: str) -> list[dict]:
             if df is None or df.empty:
                 continue
             old = cur.get(c["code"])
-            if old:
-                if old.get("entry_date", "9999") > d and (old["end"] is None or old["end"] > d):
-                    rows.remove(old)                   # 그날까지 아직 못 산 대기
-                elif old["decided"] is None or old["decided"] > d:
-                    continue                           # 들고 있는 중
-            cur[c["code"]] = _hold_row(c, df)
+            if old and (old["broke"] is None or old["broke"] > d):
+                continue
+            cur[c["code"]] = _past_row(c, df)
             rows.append(cur[c["code"]])
-    out = [{k: v for k, v in x.items() if k not in ("end", "decided")} for x in rows if x["end"] is None or x["end"] > last]
-    for h in (reps.get(last) or {}).get("holding") or []:      # 들고 있던 종목의 시세가 통째로 빠지면 조용히 사라지지 않게
-        gone = (pd.Timestamp(updated) - pd.Timestamp(h.get("close_date") or updated)).days
-        if h["state"] in LIVE and h["code"] not in cur and gone <= 14:
-            out.append({k: v for k, v in h.items() if k not in ("ma10", "ma10_gap", "ma10_prev")} | {"state": "시세 없음"})
-    order = {"내일 매도": 0, "유지": 1, "진입 대기": 2, "시세 없음": 3}
-    return sorted(out, key=lambda x: (order.get(x["state"], 4), -(x.get("ret") or 0)))
+    out = [{k: v for k, v in x.items() if v is not None} for x in rows if x["broke"] is None or x["broke"] > last]
+    for h in (reps.get(last) or {}).get("past") or []:         # 시세가 통째로 빠진 종목이 조용히 사라지지 않게 (2주까지)
+        gone = (pd.Timestamp(updated) - pd.Timestamp(h["close_date"])).days
+        if h["state"] != BROKE and h["code"] not in cur and gone <= 14:
+            out.append(h | {"state": NOPX})
+    return sorted(out, key=lambda x: (x["state"] == BROKE, -x["ret"]))
+
+
+def _past_row(c: dict, df: pd.DataFrame) -> dict:
+    c = _rebase(c, df)
+    ts = pd.Timestamp(c["date"])
+    base = float(df.at[ts, "close"]) if ts in df.index else float(c.get("close") or c["plan_entry"])
+    after = df[df.index > ts]
+    bad = after.index[after["close"] < c["stop"]]
+    now = float(df["close"].iloc[-1])
+    return {k: c[k] for k in ("code", "name", "market", "kind", "setup", "stop")} | {
+        "pick_date": c["date"], "pick_close": round(base), "close": round(now), "close_date": df.index[-1].strftime("%Y-%m-%d"),
+        "days": len(after), "ret": round((now / base - 1) * 100, 1), "state": BROKE if len(bad) else KEPT,
+        "broke": bad[0].strftime("%Y-%m-%d") if len(bad) else None}
 
 
 def _rebase(c: dict, df: pd.DataFrame) -> dict:
@@ -277,42 +284,6 @@ def _rebase(c: dict, df: pd.DataFrame) -> dict:
         return c
     k = float(df.at[ts, "close"]) / c["close"]
     return c if abs(k - 1) <= 0.03 else c | {"plan_entry": c["plan_entry"] * k, "stop": round(c["stop"] * k)}
-
-
-def _hold_row(c: dict, df: pd.DataFrame) -> dict:
-    """decided: 끝내기로 정해진 날 (10일선 이탈은 종가가 내려간 날, 실제 매도 end 는 그다음 거래일)."""
-    c = _rebase(c, df)
-    x = {k: c[k] for k in ("code", "name", "market", "kind", "setup", "stop")} | {"pick_date": c["date"], "end": None, "decided": None}
-    last = df.index[-1]
-    x |= {"close": round(float(df["close"].iloc[-1])), "close_date": last.strftime("%Y-%m-%d")}
-    if len(df) >= 10:
-        ma = float(df["close"].iloc[-10:].mean())
-        x |= {"ma10": round(ma), "ma10_gap": round((float(df["close"].iloc[-1]) / ma - 1) * 100, 1)}
-        if len(df) >= 11:
-            x["ma10_prev"] = round(float(df["close"].iloc[-11:-1].mean()))      # 파는 선이 어제보다 오르내린 폭 표시용
-    r = follow(df, c["date"], c["kind"], c["plan_entry"], c["stop"])
-    if r["status"] == "대기중":
-        return x | {"state": "진입 대기", "entry": round(c["plan_entry"])}
-    if r["status"] == "미진입":
-        return x | {"state": "미진입", "why": r.get("why"), "entry": round(c["plan_entry"]), "end": r["end"], "decided": r["end"]}
-    held = df[df.index >= pd.Timestamp(r["entry_date"])]
-    entry = r["entry"]
-    after = df[df.index > pd.Timestamp(c["date"])]
-    r = {k: v for k, v in r.items() if k not in ("r10", "r10_now", "exit10_date", "exit10_why")} \
-        | exit10(df, after, len(after) - len(held), entry, c["stop"], limit=None)      # 보유 기간 제한 없음
-    x |= {"entry": entry, "entry_date": r["entry_date"], "days": len(held), "t2": r["t2"]}
-    if "r10" in r:                                     # 카드 규칙으로 끝남 (R 을 판 가격으로 되돌림)
-        end = r["exit10_date"]
-        px = entry + r["r10"] * (entry - c["stop"])
-        why = r["exit10_why"]
-        dec = end if why == "손절" else held.index[held.index < pd.Timestamp(end)][-1].strftime("%Y-%m-%d")
-        return x | {"state": "손절" if why == "손절" else "매도 완료", "why": why, "r": r["r10"], "decided": dec,
-                    "ret": round((px / entry - 1) * 100, 2), "days": int((held.index <= pd.Timestamp(end)).sum()), "end": end}
-    x |= {"r": r["r10_now"], "ret": round((x["close"] / entry - 1) * 100, 2)}
-    hit = bool((held["high"] >= r["t2"]).any())
-    if r.get("exit10_why"):
-        return x | {"state": "내일 매도", "hit2r": hit, "decided": last.strftime("%Y-%m-%d")}
-    return x | {"state": "유지", "hit2r": hit}
 
 
 def stats(rs: list[dict]) -> dict:

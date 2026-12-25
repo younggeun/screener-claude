@@ -125,10 +125,10 @@ def test_snapshot_and_mcp_know_the_trend():
     from kis_mcp import screener as M
     from screener import scan
     rep = {"date": D[-1], "picks": [], "going": [{"code": "a", "name": "가", "state": "쉬는 중", "days": 9, "gain": 12.5, "base": 90}],
-           "started": [{"code": "b", "name": "나", "base": 95}], "holding": [{"code": "a", "state": "내일 매도"}]}
+           "started": [{"code": "b", "name": "나", "base": 95}], "past": [{"code": "a", "state": "지킴"}]}
     px = {"a": _df([107]), "b": _df([107]), "c": _df([107])}
     c = scan.snapshot(rep, px, {k: {"name": k} for k in px}, set(px), {})["c"]
     assert c["a"][5] == ["쉬는 중", 9, 12.5] and c["b"][5][0] == "오늘 시작" and len(c["c"]) == 5
     x = M.trend_of(rep, "a")
-    assert x["trend"]["days"] == 9 and x["holding"]["state"] == "내일 매도" and "매수 신호 아님" in x["trend_note"]
+    assert x["trend"]["days"] == 9 and x["past"]["state"] == "지킴" and "매수 신호 아님" in x["trend_note"]
     assert M.trend_of(rep, "c") == {}
