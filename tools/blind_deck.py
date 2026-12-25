@@ -1,9 +1,11 @@
-"""이름·날짜를 가린 차트 30장 (연구용). 돌파한 날까지만, 결과는 내보내지 않는다.  python -m tools.blind_deck  · 약속은 research/blind-2026-12"""
+"""이름·날짜를 가린 차트 30장 (연구용). 돌파한 날까지만, 결과는 내보내지 않는다.  python -m tools.blind_deck [2]  · 2 = 두 번째 묶음 (지금 방식만, 31~60번) · 약속은 research/blind-2026-12"""
 from __future__ import annotations
 
 import gzip
 import json
 import pickle
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -29,21 +31,23 @@ def draw(pool: list[tuple[str, str]], spans, n: int, used: set, rng) -> list[tup
     return out
 
 
-def main() -> None:
+def main(second: bool = False) -> None:
     raw = pickle.load(gzip.open("bars11/bars11y.pkl.gz", "rb"))
     u = data.universe()
     mk = dict(zip(u["code"], u["market"]))
     codes = [k for k in raw if k in mk]
     ks = data.ohlcv("KOSPI", 3000)["close"].astype(float)
-    mine = [(k, x["date"]) for k in codes for x in find_user(raw[k], float(C.LIQ_KOSPI if mk[k] == "KOSPI" else C.LIQ_KOSDAQ))]
+    mine = [] if second else [(k, x["date"]) for k in codes for x in find_user(raw[k], float(C.LIQ_KOSPI if mk[k] == "KOSPI" else C.LIQ_KOSDAQ))]
     site = [(r.code, r.date) for s, e in (("old", "2022-10-31"), ("site", "2026-10-31")) for r in passed(s, e).itertuples() if r.code in raw and r.code in mk]
-    rng, used = np.random.default_rng(20261225), set(SKIP)
+    rng, used = np.random.default_rng(20261226 if second else 20261225), set(SKIP)
+    if second:
+        used |= {json.loads(x)["code"] for x in Path("research/blind-2026-12/key.jsonl").read_text().splitlines()}
     batches: list[list] = [[], [], []]
-    for g, pool in (("정석", mine), ("지금 방식", site)):
-        for spans, n in ((BOX, 10), (NOW, 5)):
+    for g, pool in (("지금 방식", site),) if second else (("정석", mine), ("지금 방식", site)):
+        for spans, n in ((BOX, 20), (NOW, 10)) if second else ((BOX, 10), (NOW, 5)):
             for j, x in enumerate(draw(pool, spans, n, used, rng)):
-                batches[(j + (g == "정석" and spans is NOW)) % 3].append((g, *x))
-    no = 0
+                batches[(j + ((second or g == "정석") and spans is NOW)) % 3].append((g, *x))
+    no = 30 if second else 0
     for b in batches:
         for i in rng.permutation(len(b)):
             g, k, dt = b[i]
@@ -66,4 +70,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main("2" in sys.argv[1:])
