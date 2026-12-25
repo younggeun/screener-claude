@@ -1,0 +1,22 @@
+# 받은 분기 실적을 goal 브랜치 research/data/dart 에 저장 (한 번 쓰고 push 조건은 뺀다)
+name: dart-save
+on:
+  workflow_dispatch:
+  push: { branches: [claude/kind-planck-nxh4ot], paths: [.github/workflows/dart-save.yml] }
+permissions:
+  contents: write
+  actions: read
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: goal }
+      - uses: actions/download-artifact@v4
+        with: { path: got, pattern: "dart-*", merge-multiple: true, run-id: "51754206248", github-token: "${{ github.token }}" }
+      - run: |
+          test "$(ls got | wc -l)" = 12
+          mkdir -p research/data/dart && cp got/20??.csv.gz research/data/dart/ && rm -r got && ls -la research/data/dart
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/data/dart && git commit -m "분기 실적 저장: DART 2015 연간 ~ 2026 3분기" && git push origin goal
