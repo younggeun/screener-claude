@@ -519,13 +519,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         report["breakout_check"] = None
     failed = {x["code"] for x in ((report["breakout_check"] or {}).get("items") or []) if x["status"] == "실패"}
     report["diff"] = compare(prev, report, live, liquid, ctx.get("why", {}), failed)
-    try:  # 이어지는 픽: 앞선 날 픽을 손절·10일선까지 (사이트·텔레그램·레벨 파일이 같은 값을 씀)
+    try:  # 지난 픽: 앞선 날 픽이 손절 자리를 지키는 동안 (사이트·텔레그램·레벨 파일이 같은 값을 씀)
         from . import track
-        report["holding"] = track.holding(out, prices, report["date"])
-        print(f"[holding] 이어지는 픽 {len(report['holding'])}종목")
+        report["past"] = track.past(out, prices, report["date"])
+        print(f"[past] 지난 픽 {len(report['past'])}종목 · 깨짐 {sum(x['state'] == track.BROKE for x in report['past'])}")
     except Exception as e:  # noqa: BLE001
-        print(f"[holding] 건너뜀: {e!r}")
-        report["holding"] = []
+        print(f"[past] 건너뜀: {e!r}")
+        report["past"] = []
     try:  # 이어지는 추세 (지켜보는 목록, 픽·점수와 무관)
         from . import going
         report["going"] = going.going(out, prices, report["date"])
