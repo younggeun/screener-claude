@@ -44,7 +44,7 @@ def main() -> None:
                 print("FLOW|", c, "API", d or "최근", len(r), json.dumps(r[0], ensure_ascii=False)[:420] if r else "없음", "...", r[-1].get("bizdate") if r else "")
             except Exception as e:  # noqa: BLE001
                 print("FLOW|", c, "API", d, "실패", repr(e)[:140])
-    ds = pd.bdate_range("2016-01-04", "2026-12-01", periods=300).strftime("%Y%m%d")
+    ds = pd.date_range("2016-01-04", "2026-12-01", periods=300).strftime("%Y%m%d")
     jobs = [(c, d) for c in ("000990", "138080", "033270") for d in ds]
     f = lambda q: data._get(API.format(q[0]), {"pageSize": 20, "bizdate": q[1]}).json()  # noqa: E731
     t0 = time.time()
