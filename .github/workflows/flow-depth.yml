@@ -2,7 +2,6 @@
 name: flow-depth
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/flow_depth.py] }
 permissions:
   contents: read
 jobs:
