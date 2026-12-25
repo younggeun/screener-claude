@@ -458,7 +458,7 @@ details.hint>p{margin:6px 0 0}
 .dsh .dh .name{font-size:18px;cursor:default}
 .dsh .x{border:0;background:none;color:var(--ink);font-size:22px;line-height:1;padding:2px 4px;cursor:pointer}
 .cbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}.cbar .legend{margin:0;gap:4px 10px}
-.bigc{position:relative;flex:none;display:inline-flex;align-items:center;gap:2px;padding:7px 0;color:var(--accent);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}.bigc::after{content:"";position:absolute;inset:-6px -12px}.bigc svg{width:12px;height:12px}.bigc:active{opacity:.6}
+.bigc{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--surface);color:var(--mute);box-shadow:0 0 0 1px var(--wash),0 1px 6px rgba(0,0,0,.18)}.bigc::after{content:"";position:absolute;inset:-6px}.bigc svg{width:14px;height:14px}.bigc:active{opacity:.6}.chart .bigc{position:absolute;right:8px;bottom:-8px;z-index:3}
 #dsh .chart,.chart{position:relative}.ptags{position:absolute;inset:0;pointer-events:none;z-index:2}.ptag{position:absolute;right:2px;transform:translateY(-50%);padding:0 8px;line-height:20px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--c);background:linear-gradient(var(--t),var(--t)),var(--surface)}.ptag i{font-style:normal;font-weight:500;opacity:.8;margin-right:5px}
 .ptag.u{--c:var(--up);--t:color-mix(in srgb,var(--up) 11%,transparent)}.ptag.d{--c:var(--dn);--t:color-mix(in srgb,var(--dn) 13%,transparent)}.ptag.e,.ptag.p{--c:var(--ink);--t:var(--wash)}
 a#tv-attr-logo{opacity:.55}a#tv-attr-logo::after{content:"";position:absolute;inset:-13px -12px}
@@ -1088,7 +1088,9 @@ async function drawChart(det){
 /* 차트에서 더 자세히: 우리 차트 사이트의 그 종목으로. 차트 안 트레이딩뷰 마크는 트레이딩뷰의 그 종목으로 */
 function chartLinks(el,code,ma){if(!code)return;let b=el.nextElementSibling;
   if(!b||!b.matches('.cbar')){b=document.createElement('div');b.className='cbar';el.after(b)}
-  b.innerHTML=`<div class="legend">${ma?[10,20,50,200].map(n=>`<span><i style="background:var(--ma${n})"></i>${n}일</span>`).join(''):''}</div><a class="bigc" href="https://younggeun.github.io/Chart/stock/#${code}" target="_blank" rel="noopener">크게 보기<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></a>`;
+  const g=`<a class="bigc" href="https://younggeun.github.io/Chart/stock/#${code}" target="_blank" rel="noopener" aria-label="차트 크게 보기" title="차트 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/></svg></a>`;
+  b.innerHTML=`<div class="legend">${ma?[10,20,50,200].map(n=>`<span><i style="background:var(--ma${n})"></i>${n}일</span>`).join(''):''}</div>${ma?'':g}`;
+  if(ma)el.insertAdjacentHTML('beforeend',g);   // 캔들 차트: 가격 눈금 아래 빈 모서리에
   const a=el.querySelector('#tv-attr-logo');if(a){a.href=`https://www.tradingview.com/chart/?symbol=KRX%3A${code}`;a.rel='noopener';a.title='트레이딩뷰에서 이 종목 보기';a.setAttribute('aria-label',a.title)}}
 function drawCandle(el,c,T,L,p){
   el.innerHTML='';const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
