@@ -26,13 +26,13 @@ N_MIN, P_UP, GAP = 100, .60, .10
 WIDTH, REST, CHASE = .10, 2, .05     # 파는 선 폭 · 고점 뒤 쉰 거래일 · 쫓아 사기(참고)
 
 
-def touch(o: np.ndarray, h: np.ndarray, lo: np.ndarray, i: int, w: float) -> np.ndarray:
-    """i 다음 날 시가에 사서 ±w 중 먼저 닿은 쪽. 1 위 · 0 아래(같은 날 둘 다 포함) · nan 아직 둘 다 아님/못 삼. 날짜 제한 없음."""
+def touch(o: np.ndarray, h: np.ndarray, lo: np.ndarray, i: int, w: float, up: float | None = None) -> np.ndarray:
+    """i 다음 날 시가에 사서 ±w (up 을 주면 +up 과 −w) 중 먼저 닿은 쪽. 1 위 · 0 아래(같은 날 둘 다 포함) · nan 아직 둘 다 아님/못 삼. 날짜 제한 없음."""
     e = o[i + 1]
     res = np.full(o.shape[1], np.nan)
     left, a, step = np.flatnonzero(~np.isnan(e)), i + 1, 40
     while len(left) and a < len(o):
-        U, D = h[a:a + step][:, left] >= e[left] * (1 + w), lo[a:a + step][:, left] <= e[left] * (1 - w)
+        U, D = h[a:a + step][:, left] >= e[left] * (1 + (up or w)), lo[a:a + step][:, left] <= e[left] * (1 - w)
         big = step + 1
         u, d = np.where(U.any(0), U.argmax(0), big), np.where(D.any(0), D.argmax(0), big)
         hit = (u < big) | (d < big)
