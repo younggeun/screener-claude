@@ -133,7 +133,7 @@ def _plan(tier: str, x: dict, bl: dict) -> tuple[str, str, str, float | None, fl
         name = b.get("setup") or next(iter(x.get("setups") or []), "")
         return SETUP.get(b.get("kind"), "셋업 없음"), name if isinstance(name, str) else "", \
             " · ".join(x.get("reasons") or []), b.get("pivot"), b.get("stop"), b.get("stop_pct")
-    if tier in (HOLD_TIER, TREND_TIER):                              # 진입·손절은 hold 칸에 따로
+    if tier in (HOLD_TIER, TREND_TIER, FLOW_TIER):                              # 진입·손절은 hold 칸에 따로
         return "셋업 없음", x.get("setup") or "", "", None, None, None
     return "셋업 없음", "", x.get("why") or "", None, None, None
 
@@ -154,6 +154,7 @@ def stock_entry(tier: str, rank: int, x: dict, df: pd.DataFrame, bl: dict) -> di
 
 HOLD_TIER = "이어지는 픽"
 TREND_TIER = "이어지는 추세"
+FLOW_TIER = "흐름"
 TREND_KEYS = ("state", "date", "days", "setup", "pivot", "times", "gain", "base", "vol")
 
 
@@ -167,15 +168,25 @@ def trend_of(report: dict) -> dict[str, dict]:
     return {g["code"]: g for g in report.get("going") or [] if g["state"] in ("진행", "쉬는 중")}
 
 
+def flow_of(report: dict) -> dict[str, dict]:
+    """사이트 '흐름' 칸 종목 {코드: 항목} (screener/wide.py). 뚫을 자리(top)와 지지 자리(sup)가 핵심."""
+    return {x["code"]: x for x in report.get("wide") or []}
+
+
+def flow_entry(x: dict) -> dict:
+    d = {"state": x["st"], "top": x["top"], "new": x["new"]}
+    return d | ({"sup": x["sup"], "sup_src": x["why"]} if x.get("sup") else {})
+
+
 def targets(report: dict) -> list[tuple[str, int, dict]]:
-    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽·이어지는 추세는 맨 뒤에 붙인다."""
+    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽·이어지는 추세·흐름은 맨 뒤에 붙인다."""
     seen, out = set(), []
     for key, tier in TIERS:
         for i, x in enumerate(report.get(key) or []):
             if x["code"] not in seen:
                 seen.add(x["code"])
                 out.append((tier, i + 1, x))
-    for tier, more in ((HOLD_TIER, hold_of(report)), (TREND_TIER, trend_of(report))):
+    for tier, more in ((HOLD_TIER, hold_of(report)), (TREND_TIER, trend_of(report)), (FLOW_TIER, flow_of(report))):
         new = [x for c, x in more.items() if c not in seen]
         seen |= {x["code"] for x in new}
         out += [(tier, i + 1, x) for i, x in enumerate(new)]
@@ -184,7 +195,7 @@ def targets(report: dict) -> list[tuple[str, int, dict]]:
 
 def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str) -> dict:
     # 이어지는 픽의 진입가·손절가(hold)는 차트에 넘기지 않는다: 가정한 진입이라 안 산 사람에게 헷갈림. 차트에는 추세만
-    stocks, trends = {}, trend_of(report)
+    stocks, trends, flows = {}, trend_of(report), flow_of(report)
     for tier, rank, x in targets(report):
         df = frames.get(x["code"])
         if df is None or df.empty:
@@ -194,6 +205,8 @@ def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generat
             g = trends.get(x["code"])
             if g:
                 stocks[x["code"]]["trend"] = {k: g[k] for k in TREND_KEYS if g.get(k) not in (None, "")}
+            if x["code"] in flows:
+                stocks[x["code"]]["flow"] = flow_entry(flows[x["code"]])
         except Exception as e:  # noqa: BLE001  한 종목 실패는 그 종목만 뺀다
             print(f"[levels] {x['code']} 건너뜀: {e!r}")
     return {"version": 1, "date": report["date"], "generated_at": generated_at, "stocks": stocks}
