@@ -568,6 +568,7 @@ details.gstk:first-child{border-top:0}
 .wt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.wt button{border:0;border-radius:16px;background:var(--surface);padding:11px 4px 10px;cursor:pointer;text-align:center}.wt span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}.wt b{display:block;font-size:21px;line-height:1.3;color:var(--wc)}
 .w-up{--wc:var(--up)}.w-dn{--wc:var(--dn)}.w-ok{--wc:var(--r-atk)}.w-cau{--wc:var(--r-cau)}
 .wg li.wgh{display:block;grid-column:1/-1;padding:14px 0 2px;font-size:13.5px;font-weight:700;color:var(--mute)}.wg li.wgh+li{border-top:0}.wg li.wgh b{color:var(--ink)}
+.wbox .minebar{margin:12px 0}.wbox .minebar input{font-size:16px;padding:12px 14px;border-radius:14px}.wbox.fq .wt{display:none}.wbox .wqn{margin:0 0 4px}.wg[hidden],.wg li[hidden]{display:none!important}.wout{background:var(--surface);border-radius:22px;padding:16px 18px 6px;margin-top:12px}.wout b.h{font-size:16px}.wout p{margin:4px 0 8px;color:var(--mute);font-size:12.5px;line-height:1.55}.wout ul{list-style:none;margin:0;padding:0}.wout li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:11px;padding-bottom:11px;border-top:1px solid var(--rule)}.wout .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sortsel select[data-word]{max-width:200px}
 .wk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 0}.wk>span{font-size:12px;color:var(--mute);white-space:nowrap}.wk>span i{display:inline-block;vertical-align:middle;width:16px;margin:0 5px 0 10px}.wk .k1{border-top:1.5px dashed var(--ink)}.wk .k2{height:8px;border-radius:2px;background:color-mix(in srgb,var(--r-atk) 25%,transparent)}
 .wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
@@ -862,6 +863,23 @@ let wOrd=(()=>{try{return WO[localStorage.getItem('wOrd')]?localStorage.getItem(
 const wKey={value:x=>-x.value_eok,mcap:x=>x.mcap_eok!=null?-x.mcap_eok:null,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null};
 function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.group||(a.group||'').localeCompare(b.group||'','ko')||b.value_eok-a.value_eok);
   const k=wKey[wOrd];return l.map(x=>[k(x),x]).sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]).map(x=>x[1])}
+/* 흐름 찾기: 이름·코드·업종·첫소리(ㅎㄹㅋㅅㅌ). 다시 그리지 않고 안 맞는 줄만 숨긴다. 찾는 동안은 묶음을 펴고, 지우면 원래대로 */
+let wq='';const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=t=>t.replace(/[가-힣]/g,c=>CHO[Math.floor((c.charCodeAt(0)-44032)/588)]),wNorm=t=>t.normalize('NFC').toLowerCase().replace(/\s/g,'');
+const wHit=(x,q)=>{const n=wNorm(x.name);return n.includes(q)||x.code.toLowerCase().includes(q)||wNorm(x.group||'').includes(q)||(/^[ㄱ-ㅎ]+$/.test(q)&&cho(n).includes(q))};
+function wFind(){const b=$('#wide');if(!b)return;const q=wNorm(wq),M=new Map([...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].map(x=>[x.code,x]));let n=0;
+  b.querySelectorAll('.wg').forEach(g=>{let k=0,h=null,hk=0;const end=()=>{if(h)h.hidden=!hk};
+    g.querySelectorAll('li').forEach(l=>{if(l.classList.contains('wgh')){end();h=l;hk=0;return}const on=!q||wHit(M.get(l.dataset.code),q);l.hidden=!on;if(on){k++;hk++}});end();
+    n+=k;g.hidden=!k;g.open=q?k>0:!!wdOpen[g.dataset.wst];const c=g.querySelector('summary b');c.textContent=`${g.dataset.wst} ${k}`});
+  b.classList.toggle('fq',!!q);const m=b.querySelector('.wqn');m.hidden=!q;m.textContent=q?n?`${n}종목 찾음`:wNew?'새로 들어온 것 중에는 없어요.':'흐름에는 없어요.':'';wOut(q,M)}
+/* 목록 밖 종목: 그날 전 종목 기록(snap/날짜.json)에서 이름·코드로만 찾는다 */
+function wOut(q,M){const o=$('#wout');if(!o)return;o.hidden=!q;if(!q){o.innerHTML='';return}const d=R.date,box=t=>`<div class="wout"><b class="h">흐름 밖 종목</b>${t}</div>`;
+  if(SN[d]===undefined){SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine')render();else if(wq)wFind()})}
+  if(SN[d]===null){o.innerHTML=box('<p>찾는 중…</p>');return}if(!SN[d]){o.innerHTML='';return}
+  const L=Object.entries(SN[d].c).filter(([c,x])=>!M.has(c)&&wHit({code:c,name:x[0]},q)).sort((a,b)=>a[1][0].length-b[1][0].length||a[1][0].localeCompare(b[1][0],'ko')),pk=new Set(R.picks.map(p=>p.code));
+  const inNew=wNew?[...M.values()].filter(x=>!x.new&&wHit(x,q)).length:0;
+  if(!L.length){o.innerHTML=!inNew&&$('#wide .wqn').textContent.startsWith('흐름에는')?box('<p>이름이나 코드가 맞는 종목이 없어요. 새로 상장한 종목이나 우선주·스팩은 스캔에서 빠져 있을 수 있어요.</p>'):'';return}
+  o.innerHTML=box(`<p>흐름 조건에는 안 걸린 종목이에요. 누르면 차트와 조건을 볼 수 있어요.</p><ul>${L.slice(0,10).map(([c,x])=>`<li data-code="${c}" data-nm="${esc(x[0])}"><div><div class="name">${esc(x[0])}${star({code:c,name:x[0],close:x[1]},x[3],d)}</div>${pk.has(c)?'<span class="wn p">오늘 픽</span>':x[3]==='L'?'<span class="mute" style="font-size:12.5px">거래대금 부족</span>':''}</div><div class="r"><b>${f(x[1])}</b><br><span class="${updn(x[2])}">${pct(x[2],1)}</span></div></li>`).join('')}</ul>${L.length>10?`<p>외 ${L.length-10}종목. 더 자세히 써 보세요.</p>`:''}`)}
+document.addEventListener('input',e=>{if(e.target.id==='wq'){wq=e.target.value;wFind()}});
 /* 업종 가나다순일 때만 같은 업종 앞에 작은 제목 */
 function wRows(l,row){let g=null;return wSort(l).map(x=>{const n=x.group||'업종 정보 없음',h=wOrd==='group'&&n!==g?`<li class="wgh">${esc(n)} <b>${l.filter(y=>(y.group||'업종 정보 없음')===n).length}</b></li>`:'';g=n;return h+row(x)}).join('')}
 function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
@@ -874,11 +892,12 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
     <div class="ws">${dots(x.group?esc(x.group):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`};
   return `<section class="wbox" id="wide"><h2>흐름 <b>${L.length}</b></h2>
    <p>한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
+   <div class="minebar"><input id="wq" type="search" placeholder="종목명·코드·업종 찾기" aria-label="종목 찾기" value="${esc(wq)}" autocomplete="off" enterkeyhint="search"></div><p class="wqn" role="status" hidden></p><div id="wout" hidden></div>
    <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
    <div class="wk"><label class="sortsel"><span>정렬</span><select data-word aria-label="흐름 정렬">${Object.entries(WO).map(([k,v])=>`<option value="${k}"${k===wOrd?' selected':''}>${v}</option>`).join('')}</select></label></div>
    ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
-document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
+document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s&&!wq.trim())wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
   if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
@@ -1344,6 +1363,7 @@ function render(){
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});
   document.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{fm=b.dataset.fm;render()});
   document.querySelectorAll('details.gstk').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)gChart(d)}));
+  if(wq)wFind();
   document.querySelectorAll('[data-word]').forEach(s=>s.onchange=()=>{wOrd=s.value;try{localStorage.setItem('wOrd',wOrd)}catch(e){}const y=scrollY;render();scrollTo(0,y)});
   document.querySelectorAll('[data-ordsel]').forEach(s=>s.onchange=()=>{ord=s.value;render()});
   document.querySelectorAll('[data-gksel]').forEach(s=>s.onchange=()=>{gk=s.value;render()});
