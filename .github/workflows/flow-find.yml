@@ -3,7 +3,6 @@
 name: flow-find
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/flow_find.py] }
 permissions:
   contents: read
 jobs:
