@@ -73,7 +73,7 @@ def regime_brief(rep: dict) -> dict:
     return out
 
 
-COST_PCT = 0.25   # 왕복 비용 % (거래세·수수료·슬리피지). 스크리너 과거 검증과 같은 값. 정액 수수료는 없음으로 봄
+COST_PCT = 0.20   # 왕복 비용 % (세금만, 증권사 수수료 없음). 스크리너 과거 검증과 같은 값. 정액 수수료는 없음으로 봄
 
 
 def shares(risk: dict | None, budget: float, cost_pct: float = COST_PCT) -> dict | None:

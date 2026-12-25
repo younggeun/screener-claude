@@ -1,0 +1,19 @@
+# 네이버 과거 외국인·기관 수급이 어디까지 오는지 확인 (연구용, 게시·저장 없음, 한투 호출 없음).
+name: flow-depth
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 측정
+        env: { SCREENER_SOURCE: naver }
+        run: |
+          python -m tools.flow_depth

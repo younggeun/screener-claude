@@ -719,7 +719,7 @@ function bcheck(){const c=R.breakout_check;if(!c||!c.n)return'';
    <p>${esc(c.rule)}.</p><ul>${c.items.map(x=>`<li data-code="${x.code}" data-nm="${esc(x.name)}"><span>${esc(x.name)} <span class="mute">${x.tier} ${x.rank}위</span></span><span>${st(x)}${x.next_close!=null?` · 종가 ${f(x.next_close)} / 기준선 ${f(x.level)} (${pct(x.gap_pct)})`:` · 기준선 ${f(x.level)}`}</span></li>`).join('')}</ul></details>`}
 let bchkOpen=(()=>{try{return localStorage.getItem('bchk')!=='0'}catch(e){return true}})();
 /* 주수 계산: 손실 한도는 사용자가 정하고 이 기기에만 저장 */
-let SZ=(()=>{try{const v=JSON.parse(localStorage.getItem('sizing')||'{}');return{budget:+v.budget||0,cost:v.cost==null?0.25:+v.cost}}catch(e){return{budget:0,cost:0.25}}})();
+let SZ=(()=>{try{const v=JSON.parse(localStorage.getItem('sizing')||'{}');return{budget:+v.budget||0,cost:v.cost==null||(v.v!==2&&+v.cost===0.25)?0.2:+v.cost,v:2}}catch(e){return{budget:0,cost:0.2,v:2}}})();
 function calcShares(r){if(!SZ.budget||!r||!r.entry||r.stop==null)return null;
   const per=Math.abs(r.entry-r.stop)+r.entry*Math.max(SZ.cost,0)/100;if(per<=0)return null;
   const n=Math.floor(SZ.budget/per);return{n,per,loss:n*per,amt:n*r.entry}}
@@ -734,10 +734,10 @@ function sizer(){const sum=SZ.budget?`한도 ${won(SZ.budget)} · 비용 ${SZ.co
   return `<details class="sizer" id="sizer"><summary><b>주수 계산</b><span class="sum" id="szsum">${sum}</span></summary>
    <div class="szf"><label>한 종목 손실 한도 (원)<input id="szb" type="number" inputmode="numeric" min="0" step="10000" placeholder="예: 500000" value="${SZ.budget||''}"></label>
    <label>왕복 비용 (%)<input id="szc" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="${SZ.cost}"></label></div>
-   <p>손절가에 팔았을 때 잃는 돈이 한도를 넘지 않는 주수예요. 주당 손실 = 진입가 − 손절가 + 진입가 × 왕복 비용. 비용 0.25%는 백테스트에 쓴 수수료·세금 가정이에요. 입력값은 이 기기에만 저장돼요.</p>
+   <p>손절가에 팔았을 때 잃는 돈이 한도를 넘지 않는 주수예요. 주당 손실 = 진입가 − 손절가 + 진입가 × 왕복 비용. 비용 0.2%는 팔 때 내는 세금이에요 (증권사 수수료가 있으면 더해서 넣으세요). 입력값은 이 기기에만 저장돼요.</p>
    ${SZ.budget?'<button type="button" class="clr" id="szx">한도 지우기</button>':''}</details>`}
 function bindSizer(){const b=$('#szb'),c=$('#szc');if(!b)return;
-  const upd=()=>{SZ={budget:Math.max(0,+b.value||0),cost:Math.min(5,Math.max(0,c.value===''?0.25:+c.value))};
+  const upd=()=>{SZ={budget:Math.max(0,+b.value||0),cost:Math.min(5,Math.max(0,c.value===''?0.2:+c.value)),v:2};
     try{localStorage.setItem('sizing',JSON.stringify(SZ))}catch(e){}
     $('#szsum').textContent=SZ.budget?`한도 ${won(SZ.budget)} · 비용 ${SZ.cost}%`:'손실 한도 입력 전';
     document.querySelectorAll('[data-shares]').forEach(el=>{const p=R.picks.find(x=>x.code===el.dataset.shares);if(p)el.innerHTML=sharesTxt(p)});bindLnk()};
@@ -1276,17 +1276,17 @@ function boView(){
   const ORDER=['시장 국면','트렌드 템플릿','52주 고점 대비','RS','거래량 배수','기준선 위 거리','손절폭','주도주','그룹 등급','시장','셋업 거르기','셋업'];
   const fold=ORDER.filter(k=>(by[k]||[]).some(r=>r.n&&r.key!=='?'&&r.key!=='nan')).map(k=>`<details class="bofold"><summary>${k}<span>${(by[k]||[]).filter(r=>r.n).length}구간</span></summary>${hd}${(by[k]||[]).filter(r=>r.n&&r.key!=='nan').map(r=>row(esc(r.key),r)).join('')}</details>`).join('');
   return `<div class="sec bo"><h3>돌파 성적표 <span class="mute">(${md(BO.period[0])} ~ ${md(BO.period[1])} · 돌파 ${f(a.n)}건)</span></h3>
-   <p class="mute" style="font-size:13px">픽 여부와 상관없이 돌파가 나온 모든 종목을 다음 날 시가에 샀다고 보고 20거래일 따라간 결과예요. 손절은 최대 8%, 비용 0.25% 뺌. <b>2R 먼저</b>가 손익분기 약 ${BE}%보다 높아야 남는 장사예요. 앞 → 뒤는 기간을 반으로 나눈 값(${md(BO.split)} 기준)으로, 둘 다 좋아야 믿을 만해요.</p>
+   <p class="mute" style="font-size:13px">픽 여부와 상관없이 돌파가 나온 모든 종목을 다음 날 시가에 샀다고 보고 20거래일 따라간 결과예요. 손절은 최대 8%, 세금 0.2% 뺌. <b>2R 먼저</b>가 손익분기 약 ${BE}%보다 높아야 남는 장사예요. 앞 → 뒤는 기간을 반으로 나눈 값(${md(BO.split)} 기준)으로, 둘 다 좋아야 믿을 만해요.</p>
    ${hd}${top}${fold}
    <p class="mute" style="font-size:12.5px">과거분은 지금 상장 종목·네이버 일봉 기준이라 실제보다 조금 좋게 나올 수 있어요. 그룹 등급·픽 여부는 12/22 스캔부터 쌓여요. 같은 종목이 14일 안에 다시 돌파하면 한 번으로 셌어요.</p>
-   <p class="note">최근 성적만 믿지 마세요. 거르기를 통과한 돌파를 모두 사서 10일선이 깨질 때 팔았다면 2016년~2022년 10월에는 한 번에 평균 −0.7%로 손실이었어요. 최근 4년의 이익은 모두 2025~26년에 나왔어요. 실적·수급까지 본 오늘 픽의 성적은 위 실제 승률로 확인해요.</p></div>`}
+   <p class="note">최근 성적만 믿지 마세요. 거르기를 통과한 돌파를 모두 사서 10일선이 깨질 때 팔았다면 2016년~2022년 10월에는 한 번에 평균 −0.6%로 손실이었어요. 최근 4년의 이익은 모두 2025~26년에 나왔어요. 실적·수급까지 본 오늘 픽의 성적은 위 실제 승률로 확인해요.</p></div>`}
 
 function btSector(){
   if(BT===undefined){BT=null;j('backtest.json').then(x=>{BT=x}).catch(()=>{BT=false}).then(()=>{if(tab==='wr')render()});return''}
   const S=BT&&BT.by_sector;if(!S||!S.regime)return'';
   const row=k=>{const m=S.regime[k];return m?`<span>${k==='미확인'?k:`<span class="tier t-${k}">${k}</span>`}</span><span>${f(m.win_rate,1)}%</span><span class="${m.expectancy_r>0?'up':m.expectancy_r<0?'dn':''}">${rr(m.expectancy_r)}</span><span>${f(m.n)}건</span>`:''};
   return `<div class="sec"><h3>과거 검증: 업종 강도별 <span class="mute">${md(BT.period.start)}~${md(BT.period.end)}</span></h3>
-   <p class="mute" style="font-size:13px">위의 실제 승률과 규칙이 달라요. 과거 약 3년 동안 스캐너가 낸 모든 돌파·눌림 신호를 다음 날 시가에 사서 손절 또는 3R 또는 20일에 판 결과예요. 승은 비용 뺀 수익이 플러스인 거래예요. 업종 분류는 지금 기준이라 그 사이 바뀐 종목은 틀릴 수 있어요.</p>
+   <p class="mute" style="font-size:13px">위의 실제 승률과 규칙이 달라요. 과거 약 3년 동안 스캐너가 낸 모든 돌파·눌림 신호를 다음 날 시가에 사서 손절 또는 3R 또는 20일에 판 결과예요. 승은 비용 ${BT.exit&&BT.exit.cost_pct!=null?BT.exit.cost_pct:0.25}% 뺀 수익이 플러스인 거래예요. 업종 분류는 지금 기준이라 그 사이 바뀐 종목은 틀릴 수 있어요.</p>
    <div class="bt"><span class="h">업종</span><span class="h">승률</span><span class="h">기대값</span><span class="h">거래</span>${['주도','중립','약세','미확인'].map(row).join('')}</div></div>`}
 
 /* ---------- 기준 ---------- */

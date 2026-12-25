@@ -8,7 +8,7 @@
 - 손절: 셋업 구조 손절(재료 stop 칸, 그대로 저장) ×0.995. 진입가 대비 8%를 넘거나 cap(EP)이면 −8%로 맞춤. 1R = 진입가 − 손절가.
 - 유지: k일 뒤 종가가 돌파 기준선(pivot) 이상. fail_day = 기준선 아래로 처음 닫은 날 (20일 안에 없으면 빈칸).
 - 먼저 닿기: 20거래일 안에 손절가와 +2R 중 먼저 닿은 쪽. 같은 날 둘 다면 손절. 둘 다 아니면 빈칸.
-- 수익률은 비용(왕복 0.25%) 뺀 값.
+- 수익률은 비용(왕복 0.20%, 세금만) 뺀 값.
 """
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from pathlib import Path
 import pandas as pd
 
 from . import config as C, patterns
+from .costfix import COST
 from .indicators import sma
 
-COST = 0.25
 FWD = 20
 HOLD_K = (1, 3, 5, 10, 20)
 F_COLS = ["date", "code", "name", "market", "ver", "src", "setup", "method", "dropped", "pivot", "stop", "cap", "close",

@@ -9,7 +9,7 @@
      종가가 기준선 아래면 다음 날 시가.
   5. 최대 60거래일: 60일째 종가에 남은 것 전부.
   같은 날: 손절 터치 → +1.5R 터치 → (절반 판 날 저가가 본전 이하면 나머지도 본전) → 종가 조건.
-  비용: 왕복 0.25% (나눠 팔아도 같은 비율).
+  비용: 왕복 0.20%, 세금만 (나눠 팔아도 같은 비율).
 
 비교용 (참고): ma = 4번을 종가 10일선(ADR20 ≥ 5%)/20일선 이탈로 · choch = 절반 익절 없이 손절 또는 스윙 저점 이탈
 · card = 손절 또는 종가 10일선 이탈 (지금 카드) · fix2r = 손절 또는 +2R, 20일째 종가 · time = main + 10거래일 안에 +1R 못 가면 정리
@@ -22,9 +22,9 @@ import numpy as np
 import pandas as pd
 
 from . import config as C
+from .costfix import COST
 from .indicators import sma, swing_lows
 
-COST = 0.25
 MAX_HOLD = 60
 HALF_R = 1.5
 SWING_K = 5

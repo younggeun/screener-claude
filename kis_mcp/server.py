@@ -651,7 +651,7 @@ async def _live_breakouts(rep_date: str) -> dict | None:
 
 @mcp.tool()
 async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, loss_budget: float = 0,
-                         cost_pct: float = 0.25) -> dict:
+                         cost_pct: float = 0.20) -> dict:
     """Claude판 국장 스캔 결과 목록. tier: picks(오늘 픽) / watch(관심) / near(다음 순위). date 비우면 최신 (YYYY-MM-DD).
     종목별 점수·등급·진입 종류(돌파·눌림·대기, 관심엔 눌림 대기 = 손절폭만 8% 초과 → pullback_wait에 눌림 진입 구간)·기법·한 줄 근거·진입/손절/청산(10일선, 2R·3R은 참고)·하락장 경고·전날 대비 + 시장 국면.
     checks: 조건 통과·실패·모름 개수와 실패·모름 조건. breakout: 돌파 기준선. breakout_check: 직전 스캔 돌파 픽이
@@ -668,7 +668,7 @@ async def screener_today(date: str = "", tier: str = "picks", limit: int = 10, l
 
 
 @mcp.tool()
-async def screener_stock(code: str, date: str = "", loss_budget: float = 0, cost_pct: float = 0.25) -> dict:
+async def screener_stock(code: str, date: str = "", loss_budget: float = 0, cost_pct: float = 0.20) -> dict:
     """한 종목이 스캔에서 어디(픽·관심·다음 순위)에 있는지, 픽이면 전체 근거·조건 체크표(통과·실패·모름)·점수 구성,
     픽에서 빠졌으면 이유, 이어지는 추세(trend)·이어지는 픽(holding) 상태, 돌파 다음 날 종가 확인, 최근 10회 스캔 이력, 실제 승률 기록. '왜 빠졌어', '이 종목 스캔에 있어?' 질문용.
     loss_budget(원)을 주면 주수(sizing)도 계산."""

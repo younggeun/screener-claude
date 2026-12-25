@@ -27,7 +27,7 @@
 ## 과거 검증 (`screener/backtest.py`, `.github/workflows/backtest.yml`) — 쉬는 중
 2026-12-16부터 페이지에서 뺐고 예약 실행도 껐다 (실제 승률로 대체). 코드와 수동 실행은 남겨 둠.
 매일 스캔과 같은 `scan.analyse`를 과거 날짜마다 그날까지의 봉만 넣어 다시 돌린다 (약 1100봉, 앞 300봉은 준비 구간).
-돌파·눌림 신호 → 다음 날 시가 진입, 구조 손절(최대 -8%) · 3R 목표 · 20거래일 중 먼저 닿는 쪽 청산, 왕복 비용 0.25%.
+돌파·눌림 신호 → 다음 날 시가 진입, 구조 손절(최대 -8%) · 3R 목표 · 20거래일 중 먼저 닿는 쪽 청산, 왕복 비용 0.20%(세금만).
 기법별·전체 승률, 평균 이익·손실(R), 기대값, 해마다 승률을 `backtest.json`에 쓴다. 기준선은 승률 30%.
 한계: 현재 상장 종목만(생존 편향), 그 시점 실적·수급 없음(점수 순위는 재현 안 함), 장중 진입 대신 다음 날 시가.
 수동 실행만. 매일 스캔과 같은 concurrency 그룹이라 겹치지 않는다.
@@ -58,9 +58,9 @@ python -m screener.scan --out site --force   # 한투 키(KIS_APP_KEY/SECRET) �
 - `backtest.json`(쉬는 중): 과거 검증. `regime`(방어 국면엔 진입 안 함)·`all` 각각 `전체`와 기법별 `{n, win_rate, pass, avg_win_r, avg_loss_r, expectancy_r, by_year, ...}`
 
 ## MCP (`kis_mcp/`)
-- `screener_today(date, tier, limit, loss_budget=0, cost_pct=0.25)`: 픽마다 `checks`(통과·실패·모름 개수와 실패·모름 조건), `breakout`, `breakout_followup`, `sizing`. 날짜를 비우면 `breakout_live`로 오늘 장중 가격의 기준선 위·아래를 미리 보여 줌(확정은 저녁 스캔의 종가)
-- `screener_stock(code, date, loss_budget=0, cost_pct=0.25)`: `detail.checklist` 전체와 `breakout_followup`, `sizing`
-- 주수 = floor(손실 한도 / (|진입 − 손절| + 진입 × 왕복 비용%)). 손실 한도는 기본값 없음(0이면 계산 안 함), 왕복 비용 기본 0.25%(백테스트 가정), 고정 수수료 없음
+- `screener_today(date, tier, limit, loss_budget=0, cost_pct=0.20)`: 픽마다 `checks`(통과·실패·모름 개수와 실패·모름 조건), `breakout`, `breakout_followup`, `sizing`. 날짜를 비우면 `breakout_live`로 오늘 장중 가격의 기준선 위·아래를 미리 보여 줌(확정은 저녁 스캔의 종가)
+- `screener_stock(code, date, loss_budget=0, cost_pct=0.20)`: `detail.checklist` 전체와 `breakout_followup`, `sizing`
+- 주수 = floor(손실 한도 / (|진입 − 손절| + 진입 × 왕복 비용%)). 손실 한도는 기본값 없음(0이면 계산 안 함), 왕복 비용 기본 0.20%(세금만), 고정 수수료 없음
 - 디스코드 포럼 게시 `discord_post`: 자세한 건 `KIS.md`의 '디스코드 포럼 게시'
 - Claude 전용 Slack 봇 게시 `slack_bot_post`·`slack_bot_health`: 자세한 건 `KIS.md`의 'Claude 전용 Slack 봇'
 

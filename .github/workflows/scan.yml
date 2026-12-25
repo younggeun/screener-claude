@@ -44,6 +44,9 @@ jobs:
         run: |
           today=$(python -m screener.day)   # 자정 넘어 늦게 온 예약이면 전날 장 날짜
           if [ -f "site/reports/$today.json" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "$today 결과 있음 → 건너뜀"; fi
+      - name: 돌파 장부 비용 맞추기 (보통은 할 일 없음)
+        if: steps.done.outputs.skip != 'true'
+        run: python -m screener.costfix --site site
       - name: 스캔
         if: steps.done.outputs.skip != 'true'
         env:  # 한투 키가 있으면 일봉을 한투에서 먼저 받음 (없으면 네이버)
