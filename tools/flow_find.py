@@ -21,6 +21,7 @@ TOUCH, BREAK = .03, .02                        # 지지 자리와 저점의 거�
 WAKE = 1.3                                     # 5일 거래량이 조정 중 가장 마른 5일의 몇 배
 B_VOL, B_NEAR, B_SAME, B_LOOK = 1.5, .03, .03, 120
 SW = 5
+BACK, JUMP = .60, .15                         # 오른 폭의 60% 넘게 되돌리면 버틴 것이 아님 · 이틀에 15% 넘게 튄 것은 뺌 (1·6번을 보고 사용자와 정함)
 
 
 def swings(h: np.ndarray) -> np.ndarray:
@@ -50,7 +51,7 @@ def find(d: pd.DataFrame, floor: float) -> list[dict]:
     m50, tp, sp = pd.Series(c).rolling(50).mean().to_numpy(), (h + lo + c) / 3, swings(h)
     out, seen = [], set()
     for i in range(250, len(c)):
-        if val[i] < floor or c[i] <= c[i - 1]:
+        if val[i] < floor or c[i] <= c[i - 1] or c[i] / c[i - 2] - 1 > JUMP:
             continue
         p = i - LOOK + int(h[i - LOOK:i].argmax())
         H = h[p]
@@ -58,7 +59,7 @@ def find(d: pd.DataFrame, floor: float) -> list[dict]:
             a = p - RUN_DAYS + int(lo[p - RUN_DAYS:p].argmin())
             q = p + 1 + int(lo[p + 1:i + 1].argmin())
             dry = v5[p + 5:i].min() if i > p + 5 else np.inf
-            if H / lo[a] - 1 >= RUN_UP and a >= 50 and v[a:p + 1].mean() >= RUN_VOL * v[a - 50:a].mean() and v5[i] >= WAKE * dry and v5[i] > v5[i - 1] and q < i:
+            if H / lo[a] - 1 >= RUN_UP and H - lo[q] <= BACK * (H - lo[a]) and a >= 50 and v[a:p + 1].mean() >= RUN_VOL * v[a - 50:a].mean() and v5[i] >= WAKE * dry and v5[i] > v5[i - 1] and q < i:
                 old = [(abs(lo[q] / h[k] - 1), float(h[k]), int(k), "이전 고점") for k in sp if i - 250 <= k <= p - 10 and k + SW < i and lo[a] * 1.03 <= h[k] <= H * .97]
                 z = shelf(tp[i - 250:p], v[i - 250:p], lo[a] * 1.03, H * .97)
                 if z:
