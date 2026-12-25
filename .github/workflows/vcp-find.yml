@@ -3,7 +3,6 @@
 name: vcp-find
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/vcp_after.py] }
 permissions:
   contents: read
 jobs:
@@ -19,4 +18,4 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
       - run: |
-          python -m tools.vcp_after
+          python -m tools.vcp_find
