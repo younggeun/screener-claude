@@ -270,6 +270,18 @@ def main() -> None:
                 for q in list(np.random.default_rng(3).permutation(sorted(r["pnl"])))[:5]:
                     x = tr[tuple(q)]
                     print(f"TRADE|{t} {x.code} 신호 {x.sig} 산날 {days[x.ed].date()} {x.e:.0f} 판날 {days[x.xd].date()} {x.x:.0f} {x.why} {x.at}")
+    # 결과를 본 뒤 더한 점검 (판정에 안 씀): D 가 실제로 산 것, 같은 시장 지수로 바꿔 샀을 때
+    for t, s in span.items():
+        q = sorted(monthly(P, days, on, *s, SLOTS)["pnl"].items(), key=lambda v: v[1])
+        for (j, d), v in q[:4] + q[-3:]:
+            nx = next((k for k in range(d + 1, s[1] + 1) if days[k].month != days[k - 1].month), s[1])
+            print(f"PICK|{t} {P['codes'][j]} {days[d].date()} {P['o'][d, j]:.0f} → {days[nx].date()} {P['o'][nx, j]:.0f} ({P['o'][nx, j] / P['o'][d, j] - 1:+.1%}) 순위 수익 {P['rank'][d - 1, j]:+.0%}")
+        m = dict(zip(u["code"], u["market"]))
+        O, Q = ix["KOSDAQ"]["open"].reindex(days).ffill().to_numpy(float), kq
+        own = [y for x in T[t]["card"] for y in as_index([x], *((ko, kc) if m.get(x.code) == "KOSPI" else (O, Q)))]
+        r = account(own, *s, tax=0.)
+        nq = np.mean([m.get(x.code) == "KOSDAQ" for x in T[t]["card"]])
+        print(f"RES|참고 종목 대신 같은 시장 지수 {t} " + json.dumps({k: r4(v) for k, v in perf(r["eq"], dd[t]).items()} | {"코스닥 비율": r4(nq)}, ensure_ascii=False))
     by = {n: chain([(eqs[(n, t)], dd[t]) for t in span], "%Y") for n in runs}
     by |= {n: chain([(bench[t][n], dd[t]) for t in span], "%Y") for n in ("코스피", "코스닥")}
     for n, y in by.items():
