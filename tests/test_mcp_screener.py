@@ -5,9 +5,9 @@ from kis_mcp import screener as scr
 
 
 def test_shares_from_loss_budget():
-    # 진입 98,400 · 손절 90,528 · 왕복 0.25% → 주당 손실 7,872 + 246 = 8,118원
+    # 진입 98,400 · 손절 90,528 · 왕복 0.20% → 주당 손실 7,872 + 196.8 = 8,068.8원
     s = scr.shares({"entry": 98400, "stop": 90528}, 500_000)
-    assert s["shares"] == 61 and s["per_share_loss"] == 8118.0 and s["max_loss"] == 495198 and s["amount"] == 6002400
+    assert s["shares"] == 61 and s["per_share_loss"] == 8068.8 and s["max_loss"] == 492197 and s["amount"] == 6002400
     assert scr.shares({"entry": 98400, "stop": 90528}, 0) is None          # 한도 없으면 계산 안 함
     assert scr.shares({"entry": 98400, "stop": 90528}, 5000)["shares"] == 0
     assert scr.shares({"entry": 100, "stop": 90}, 1000, cost_pct=0)["shares"] == 100

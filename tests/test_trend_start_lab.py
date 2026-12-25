@@ -15,7 +15,7 @@ def test_one_trade_per_trend_and_exit_next_open():
     D = [x.strftime("%Y-%m-%d") for x in d.index]
     x, = T.trades([_r(D[60], why="52주 고점 대비 -40%"), _r(D[62])], d)
     assert x["why"] == "52주 고점" and x["end"] == D[65]
-    assert round(x["top"], 2) == round((130 / 110 - 1) * 100, 2) and round(x["ret"], 2) == round((95 / 110 - 1) * 100 - .25, 2)
+    assert round(x["top"], 2) == round((130 / 110 - 1) * 100, 2) and round(x["ret"], 2) == round((95 / 110 - 1) * 100 - T.COST, 2)
 
 
 def test_rank_uses_only_past_to_learn():

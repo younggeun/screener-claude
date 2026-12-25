@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import breakouts as B, config as C, data, scan
+from . import breakouts as B, config as C, costfix, data, scan
 from .backtest import panels
 from .regime import regime
 
@@ -97,6 +97,8 @@ def run(out: Path, bars: int, procs: int, cache_dir: Path, bars_cache: Path | No
         br = (above[cols].sum(axis=1) / traded[cols].sum(axis=1).clip(lower=1) * 100).round(1)
         reg[m] = {d: regime(index[m].loc[:d], None if pd.isna(br.get(d)) else float(br[d])) for d in test_days}
     base = out / "ledger"
+    if not (base / "bf").exists():
+        costfix.mark(out)                          # 새로 만드는 장부는 처음부터 지금 비용
     skip = {p.name[:10] for p in (base / "bf").glob("*.csv.gz")}
     gm = {}
     try:

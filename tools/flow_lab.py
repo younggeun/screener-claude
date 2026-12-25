@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from screener import config as C, data
-from screener.exits import COST as LEDGER_COST
+from screener.costfix import cost_of
 
 from .index_ma50_lab import LAST, passed
 from .regime_lab import p_better
@@ -20,7 +20,7 @@ from .trend_lab import p_pos
 
 API = "https://m.stock.naver.com/api/stock/{}/trend"
 NEAR, SHARE, EXTRA, P_MIN, P_GAP, MARGIN = 5, .05, .5, .995, .975, .10
-COST = .20                       # 세금만 (장부의 R·수익률은 LEDGER_COST 로 계산돼 있음)
+COST = .20                       # 세금만 (장부의 R·수익률은 cost_of(장부) 로 계산돼 있음)
 WAYS = {"가": "20일 외국인·기관 둘 다 순매수", "나": "5일 합이 거래량 5% 이상"}
 MIDS = {"옛날": "2019-06-05", "최근": "2024-12-03"}
 
@@ -78,8 +78,9 @@ def main() -> None:
         p = passed(src, last)
         for c in ("risk_pct", "card_pnl"):
             p[c] = pd.to_numeric(p[c], errors="coerce")
-        p["card_R"] += (LEDGER_COST - COST) / p["risk_pct"]
-        p["card_pnl"] += LEDGER_COST - COST
+        led = cost_of(src)
+        p["card_R"] += (led - COST) / p["risk_pct"]
+        p["card_pnl"] += led - COST
         with ThreadPoolExecutor(C.WORKERS) as ex:
             r = list(ex.map(fetch, zip(p["code"], p["date"])))
         have = np.array([x is not None for x in r])

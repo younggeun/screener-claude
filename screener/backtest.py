@@ -8,7 +8,7 @@
 - 손절: 스캐너가 낸 구조 손절. 진입가 대비 8%를 넘으면 -8%로 맞춤.
 - 목표: 3R (손절폭의 3배 위). 같은 날 손절과 목표가 모두 닿으면 손절로 친다 (보수적).
 - 시간 청산: 20거래일 뒤 종가.
-- 비용: 왕복 0.25% (거래세·수수료·약간의 슬리피지) 를 수익률에서 뺌.
+- 비용: 왕복 0.20% (세금만) 를 수익률에서 뺌.
 - 같은 종목은 앞 거래가 끝나기 전에는 새로 들어가지 않음 (기법별, 전체 각각).
 - 승: 비용 뺀 수익률 > 0. R = 비용 뺀 수익률 / 손절폭.
 - '국면 반영'은 그날 시장 국면이 방어(신규 비중 0%)이면 진입하지 않은 결과 (겹침 규칙도 따로 적용).
@@ -35,6 +35,7 @@ import pandas as pd
 
 from . import config as C
 from . import data, scan
+from .costfix import COST
 from .indicators import sma
 from .regime import regime
 
@@ -45,7 +46,6 @@ try:
 except ImportError:  # pragma: no cover
     ksec = None
 
-COST = 0.25          # 왕복 비용 %
 TARGET_R = 3.0
 HOLD = 20
 WARMUP = 300         # 스캔과 같은 300봉을 넣는다
