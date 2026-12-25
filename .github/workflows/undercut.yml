@@ -6,9 +6,6 @@ on:
       bars:
         description: "종목당 일봉 개수"
         default: "1650"
-  push:  # 작업 브랜치에서 연구 코드를 바꿀 때 (한투 토큰 안 씀)
-    branches: [claude/kind-planck-nxh4ot]
-    paths: [screener/undercut.py, .github/workflows/undercut.yml]
 permissions:
   contents: read
 jobs:
