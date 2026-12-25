@@ -3,3 +3,6 @@ site/
 __pycache__/
 .pytest_cache/
 .env
+bars11/
+/old/
+/lab/

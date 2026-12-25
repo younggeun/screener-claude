@@ -1,0 +1,37 @@
+# 백테스트 데이터를 GitHub 릴리스에 고정해 올린다 (지우기 전까지 남음). 7일 안 쓰면 지워지는 캐시에서 옮기는 것. 네이버만.
+name: lab-data
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "새 이름 (있는 이름이면 멈춤)", default: data-2026-12-25 }
+permissions:
+  contents: write
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { SCREENER_SOURCE: naver, TAG: "${{ inputs.tag || 'data-2026-12-25' }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v4
+        with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
+      - run: |
+          ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || { echo "이미 있는 이름 $TAG"; exit 1; }
+          python -m tools.frozen lab
+          git fetch --depth 1 origin goal && git checkout FETCH_HEAD -- research/data/dart
+          mkdir up && cp bars11/bars11y.pkl.gz up/
+          tar czf up/old.tar.gz old && tar czf up/lab.tar.gz lab && tar czf up/dart.tar.gz research/data/dart
+          (cd up && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS && ls -l)
+          python - <<'PY' > note.md
+          import gzip, pickle, pandas as pd
+          b = pickle.load(gzip.open("bars11/bars11y.pkl.gz", "rb"))
+          print(f"백테스트용 고정 데이터 (네이버 수정주가). 일봉 {len(b)}종목, {min(d.index[0] for d in b.values()).date()} ~ {max(d.index[-1] for d in b.values()).date()}.")
+          print("\n지금 상장된 종목만 있어 실제보다 좋게 나올 수 있음. 투자 권유 아님.")
+          PY
+          cat note.md
+          gh release create "$TAG" up/* --repo "$GITHUB_REPOSITORY" --title "백테스트 데이터 $TAG" --notes-file note.md --latest=false --target "$GITHUB_SHA"
