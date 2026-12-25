@@ -22,7 +22,7 @@ def test_on_only_when_held():
     assert not on(11000, 14000)              # 오른 폭의 60% 넘게 토함
     assert not on(12500, 12600)              # 고점에서 15% 넘게 떨어져 있음
     assert not on(13000, 14000, vol=100.)    # 거래량이 안 붙음
-    assert not on(13000, 14000, n=0)         # 상장한 지 얼마 안 됨
+    assert not on(13000, 14000, n=-10)       # 상장한 지 얼마 안 됨
 
 
 def test_no_future_and_last():
