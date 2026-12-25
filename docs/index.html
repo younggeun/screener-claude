@@ -457,7 +457,9 @@ details.hint>p{margin:6px 0 0}
 .dsh .dh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start}
 .dsh .dh .name{font-size:18px;cursor:default}
 .dsh .x{border:0;background:none;color:var(--ink);font-size:22px;line-height:1;padding:2px 4px;cursor:pointer}
-.bigc{display:block;margin:8px 0;padding:11px;border-radius:12px;background:var(--wash);color:var(--ink);font-size:14.5px;font-weight:600;text-align:center;text-decoration:none}a#tv-attr-logo::after{content:"";position:absolute;inset:-13px -12px}
+.cbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}.cbar .legend{margin:0;gap:4px 10px}
+.bigc{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:var(--wash);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}.bigc::after{content:"";position:absolute;inset:-6px 0}.bigc svg{width:13px;height:13px}.bigc:active{opacity:.6}
+a#tv-attr-logo::after{content:"";position:absolute;inset:-13px -12px}
 .dsh .dchart{height:260px;margin:10px -6px 0}
 .dsh .gchart .spark{width:100%;height:70px;display:block;margin-top:8px}
 .dsh .sec{margin-top:12px}
@@ -815,7 +817,6 @@ function pickCard(p,i){
   ${checklist(p)}
   <details class="more" data-code="${p.code}"><summary>차트와 근거 전체</summary><div class="body">
    <div class="chart" role="img" aria-label="${esc(p.name)} 최근 120거래일 일봉, 이평선과 손절·진입·목표선"><div class="msg">차트 불러오는 중</div></div>
-   <div class="legend"><span><i style="background:var(--ma10)"></i>10일</span><span><i style="background:var(--ma20)"></i>20일</span><span><i style="background:var(--ma50)"></i>50일</span><span><i style="background:var(--ma200)"></i>200일</span><span><i class="dash" style="border-color:var(--dn)"></i>손절</span><span><i class="dash" style="border-color:var(--ink)"></i>진입·피벗</span><span><i class="dash" style="border-color:var(--up)"></i>참고 2R·3R</span></div>
    ${evidence(p)}
   </div></details></article>`}
 function evidence(p){if(!p.evidence)return'';
@@ -1081,10 +1082,11 @@ async function drawChart(det){
   chartLinks(el,code);
   let c,L;try{[c,L]=await Promise.all([chartsFor(R.date).then(x=>x[code]),lib()])}catch(e){el.innerHTML='<div class="msg">차트를 불러오지 못했어요. 새로고침해 주세요.</div>';return}
   if(!c){el.innerHTML='<div class="msg">이 종목은 차트 데이터가 없어요 (상위 10개만 저장).</div>';return}
-  drawCandle(el,c,fullDates(c.d,R.date),L,p);chartLinks(el,code)}
+  drawCandle(el,c,fullDates(c.d,R.date),L,p);chartLinks(el,code,1)}
 /* 차트에서 더 자세히: 우리 차트 사이트의 그 종목으로. 차트 안 트레이딩뷰 마크는 트레이딩뷰의 그 종목으로 */
-function chartLinks(el,code){if(!code)return;
-  if(!(el.nextElementSibling&&el.nextElementSibling.matches('.bigc')))el.insertAdjacentHTML('afterend',`<a class="bigc" href="https://younggeun.github.io/Chart/stock/#${code}" target="_blank" rel="noopener">차트 크게 보기 <span aria-hidden="true">↗</span></a>`);
+function chartLinks(el,code,ma){if(!code)return;let b=el.nextElementSibling;
+  if(!b||!b.matches('.cbar')){b=document.createElement('div');b.className='cbar';el.after(b)}
+  b.innerHTML=`<div class="legend">${ma?[10,20,50,200].map(n=>`<span><i style="background:var(--ma${n})"></i>${n}일</span>`).join(''):''}</div><a class="bigc" href="https://younggeun.github.io/Chart/stock/#${code}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/></svg>크게 보기</a>`;
   const a=el.querySelector('#tv-attr-logo');if(a){a.href=`https://www.tradingview.com/chart/?symbol=KRX%3A${code}`;a.rel='noopener';a.title='트레이딩뷰에서 이 종목 보기';a.setAttribute('aria-label',a.title)}}
 function drawCandle(el,c,T,L,p){
   el.innerHTML='';const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
@@ -1111,7 +1113,9 @@ function drawCandle(el,c,T,L,p){
   add(ln.entry??r.entry,v('--ink'),'진입');add(ln.target_2r??r.target_2r,UP,'2R');add(r.target_3r,UP,'3R',3);
   const mk=(c.marks||[]).map(m=>({time:T[c.d.indexOf(m.date)],position:'aboveBar',color:v('--mute'),shape:'arrowDown',text:m.text})).filter(m=>m.time).sort((a,b)=>a.time<b.time?-1:1);
   if(mk.length)cd.setMarkers(mk);
-  const n=T.length,show=el.clientWidth<520?70:n;ch.timeScale().setVisibleLogicalRange({from:n-show,to:n+2});
+  const n=T.length,show=el.clientWidth<520?70:n;
+  /* 손절·진입·2R·3R 이름표(약 38px)가 최근 캔들을 가리지 않게 그만큼 오른쪽을 비움 */
+  const k=keep.length?Math.min(.3,42/Math.max(120,el.clientWidth-62)):0;ch.timeScale().setVisibleLogicalRange({from:n-show,to:n-1+Math.max(3,show*k/(1-k))});
 }
 
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
@@ -1216,7 +1220,7 @@ async function stockChart(el,code){if(!el)return;let c,L;
   try{[c,L]=await Promise.all([j(`charts/${code}.json`),lib()])}catch(e){histChart(el,code);if(DOPEN===code)chartLinks(el,code);return}
   if(DOPEN!==code)return;el.className='chart dchart';el.dataset.done=1;
   drawCandle(el,c,c.d,L,null);
-  const n=document.createElement('p');n.className='note';n.style.margin='4px 0 0';n.textContent=`일봉 ${c.d.length}개 · ${md(c.d[0])} ~ ${md(c.d[c.d.length-1])} · 이평 10·20·50·200일`;el.after(n);chartLinks(el,code)}
+  chartLinks(el,code,1)}
 function sheetOpen(html){const sh=$('#dsh');$('#dshbg').hidden=false;sh.hidden=false;document.body.classList.add('noscroll');sh.innerHTML=html;sh.scrollTop=0;bindDet();
   sh.querySelectorAll('details.hlth').forEach(()=>{})}
 function closeDet(){DOPEN=null;$('#dsh').hidden=true;$('#dshbg').hidden=true;if($('#srch').hidden)document.body.classList.remove('noscroll')}
