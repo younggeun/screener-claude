@@ -1,0 +1,19 @@
+# DART 분기 실적이 시험에 쓸 만한지 확인 (연구용). 한투 호출 없음
+name: dart-depth
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: 측정
+        env: { SCREENER_SOURCE: naver, DART_API_KEY: "${{ secrets.DART_API_KEY }}" }
+        run: |
+          python -m tools.dart_depth

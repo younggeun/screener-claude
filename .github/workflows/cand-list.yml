@@ -1,0 +1,24 @@
+# 후보 목록 초안 (연구용, 게시 없음). 네이버만.
+# 11년치 일봉(bars11y-)·옛날 장부(old11y-) 캐시는 claude/kind-planck-nxh4ot 에 있다. 지워졌으면 old-period 를 먼저 돌린다.
+name: cand-list
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v4
+        with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
+      - run: |
+          git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
+          python -m tools.cand_list
