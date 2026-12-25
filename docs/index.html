@@ -568,6 +568,9 @@ details.gstk:first-child{border-top:0}
 .wt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.wt button{border:0;border-radius:16px;background:var(--surface);padding:11px 4px 10px;cursor:pointer;text-align:center}.wt span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}.wt b{display:block;font-size:21px;line-height:1.3;color:var(--wc)}
 .w-up{--wc:var(--up)}.w-dn{--wc:var(--dn)}.w-ok{--wc:var(--r-atk)}.w-cau{--wc:var(--r-cau)}
 .wg li.wgh{display:block;grid-column:1/-1;padding:14px 0 2px;font-size:13.5px;font-weight:700;color:var(--mute)}.wg li.wgh+li{border-top:0}.wg li.wgh b{color:var(--ink)}
+.cmp,.sbf{background:var(--surface);border-radius:22px;padding:18px;margin:12px 0}.cmp h2{margin:0 0 10px;font-size:17px}.cmp p,.sbf p{margin:10px 0 0;color:var(--mute);font-size:12.5px;line-height:1.55}.cmp table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp th,.cmp td{padding:9px 0 9px 6px;text-align:right;font-size:14px;border-top:1px solid var(--rule);white-space:nowrap}.cmp thead th{border:0;padding-top:0;font-size:12px;font-weight:500;color:var(--mute)}.cmp tbody th{text-align:left;padding-left:0;font-weight:500}.cmp .me th,.cmp .me td{font-weight:700;font-size:15px}.cmp .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sbf{display:grid;gap:8px}.sbf p{margin:0 0 4px}.sbf input{min-width:0;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}.sbf button{border:0;border-radius:12px;padding:13px;background:var(--ink);color:var(--surface);font:inherit;font-weight:700;cursor:pointer}.sbf button:disabled{opacity:.5}.sbe{color:var(--dn);font-size:13px}.sbn button{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:4px}
 .sortsel select[data-word]{max-width:200px}
 .wk{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 2px 0}.wk>span{font-size:12px;color:var(--mute);white-space:nowrap}.wk>span i{display:inline-block;vertical-align:middle;width:16px;margin:0 5px 0 10px}.wk .k1{border-top:1.5px dashed var(--ink)}.wk .k2{height:8px;border-radius:2px;background:color-mix(in srgb,var(--r-atk) 25%,transparent)}
 .wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
@@ -955,17 +958,72 @@ const wlRead=()=>{try{const v=JSON.parse(localStorage.getItem('mywl')||'[]');ret
 let WL=wlRead(),SN={},mord='added',mq='';
 const wlCount=()=>{const n=$('#n-mine');if(n)n.textContent=WL.length?' '+WL.length:''};
 /* 저장은 담고 뺄 때만, 그 직전에 다시 읽어서: 다른 창에서 담은 것을 옛 목록으로 덮어쓰지 않게 */
-const wlSave=()=>{try{localStorage.setItem('mywl',JSON.stringify(WL))}catch(e){}wlCount()};
-addEventListener('storage',e=>{if(e.key==='mywl'||e.key===null){WL=wlRead();wlCount();if(R)render()}});
+const wlSave=()=>{try{localStorage.setItem('mywl',JSON.stringify(WL));localStorage.setItem('myold',JSON.stringify(OLD))}catch(e){}wlCount();sbSoon()};
+/* 뺀 종목도 기록에는 남긴다 (떨어진 것만 빼서 성적이 좋아 보이지 않게). rm = 뺀 날, 담은 날과 같으면 잘못 누른 것이라 안 셈 */
+const oldRead=()=>{try{const v=JSON.parse(localStorage.getItem('myold')||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+let OLD=oldRead();
+const rkey=w=>w.code+w.added,sameDay=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
+/* ---------- 서버 저장 (Supabase, supabase/stars.sql). 주소와 공개용 키만 여기 둔다. 비어 있으면 기능이 안 보임 ---------- */
+const SB={url:'',key:''};
+let sbS=(()=>{try{return JSON.parse(localStorage.getItem('sbs'))}catch(e){return null}})(),sbMsg='',sbT=0,sbRun=null;
+const sbKeep=v=>{sbS=v;try{v?localStorage.setItem('sbs',JSON.stringify(v)):localStorage.removeItem('sbs')}catch(e){}};
+async function sbAuth(grant,body){const q=await fetch(`${SB.url}/auth/v1/token?grant_type=${grant}`,{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!q.ok){const e=new Error('auth');e.code=q.status;throw e}
+  const x=await q.json();sbKeep({a:x.access_token,r:x.refresh_token,x:Date.now()+(x.expires_in-60)*1000})}
+async function sbReq(path,opt={}){if(Date.now()>sbS.x)try{await sbAuth('refresh_token',{refresh_token:sbS.r})}catch(e){if(e.code>=400&&e.code<500&&e.code!==429)sbKeep(null);throw e}
+  const q=await fetch(`${SB.url}/rest/v1/${path}`,{...opt,headers:{apikey:SB.key,Authorization:'Bearer '+sbS.a,'Content-Type':'application/json',...opt.headers}});
+  if(!q.ok)throw new Error('rest '+q.status);return q}
+/* 폰과 서버를 합침: 같은 종목·담은 날이면 늦게 바꾼 쪽이 이긴다. 서버에 없거나 폰이 더 새것인 줄만 올린다 */
+function sbMerge(loc,srv){const m=new Map(srv.map(w=>[rkey(w),w])),up=[];
+  loc.forEach(w=>{const o=m.get(rkey(w));if(!o||(w.t||0)>(o.t||0)){m.set(rkey(w),w);up.push(w)}});return{all:[...m.values()],up}}
+async function sbSync(){if(!SB.url||!sbS)return;if(sbRun)return sbRun.then(sbSync);
+  sbRun=(async()=>{try{
+    const srv=(await(await sbReq('stars?select=code,added,name,px,st,rm,t&order=t.desc&limit=1000')).json()).map(w=>({...w,px:+w.px,t:+w.t,rm:w.rm||undefined}));
+    WL=wlRead();OLD=oldRead();const was=JSON.stringify(WL),{all,up}=sbMerge([...WL,...OLD],srv);
+    const live=new Set();WL=all.filter(w=>!w.rm).sort((a,b)=>a.added.localeCompare(b.added)).filter(w=>!live.has(w.code)&&live.add(w.code));OLD=all.filter(w=>w.rm);
+    try{localStorage.setItem('mywl',JSON.stringify(WL));localStorage.setItem('myold',JSON.stringify(OLD))}catch(e){}
+    if(up.length)await sbReq('stars?on_conflict=user_id,code,added',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up.map(w=>({code:w.code,added:w.added,name:w.name,px:w.px,st:w.st||'',rm:w.rm||null,t:w.t||0})))});
+    sbMsg='ok';wlCount();if(R&&(was!==JSON.stringify(WL)||tab==='mine'))render()}
+  catch(e){sbMsg=sbS?'fail':'out';if(R&&tab==='mine')render()}finally{sbRun=null}})();return sbRun}
+function sbSoon(){if(SB.url&&sbS){clearTimeout(sbT);sbT=setTimeout(sbSync,800)}}
+addEventListener('online',()=>sbSoon());setTimeout(sbSync,1500);
+function sbBox(){if(!SB.url)return'';
+  if(sbS)return `<p class="note sbn">${sbMsg==='fail'?'지금은 서버에 못 올렸어요. 폰에는 저장돼 있고, 다음에 열 때 다시 올려요.':'서버에도 저장하고 있어요. 다른 폰에서도 로그인하면 그대로 보여요.'} <button type="button" id="sbo">로그아웃</button></p>`;
+  return `<form class="sbf" id="sbf"><b>서버에 저장하기</b><p>${sbMsg==='out'?'로그인이 풀렸어요. 다시 로그인해 주세요.':'지금은 이 폰에만 저장돼요. 로그인하면 폰을 바꿔도 기록이 남아요.'}</p>
+   <input name="email" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" required><input name="pw" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호" required><button>로그인</button><span class="sbe" role="alert"></span></form>`}
+function sbBind(){const o=$('#sbo');if(o)o.onclick=()=>{sbKeep(null);sbMsg='';render()};
+  const q=$('#sbf');if(q)q.onsubmit=async e=>{e.preventDefault();const b=q.querySelector('button'),m=q.querySelector('.sbe');b.disabled=true;m.textContent='';
+    try{await sbAuth('password',{email:q.email.value.trim(),password:q.pw.value});sbMsg='';await sbSync()}
+    catch(x){b.disabled=false;m.textContent=x.code>=400&&x.code<500?'이메일이나 비밀번호가 맞지 않아요.':'서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'}}}
+/* ---------- 고른 것 비교: 담은 날마다 그날의 흐름 전체·오늘 픽·지수를 같은 날 종가에서 같이 출발시킨다 ---------- */
+const RP={},CMP0='2026-12-24';   // 흐름 목록이 생긴 날부터
+const cmpRecs=()=>[...WL,...OLD].filter(w=>w.added>=CMP0&&w.rm!==w.added);
+function cmpCalc(recs,last,rep,snap){const now=c=>{const x=snap[last]&&snap[last].c[c];return x?x[1]:null},by={};recs.forEach(w=>{if(w.added<last)(by[w.added]=by[w.added]||[]).push(w)});
+  const g={me:[],flow:[],pick:[],idx:[]},put=(k,rs,n)=>{rs=rs.filter(v=>v!=null);if(rs.length)g[k].push({n,avg:rs.reduce((a,b)=>a+b,0)/rs.length,up:rs.filter(v=>v>0).length/rs.length,bad:rs.filter(v=>v<=-10).length/rs.length})};
+  for(const d in by){const p=rep[d],s=snap[d];if(!p||!s)continue;const n=by[d].length,ret=c=>{const a=s.c[c],b=now(c);return a&&b?(b/a[1]-1)*100:null};
+    put('me',by[d].map(w=>ret(w.code)),n);put('flow',[...(p.wide||[]),...(p.strong||[])].map(x=>ret(x.code)),n);put('pick',p.picks.map(x=>ret(x.code)),n);
+    const L=rep[last];if(L)put('idx',['KOSPI','KOSDAQ'].map(m=>p.regime[m]&&L.regime[m]?(L.regime[m].close/p.regime[m].close-1)*100:null),n)}
+  const o={};for(const k in g){const t=g[k].reduce((a,x)=>a+x.n,0);o[k]=t?{n:t,avg:g[k].reduce((a,x)=>a+x.avg*x.n,0)/t,up:g[k].reduce((a,x)=>a+x.up*x.n,0)/t*100,bad:g[k].reduce((a,x)=>a+x.bad*x.n,0)/t*100}:null}
+  return o}
+function cmpLoad(){const last=DATES[0],ds=[...new Set(cmpRecs().map(w=>w.added).concat(last))].filter(d=>DATES.includes(d)&&RP[d]===undefined);
+  ds.forEach(d=>{RP[d]=null;(d===R.date?Promise.resolve(R):j(`reports/${d}.json`)).then(x=>{RP[d]=x}).catch(()=>{RP[d]=false}).then(()=>{if(tab==='mine'&&!Object.values(RP).includes(null))render()})})}
+function cmpBox(){const recs=cmpRecs(),last=DATES[0];if(!recs.length)return'';cmpLoad();
+  const wait=recs.filter(w=>w.added>=last).length,h='<h2>직접 고른 종목 비교</h2>';
+  if(Object.values(RP).includes(null)||snapNeed().some(d=>SN[d]===null||SN[d]===undefined))return `<section class="cmp">${h}<p>불러오는 중…</p></section>`;
+  const o=cmpCalc(recs,last,RP,SN);if(!o.me)return `<section class="cmp">${h}<p>${wait}종목을 담았어요. 다음 스캔부터 흐름 전체, 오늘 픽, 지수와 비교해 보여 줘요.</p></section>`;
+  const row=(k,l)=>{const x=o[k];return `<tr class="${k}"><th scope="row">${l}</th>${x?`<td class="${updn(x.avg)}">${pct(x.avg,1)}</td>${k==='idx'?'<td>-</td><td>-</td>':`<td>${f(x.up,0)}%</td><td>${f(x.bad,0)}%</td>`}`:'<td>-</td><td>-</td><td>-</td>'}</tr>`};
+  return `<section class="cmp">${h}<table><thead><tr><th scope="col"><span class="sr">구분</span></th><th scope="col">평균</th><th scope="col">오른 비율</th><th scope="col">10% 넘게 내림</th></tr></thead><tbody>${row('me',`직접 고른 ${o.me.n}종목`)}${row('flow','흐름 전체')}${row('pick','오늘 픽')}${row('idx','지수')}</tbody></table>
+   <p>담은 날 종가에서 모두 같이 출발해 ${md(last)} 종가까지예요. 뺀 종목도 계속 세요.${wait?` 오늘 담은 ${wait}종목은 다음 스캔부터 들어가요.`:''}${o.me.n<20?' <b>아직 20종목이 안 돼서 참고만 하세요.</b>':''}</p></section>`}
+addEventListener('storage',e=>{if(e.key==='mywl'||e.key===null){WL=wlRead();OLD=oldRead();wlCount();if(R)render()}});
 const inWL=c=>WL.some(w=>w.code===c);
 function star(p,st,d){const on=inWL(p.code);
   return `<button type="button" class="star${on?' on':''}" data-star="${p.code}"${d?` data-d="${d}"`:''} data-nm="${esc(p.name)}" data-px="${p.close}" data-st="${st}" aria-pressed="${on}" aria-label="${esc(p.name)} MY ${on?'빼기':'담기'}">${on?'★':'☆'}</button>`}
-function toggleStar(b){const c=b.dataset.star,was=inWL(c);WL=wlRead();
-  if(was)WL=WL.filter(w=>w.code!==c);
-  else if(!inWL(c))WL.push({code:c,name:b.dataset.nm,added:b.dataset.d||R.date,px:+b.dataset.px,st:b.dataset.st});
+function toggleStar(b){const c=b.dataset.star,was=inWL(c),t=Date.now();WL=wlRead();OLD=oldRead();
+  if(was){WL.filter(w=>w.code===c).forEach(w=>OLD.push({...w,t,rm:w.t&&sameDay(w.t,t)?w.added:DATES[0]}));WL=WL.filter(w=>w.code!==c)}
+  else if(!inWL(c)){const w={code:c,name:b.dataset.nm,added:b.dataset.d||R.date,px:+b.dataset.px,st:b.dataset.st,t};OLD=OLD.filter(o=>rkey(o)!==rkey(w));WL.push(w)}
   wlSave();const on=inWL(c);
   document.querySelectorAll(`[data-star="${c}"]`).forEach(x=>{x.classList.toggle('on',on);x.textContent=on?'★':'☆';x.setAttribute('aria-pressed',on)})}
-function snapNeed(){if(!WL.length)return[];const d0=WL.reduce((a,w)=>w.added<a?w.added:a,'9999');return DATES.filter(d=>d>=d0).slice(0,120)}
+function snapNeed(){const A=[...WL,...cmpRecs()];if(!A.length)return[];const d0=A.reduce((a,w)=>w.added<a?w.added:a,'9999');return DATES.filter(d=>d>=d0).slice(0,120)}
 function snapLoad(){const need=snapNeed().filter(d=>SN[d]===undefined);if(!need.length)return false;
   need.forEach(d=>{SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine'&&snapNeed().every(z=>SN[z]!==null))render()})});return true}
 function inReport(c){for(const [k,s] of [['picks','P'],['watch','W'],['below','B'],['near','N']]){const p=(R[k]||[]).find(x=>x.code===c);if(p)return{close:p.close,st:s}}return null}
@@ -997,12 +1055,12 @@ function mineView(){const loading=snapLoad();histLoad();
   const latest=DATES.find(d=>SN[d]&&SN[d].c);const hits=mq&&latest?Object.entries(SN[latest].c).filter(([c,r])=>c.includes(mq)||r[0].toLowerCase().includes(mq.toLowerCase())).slice(0,6):[];
   const bar=`<div class="minebar"><input id="mq" type="search" placeholder="종목명·코드로 담기" value="${esc(mq)}" autocomplete="off"></div>
    ${mq?(hits.length?`<div class="minehit">${hits.map(([c,r])=>`${esc(r[0])} ${c} ${star({code:c,name:r[0],close:r[1]},r[3],latest)}`).join(' · ')}</div>`:`<div class="minehit">${latest?'찾는 종목이 없어요':'아직 전 종목 기록이 없어요. 다음 스캔부터 검색할 수 있어요. 그 전엔 목록의 ☆로 담아 주세요.'}</div>`):''}`;
-  if(!WL.length)return bar+empty('아직 담은 종목이 없어요','픽·관심·다음 순위·기준 미달 목록에서 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요. 이 기기에만 저장돼요.');
+  if(!WL.length)return bar+empty('아직 담은 종목이 없어요','픽·관심·다음 순위·기준 미달 목록에서 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요. '+(sbS?'':'이 기기에만 저장돼요.'))+cmpBox()+sbBox();
   const rows=WL.map(w=>{const pts=mSeries(w),now=pts[pts.length-1],r=(now.c/w.px-1)*100;
     const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100}});
   const so={added:(a,b)=>b.w.added.localeCompare(a.w.added),ret:(a,b)=>b.r-a.r,name:(a,b)=>a.w.name.localeCompare(b.w.name,'ko')}[mord];
   rows.sort(so);
-  return `${bar}<div class="sortbar" role="group" aria-label="MY 정렬"><span class="lb">정렬</span>${[['added','담은 순'],['ret','수익률 순'],['name','이름 순']].map(([k,l])=>`<button data-mord="${k}" aria-pressed="${k===mord}">${l}</button>`).join('')}</div>
+  return `${bar}${cmpBox()}<div class="sortbar" role="group" aria-label="MY 정렬"><span class="lb">정렬</span>${[['added','담은 순'],['ret','수익률 순'],['name','이름 순']].map(([k,l])=>`<button data-mord="${k}" aria-pressed="${k===mord}">${l}</button>`).join('')}</div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
   <div class="list cards mine">${rows.map(({w,pts,now,r,hi,lo})=>{const tr=mTrans(pts),a=now.tr||(now.d===R.date?trOf(w.code):null),out=now.st==='',wd=now.d===R.date?wide(w.code,w.added):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="tags">${out&&a?'':`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${trChip(a)}</div></div>
@@ -1010,13 +1068,13 @@ function mineView(){const loading=snapLoad();histLoad();
    ${wd?`<div class="wide">${wd}</div>`:mChart(w,pts)}${HI?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 저녁 7시쯤) 뒤부터 그려져요.'}</p>`}
    <div class="hist">${md(w.added)} ${f(w.px)}원에 담음${wd?' (점선)':''}${pts.length>1?` · ${pts.length-1}거래일 · 최고 ${pct(hi)} · 최저 ${pct(lo)}`:''}${tr.length?`<br>변화: ${tr.slice(-4).join(' → ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
-  <p class="note">%는 담은 가격 대비예요. 이 기기에만 저장돼요 (폰·PC 따로). 기기를 바꾸기 전에 내보내기로 복사해 두세요. ★를 누르면 빠져요.</p>`}
-function bindMine(){
+  <p class="note">%는 담은 가격 대비예요. ${SB.url&&sbS?'':'이 기기에만 저장돼요 (폰·PC 따로). 기기를 바꾸기 전에 내보내기로 복사해 두세요. '}★를 누르면 빠져요.</p>${sbBox()}`}
+function bindMine(){sbBind();
   const q=$('#mq');if(q){q.oninput=()=>{mq=q.value.trim();const pos=q.selectionStart;render();const n=$('#mq');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
   document.querySelectorAll('[data-mord]').forEach(b=>b.onclick=()=>{mord=b.dataset.mord;render()});
   const x=$('#wlx');if(x)x.onclick=async()=>{const s=JSON.stringify(WL);try{await navigator.clipboard.writeText(s);alert('MY '+WL.length+'종목을 복사했어요. 메모 등에 붙여 두세요.')}catch(e){prompt('아래 글을 복사해 두세요',s)}};
   const i=$('#wli');if(i)i.onclick=()=>{const s=prompt('내보내기로 복사한 글을 붙여 넣어 주세요 (지금 목록에 더해요)');if(!s)return;
-    try{const a=JSON.parse(s);if(!Array.isArray(a))throw 0;WL=wlRead();let n=0;a.forEach(w=>{if(w&&/^\w{6}$/.test(w.code)&&w.added&&+w.px>0&&!inWL(w.code)){WL.push({code:w.code,name:String(w.name||w.code),added:String(w.added),px:+w.px,st:String(w.st||'')});n++}});wlSave();render();alert(n+'종목을 더했어요')}catch(e){alert('형식이 맞지 않아요')}}}
+    try{const a=JSON.parse(s);if(!Array.isArray(a))throw 0;WL=wlRead();let n=0;a.forEach(w=>{if(w&&/^\w{6}$/.test(w.code)&&w.added&&+w.px>0&&!inWL(w.code)){WL.push({code:w.code,name:String(w.name||w.code),added:String(w.added),px:+w.px,st:String(w.st||''),t:Date.now()});OLD=OLD.filter(o=>rkey(o)!==w.code+w.added);n++}});wlSave();render();alert(n+'종목을 더했어요')}catch(e){alert('형식이 맞지 않아요')}}}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
