@@ -1,0 +1,13 @@
+name: flow-fill-check
+on:
+  push: { branches: [flow-fill], paths: [.github/workflows/flow-fill-check.yml] }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3 4 5 6 7; do
+            curl -s -D h -o f "https://screener-claude.pages.dev/levels/latest.json"; grep -iE "^(HTTP|age|cf-cache|access-control-allow-origin|etag)" h | tr -d '\r' | tr '\n' ' '
+            python3 -c "import json;d=json.load(open('f'));n=sum('flow' in v for v in d['stocks'].values());print('LIVE|',d['date'],len(d['stocks']),n);raise SystemExit(n==0)" && break; sleep 60
+          done
