@@ -253,3 +253,14 @@ def test_trend_only_stock_is_left_out():
     df = pd.DataFrame({k: [100.] * 60 for k in ("open", "high", "low", "close", "volume")}, index=pd.bdate_range(end="2026-12-24", periods=60))
     s = L.build(rep, {"000001": df, "000002": df}, {}, "x")["stocks"]
     assert list(s) == ["000001"] and s["000001"]["trend"]["base"] == 80
+
+
+def test_flow_year_and_strong():
+    """1년 최고가(year)는 있을 때만, 강한 종목은 state 로 구분, 거래 적은 종목은 안 넘어감."""
+    w = lambda c, **k: {"code": c, "name": c, "market": "KOSDAQ", "st": "지지 중", "top": 120, "sup": None, "why": "", "wall": None, "close": 100, "new": False} | k
+    rep = {"date": "2026-12-24", "near": [{"code": "000002", "name": "나", "close": 100}], "wide": [w("000001", wall=150)], "strong": [w("000002")], "thin": [w("000003")]}
+    df = pd.DataFrame({k: [100.] * 60 for k in ("open", "high", "low", "close", "volume")}, index=pd.bdate_range(end="2026-12-24", periods=60))
+    s = L.build(rep, {c: df for c in ("000001", "000002", "000003")}, {}, "x")["stocks"]
+    assert set(s) == {"000001", "000002"} and s["000002"]["tier"] == "다음 순위"
+    assert s["000001"]["flow"] == {"state": "지지 중", "top": 120, "new": False, "year": 150}
+    assert s["000002"]["flow"] == {"state": "강한 종목", "top": 120, "new": False}
