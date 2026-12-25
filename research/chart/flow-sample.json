@@ -1,0 +1,640 @@
+{
+ "version": 1,
+ "date": "2026-12-24",
+ "generated_at": "2026-12-24T18:10:00+09:00",
+ "stocks": {
+  "064400": {
+   "name": "LG씨엔에스",
+   "market": "KOSPI",
+   "tier": "다음 순위",
+   "rank": 1,
+   "setup": "셋업 없음",
+   "setup_name": "",
+   "close": 104700,
+   "why": "오늘 셋업 없음",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 98700,
+     "label": "지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 82600,
+     "label": "지지2",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 80300,
+     "label": "지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 76885,
+     "label": "주봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 71800,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 60800,
+     "label": "주봉 지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 77450,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 75190,
+     "label": "월봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 69540,
+     "label": "월봉 지지3",
+     "src": "volume"
+    }
+   ],
+   "flow": {
+    "state": "오늘 돌파",
+    "top": 103000,
+    "new": false
+   }
+  },
+  "437730": {
+   "name": "삼현",
+   "market": "KOSDAQ",
+   "tier": "다음 순위",
+   "rank": 2,
+   "setup": "셋업 없음",
+   "setup_name": "",
+   "close": 78200,
+   "why": "오늘 셋업 없음",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 74800,
+     "label": "지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 60300,
+     "label": "지지2",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 59100,
+     "label": "지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 79781,
+     "label": "저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 84469,
+     "label": "저항2",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 91500,
+     "label": "저항3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 60300,
+     "label": "주봉 지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 54781,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 51656,
+     "label": "주봉 지지3",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 45406,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 43844,
+     "label": "월봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 40719,
+     "label": "월봉 지지3",
+     "src": "volume"
+    }
+   ],
+   "flow": {
+    "state": "지지 중",
+    "top": 91500,
+    "new": true,
+    "sup": 76900,
+    "sup_src": "이전 고점"
+   }
+  },
+  "053800": {
+   "name": "안랩",
+   "market": "KOSDAQ",
+   "tier": "다음 순위",
+   "rank": 3,
+   "setup": "셋업 없음",
+   "setup_name": "",
+   "close": 358000,
+   "why": "오늘 셋업 없음",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 339848,
+     "label": "지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 178632,
+     "label": "지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 158200,
+     "label": "지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 170148,
+     "label": "주봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 119238,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 110752,
+     "label": "주봉 지지3",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 119238,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 110752,
+     "label": "월봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 102268,
+     "label": "월봉 지지3",
+     "src": "volume"
+    }
+   ],
+   "flow": {
+    "state": "지지 중",
+    "top": 395000,
+    "new": false
+   }
+  },
+  "204320": {
+   "name": "HL만도",
+   "market": "KOSPI",
+   "tier": "다음 순위",
+   "rank": 4,
+   "setup": "셋업 없음",
+   "setup_name": "",
+   "close": 46050,
+   "why": "오늘 셋업 없음",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 44800,
+     "label": "지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 38578,
+     "label": "지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 35700,
+     "label": "지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 46423,
+     "label": "저항1",
+     "src": "both"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 48308,
+     "label": "저항2",
+     "src": "both"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 50800,
+     "label": "저항3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 38931,
+     "label": "주봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 36459,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 29750,
+     "label": "주봉 지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 48112,
+     "label": "주봉 저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 49878,
+     "label": "주봉 저항2",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 45288,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 46700,
+     "label": "월봉 저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 48112,
+     "label": "월봉 저항2",
+     "src": "volume"
+    }
+   ],
+   "flow": {
+    "state": "뚫었다 밀림",
+    "top": 48150,
+    "new": true,
+    "sup": 45258,
+    "sup_src": "매물대"
+   }
+  },
+  "352820": {
+   "name": "하이브",
+   "market": "KOSPI",
+   "tier": "흐름",
+   "rank": 1,
+   "setup": "셋업 없음",
+   "setup_name": "",
+   "close": 176600,
+   "why": "",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 174431,
+     "label": "지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 169200,
+     "label": "지지2",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 166100,
+     "label": "지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 178894,
+     "label": "저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 184844,
+     "label": "저항2",
+     "src": "volume"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 187850,
+     "label": "저항3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 174431,
+     "label": "주봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 168481,
+     "label": "주봉 지지2",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 162531,
+     "label": "주봉 지지3",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 178150,
+     "label": "주봉 저항1",
+     "src": "volume"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 195250,
+     "label": "주봉 저항2",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 172200,
+     "label": "월봉 지지1",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 167738,
+     "label": "월봉 지지2",
+     "src": "volume"
+    }
+   ],
+   "flow": {
+    "state": "지지 중",
+    "top": 196000,
+    "new": false,
+    "sup": 169200,
+    "sup_src": "이전 고점"
+   }
+  },
+  "011200": {
+   "name": "HMM",
+   "market": "KOSPI",
+   "tier": "기준미달",
+   "rank": 1,
+   "setup": "돌파 대기",
+   "setup_name": "2단계 돌파 대기",
+   "close": 24050,
+   "why": "손절폭 14.6% (3~8% 밖 · 진입가 25,225 기준)",
+   "lines": [
+    {
+     "tf": "D",
+     "kind": "pivot",
+     "price": 25100,
+     "label": "피벗"
+    },
+    {
+     "tf": "D",
+     "kind": "stop",
+     "price": 21542,
+     "label": "손절 -14.6% · 손절폭 초과"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 23800,
+     "label": "지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 23300,
+     "label": "지지2",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "support",
+     "price": 22858,
+     "label": "지지3",
+     "src": "both"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 24250,
+     "label": "저항1",
+     "src": "swing"
+    },
+    {
+     "tf": "D",
+     "kind": "resistance",
+     "price": 25025,
+     "label": "저항2",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 23300,
+     "label": "주봉 지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 22596,
+     "label": "주봉 지지2",
+     "src": "both"
+    },
+    {
+     "tf": "W",
+     "kind": "support",
+     "price": 22017,
+     "label": "주봉 지지3",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 24450,
+     "label": "주봉 저항1",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 24950,
+     "label": "주봉 저항2",
+     "src": "swing"
+    },
+    {
+     "tf": "W",
+     "kind": "resistance",
+     "price": 26250,
+     "label": "주봉 저항3",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 23300,
+     "label": "월봉 지지1",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 21050,
+     "label": "월봉 지지2",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "support",
+     "price": 20044,
+     "label": "월봉 지지3",
+     "src": "volume"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 24600,
+     "label": "월봉 저항1",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 26250,
+     "label": "월봉 저항2",
+     "src": "swing"
+    },
+    {
+     "tf": "M",
+     "kind": "resistance",
+     "price": 28357,
+     "label": "월봉 저항3",
+     "src": "volume"
+    }
+   ]
+  }
+ }
+}

@@ -230,3 +230,16 @@ def test_long_cache_fetch_failure_falls_back_to_live(tmp_path):
         raise RuntimeError("down")
     frames, st = L.long_bars(tmp_path / "x.pkl.gz", ["000001"], {"000001": full.iloc[-300:]}, "2026-12-23", fetch)
     assert len(frames["000001"]) == 300 and st["failed"] == 1
+
+
+def test_flow_added_and_priority():
+    """흐름 칸: 다른 등급에 있으면 등급은 그대로 두고 flow 만 붙고, 없으면 tier 가 흐름."""
+    w = lambda c, **k: {"code": c, "name": c, "market": "KOSDAQ", "st": "지지 중", "top": 120, "sup": 95, "why": "이전 고점", "close": 100, "new": True} | k
+    rep = {"date": "2026-12-24", "near": [{"code": "000001", "name": "가", "close": 100}],
+           "wide": [w("000001"), w("000002", st="오늘 돌파", top=98, sup=None, why="")]}
+    df = pd.DataFrame({k: [100.] * 60 for k in ("open", "high", "low", "close", "volume")}, index=pd.bdate_range(end="2026-12-24", periods=60))
+    s = L.build(rep, {"000001": df, "000002": df}, {}, "x")["stocks"]
+    assert s["000001"]["tier"] == "다음 순위" and s["000002"]["tier"] == "흐름"
+    assert s["000001"]["flow"] == {"state": "지지 중", "top": 120, "new": True, "sup": 95, "sup_src": "이전 고점"}
+    assert s["000002"]["flow"] == {"state": "오늘 돌파", "top": 98, "new": True}
+    assert not any(x["kind"] in ("pivot", "stop") for x in s["000002"]["lines"])
