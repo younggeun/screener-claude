@@ -1,6 +1,6 @@
 """정석 자리의 오를 확률과 추세를 끝까지 탔을 때의 수익 (연구용).  python -m tools.vcp_prob_lab --src old --recent site --bars bars11/bars11y.pkl.gz
 
-정의·통과 기준은 research/vcp-2026-12/README.md '3단계' 에 재기 전에 고정. 여기서 바꾸지 않는다.
+정의·통과 기준은 research/vcp-2026-12/README.md '3-2' 에 재기 전에 고정. 여기서 바꾸지 않는다.
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from .vcp_find import find_user
 
 PERIODS = (("옛날", "2015-12-01", "2022-10-31"), ("최근", "2022-11-01", "2026-10-31"))
 N_MIN, P_UP, GAP = 100, .60, .10
+WIDTH, REST, CHASE = .10, 2, .05     # 파는 선 폭 · 고점 뒤 쉰 거래일 · 쫓아 사기(참고)
 
 
 def touch(o: np.ndarray, h: np.ndarray, lo: np.ndarray, i: int, w: float) -> np.ndarray:
@@ -48,6 +49,24 @@ def ride(P: Prep, i: int, stop: float) -> tuple[float, int, bool]:
     return ((P.c[k] if live else P.o[k]) / e - 1) * 100 - COST, k, live
 
 
+def stairs(P: Prep, i: int) -> tuple[float, int, bool, int]:
+    """사용자 파는 법. (세금 뺀 수익 %, 판 위치, 아직 들고 있음, 선을 올린 횟수).
+    처음 선 = 산 시가 −10% (장중), 쉬었다가 고점을 종가로 넘을 때마다 선 = 넘은 고점 −10% (종가 이탈 → 다음 날 시가)."""
+    e, n, ups = P.o[i + 1], len(P.c), 0
+    line, peak, pk = e * (1 - WIDTH), P.h[i + 1], i + 1
+    got = lambda x: (x / e - 1) * 100 - COST  # noqa: E731
+    for q in range(i + 1, n):
+        if not ups and P.l[q] <= line:
+            return got(min(P.o[q], line)), q, False, ups
+        if ups and P.c[q] < line:
+            return (got(P.o[q + 1]), q + 1, False, ups) if q + 1 < n else (got(P.c[q]), q, True, ups)
+        if q - pk > REST and P.c[q] > peak and peak * (1 - WIDTH) > line:
+            line, ups = peak * (1 - WIDTH), ups + 1
+        if P.h[q] >= peak:
+            peak, pk = P.h[q], q
+    return got(P.c[-1]), n - 1, True, ups
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="old")
@@ -68,10 +87,11 @@ def main() -> None:
     rows = []
     for k in codes:
         for x in find_user(raw[k], float(floor[k])):
-            rows.append({"g": "정석", "code": k, "date": x["date"], "stop": x["stop"], "ratio": np.nan, "seat": x["seat"], "n_cs": len(x["cs"]), "up200": x["above200"]})
+            rows.append({"g": "정석", "code": k, "date": x["date"], "stop": x["stop"], "ratio": np.nan, "seat": x["seat"], "n_cs": len(x["cs"]), "up200": x["above200"], "pivot": x["pivot"]})
     for src, last in ((a.src, "2022-10-31"), (a.recent, "2026-10-31")):
         for r in passed(src, last).itertuples():
-            rows.append({"g": "지금 방식", "code": r.code, "date": r.date, "stop": np.nan, "ratio": float(r.stop) / float(r.entry), "seat": 0, "n_cs": 0, "up200": True})
+            rows.append({"g": "지금 방식", "code": r.code, "date": r.date, "stop": np.nan, "ratio": float(r.stop) / float(r.entry), "seat": 0, "n_cs": 0, "up200": True, "pivot": np.nan})
+            rows.append(rows[-1] | {"g": "지금 방식+새 파는 법"})
     preps, out, drop = {}, [], {}
     for r in rows:
         i = days.get_indexer([pd.Timestamp(r["date"])])[0]
@@ -82,19 +102,21 @@ def main() -> None:
             preps[r["code"]] = Prep(clean(raw[r["code"]]))
         P, e = preps[r["code"]], O[i + 1, j]
         q = P.idx.get_indexer([days[i]])[0]
-        stop = r["stop"] if r["g"] == "정석" else r["ratio"] * e
+        new = r["g"] != "지금 방식"
+        stop = e * (1 - WIDTH) if new else r["ratio"] * e
         if np.isnan(e) or not stop < e or q < 0 or q + 1 >= len(P.c) or P.idx[q + 1] != days[i + 1]:
             drop[r["g"]] = drop.get(r["g"], 0) + 1
             continue
-        w = 1 - stop / e
+        w = WIDTH if new else 1 - stop / e
         t = touch(O, H, L, i, w)
         b = t[liq[i]]
         b = b[~np.isnan(b)]
-        ret, k, live = ride(P, q, stop)
+        ret, k, live, ups = stairs(P, q) if new else (*ride(P, q, stop), 0)
         kd = P.idx[k]
-        kx = ks["close"].asof(kd) if live else ks["open"].asof(kd)
+        at_line = new and not live and not ups                                # 장중 손절은 그날 종가의 코스피와 비교
+        kx = ks["close"].asof(kd) if live or at_line else ks["open"].asof(kd)
         out.append(r | {"w": w, "up": t[j], "all": b.mean() if len(b) else np.nan, "ret": ret, "live": live, "hold": k - q, "kospi": (kx / ks["open"].iloc[i + 1] - 1) * 100,
-                        "buy": str(days[i + 1].date()), "sell": str(kd.date()), "e": e, "x": P.c[k] if live else P.o[k], "stop": stop})
+                        "buy": str(days[i + 1].date()), "sell": str(kd.date()), "e": e, "x": e * (1 + (ret + COST) / 100), "stop": stop, "ups": ups, "chase": e / r["pivot"] - 1})
     d = pd.DataFrame(out)
     print("INFO|뺀 것 (다음 날 못 샀거나 이미 파는 선 아래)", json.dumps(drop, ensure_ascii=False), "마지막 날", days[-1].date())
 
@@ -116,8 +138,10 @@ def main() -> None:
         y = d[(d["date"] >= lo_) & (d["date"] <= hi_)]
         v, now = y[y["g"] == "정석"], y[y["g"] == "지금 방식"]
         A, B = line(f"{tag} 정석", v), line(f"{tag} 지금 방식", now)
+        line(f"{tag} 참고 지금 방식+새 파는 법", y[y["g"] == "지금 방식+새 파는 법"])
         for n, m in (("첫 자리", v["seat"] == 1), ("다음 자리", v["seat"] > 1), ("수축 1번", v["n_cs"] == 1), ("수축 2번 이상", v["n_cs"] > 1), ("200일선 위", v["up200"]), ("200일선 아래", ~v["up200"].astype(bool)),
-                     ("폭 10% 이하", v["w"] <= .1), ("폭 10~20%", (v["w"] > .1) & (v["w"] <= .2)), ("폭 20% 초과", v["w"] > .2)):
+                     ("돌파선 5% 안에서 삼", v["chase"] <= CHASE), ("5% 넘게 쫓아 삼", v["chase"] > CHASE),
+                     ("선 0번 올림", v["ups"] == 0), ("선 1번", v["ups"] == 1), ("선 2번 이상", v["ups"] > 1)):
             line(f"{tag} 참고 {n}", v[m])
         for yr, z in v.groupby(v["date"].str[:4]):
             line(f"{tag} 해 {yr}", z)
@@ -126,7 +150,7 @@ def main() -> None:
         ok["3"].append(A["오를확률"] - A["같은날모두"] >= GAP * 100 and A["오를확률"] > B["오를확률"])
         ok["4"].append(A["평균수익"] > A["코스피"])
         for r in v.sample(5, random_state=3).itertuples():
-            print(f"CHECK|{tag} {r.code} 신호 {r.date} 산날 {r.buy} {r.e:.0f} 파는선 {r.stop:.0f} 폭 {r.w * 100:.2f}% 먼저 {r.up} 판날 {r.sell} {r.x:.0f} 수익 {r.ret:.2f} 들고있음 {r.live} 코스피 {r.kospi:.2f}")
+            print(f"CHECK|{tag} {r.code} 신호 {r.date} 산날 {r.buy} {r.e:.0f} 파는선 {r.stop:.0f} 올림 {r.ups} 먼저 {r.up} 판날 {r.sell} {r.x:.0f} 수익 {r.ret:.2f} 들고있음 {r.live} 코스피 {r.kospi:.2f}")
     print("JUDGE|" + json.dumps({k: "".join("O" if x else "X" for x in v) for k, v in ok.items()} | {"통과": all(map(all, ok.values()))}, ensure_ascii=False))
 
 
