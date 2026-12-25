@@ -3,7 +3,6 @@
 name: cand-list
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/cand_list.py] }
 permissions:
   contents: read
 jobs:
