@@ -197,7 +197,7 @@ def targets(report: dict) -> list[tuple[str, int, dict]]:
 
 def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str) -> dict:
     # 지난 픽의 손절 자리는 차트에 넘기지 않는다: 안 산 사람에게 헷갈림
-    stocks, trends, flows = {}, trend_of(report), flow_of(report)
+    stocks, trends, flows, pasts = {}, trend_of(report), flow_of(report), past_of(report)
     for tier, rank, x in targets(report):
         df = frames.get(x["code"])
         if df is None or df.empty:
@@ -207,6 +207,8 @@ def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generat
             g = trends.get(x["code"])
             if g:
                 stocks[x["code"]]["trend"] = {k: g[k] for k in TREND_KEYS if g.get(k) not in (None, "")}
+            if x["code"] in pasts:
+                stocks[x["code"]]["past"] = {"pick_date": pasts[x["code"]]["pick_date"]}
             if x["code"] in flows:
                 stocks[x["code"]]["flow"] = flow_entry(flows[x["code"]])
         except Exception as e:  # noqa: BLE001  한 종목 실패는 그 종목만 뺀다

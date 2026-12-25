@@ -100,4 +100,5 @@ def test_levels():
            "past": [_h("000001", "지킴", 1), _h("000002", "지킴", 1), _h("000003", "깨짐", -6)]}
     st = levels.build(rep, {c: _df([102]) for c in ("000001", "000002", "000003")}, {}, "g")["stocks"]
     assert {c: v["tier"] for c, v in st.items()} == {"000001": "다음 순위", "000002": "지난 픽"}
-    assert not {"hold", "past"} & set(st["000002"]) and {x["kind"] for v in st.values() for x in v["lines"]} <= {"support", "resistance"}
+    assert [v["past"] for v in st.values()] == [{"pick_date": "2026-12-16"}] * 2 and "hold" not in st["000002"]      # 등급과 상관없이 붙음
+    assert {x["kind"] for v in st.values() for x in v["lines"]} <= {"support", "resistance"}
