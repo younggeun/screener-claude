@@ -21,7 +21,7 @@ def test_on_only_when_held():
     assert on(13000, 14000)
     assert not on(11000, 14000)              # 오른 폭의 60% 넘게 토함
     assert not on(12500, 12600)              # 고점에서 15% 넘게 떨어져 있음
-    assert not on(13000, 14000, vol=100.)    # 거래량이 안 붙음
+    assert on(13000, 14000, vol=100.)        # 거래량이 안 붙어도 오르고 버티면 올림
     assert not on(13000, 14000, n=-10)       # 상장한 지 얼마 안 됨
 
 
@@ -37,7 +37,8 @@ def test_build(tmp_path):
             "5": df(tuple(q[:-1] for q in make(13000, 14000)))}
     live["5"].index = pd.bdate_range(end="2026-12-23", periods=len(live["5"]))
     meta = {k: {"name": "종목" + k, "market": "KOSDAQ"} for k in live}
-    rows, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"})
+    rows, more, thin, bars = wide.build(live, meta, "2026-12-24", {"1": "기계"}, ["4", "1", "5"])
+    assert [x["code"] for x in more] == ["4"] and not more[0]["new"] and len(bars["4"]) == wide.BARS and not thin   # 흐름에 있거나 봉이 없는 종목은 뺌
     assert [(x["code"], x["st"]) for x in rows] == [("2", "오늘 돌파"), ("3", "뚫기 직전"), ("1", "지지 중")]
     assert rows[2]["group"] == "기계" and rows[0]["sup"] is None and rows[0]["top"] == 15030
     assert not any(x["new"] for x in rows[1:])                  # 어제도 있던 종목
@@ -53,3 +54,27 @@ def test_new():
     x[2][-2] = 12600                                            # 어제는 15% 밖
     r = wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0]
     assert r and r[0]["new"]
+
+
+def test_wall():
+    def one(high, end=14000):
+        x = make(13000, end)
+        x[0][-200] = high                                       # 60일보다 앞, 1년 안의 고점
+        return wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0][0]
+    assert one(18000)["wall"] == 18000 and one(18000)["top"] == 15030
+    assert one(15200)["wall"] is None                           # 2% 안은 같은 자리
+    assert one(10020)["wall"] is None
+    assert one(15500, 15800)["wall"] is None                    # 이미 종가로 넘음
+    assert one(18000, 15800)["wall"] == 18000                   # 오늘 돌파해도 위에 남은 자리는 표시
+    x = make(13000, 14000)
+    x[0][-wide.YEAR - 1] = 30000                                # 1년보다 오래된 고점은 안 봄
+    assert wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0][0]["wall"] is None
+
+
+def test_thin():
+    x = make(13000, 14000)
+    d = {k: df((*x[:3], x[3] * m)) for k, m in (("1", 1), ("2", .11), ("3", .08), ("4", .04), ("5", .11))}   # 거래대금만 다름
+    meta = {k: {"name": k, "market": "KOSDAQ"} for k in d}
+    rows, more, thin, bars = wide.build(d, meta, "2026-12-24", {}, ["5"])
+    assert [r["code"] for r in rows] == ["1"] and [r["code"] for r in more] == ["5"]
+    assert [r["code"] for r in thin] == ["2", "3"] and all(15 <= r["value_eok"] < 30 for r in thin) and "2" in bars and "4" not in bars

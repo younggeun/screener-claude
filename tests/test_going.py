@@ -100,15 +100,13 @@ def test_split_rescales_start(tmp_path):
     assert x["pivot"] == 102
 
 
-def test_telegram_and_levels(tmp_path):
+def test_levels_leaves_out_trend_only(tmp_path):
     _bf(tmp_path, D[-3], [("a", 102, 105, "", "")])
     px = {"a": _df([105, 107, 109])}
     g = G.going(tmp_path, px, D[-1])
-    assert brief.going_lines({"going": g}) == ["", "<b>📈 이어지는 추세 1</b> (진행 1 · 쉬는 중 0, 지켜보기)", "• 최근 3일 안 시작 1: Na +7%"]
-    assert brief.going_lines({}) == []
-    s = L.build({"date": D[-1], "going": g}, px, {}, "t")["stocks"]["a"]
-    assert s["tier"] == "이어지는 추세" and s["trend"]["pivot"] == 102 and s["trend"]["days"] == 2
-    assert not [x for x in s["lines"] if x["kind"] in ("pivot", "stop")]
+    assert not L.build({"date": D[-1], "going": g}, px, {}, "t")["stocks"]
+    s = L.build({"date": D[-1], "going": g, "near": [{"code": "a", "name": "Na", "close": 109}]}, px, {}, "t")["stocks"]["a"]
+    assert s["tier"] == "다음 순위" and s["trend"]["pivot"] == 102 and s["trend"]["days"] == 2
 
 
 def test_started_today_shows_non_picks_with_reason_same_day():
@@ -121,8 +119,6 @@ def test_started_today_shows_non_picks_with_reason_same_day():
     assert [(x["code"], x["was"], x["why"], x["setup"], x["pivot"], x["chg"], x["vol_x"]) for x in got] == \
         [("b", "픽", "", "55일 신고가", 101, 7.0, 4.0), ("a", "기준 미달", "52주 고점 대비 -44%", "55일 신고가", 101, 7.0, 4.0)]
     assert [x["past"]["kind"] for x in got] == ["통과", "52주 고점"] and G.past_of("", "RS 60", "플래그") is None
-    line = brief.going_lines({"started": got})
-    assert line[-1] == "• 오늘 시작 2: Nb +7%, Na +7%"
 
 
 def test_snapshot_and_mcp_know_the_trend():

@@ -177,15 +177,10 @@ def test_week_without_friday_scan_is_sent_on_next_first_scan():
     assert w(wk, date(2026, 12, 25)) == [] and w([], date(2026, 12, 25)) == []
 
 
-def test_weekly_going_lines():
+def test_flow_lines():
     from kis import brief
-    g = lambda c, st, d, gain: {"code": c, "name": c, "state": st, "date": d, "gain": gain}  # noqa: E731
-    reps = [{"date": "2026-12-21", "going": [g("a", "끝남", "2026-12-01", 5), g("b", "끝남", "2026-12-01", -3)]},
-            {"date": "2026-12-24", "going": [g("a", "진행", "2026-12-23", 7), g("c", "쉬는 중", "2026-12-01", 30)]}]
-    t = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-24"], reps))
-    assert "이어지는 추세 2" in t and "이번 주 시작 1: a +7%" in t and "이번 주 끝남 1: b -3%" in t
-    part = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-24"], [{"date": "2026-12-21"}, {**reps[0], "date": "2026-12-24"}]))
-    assert "• 끝남 2 (12/24 하루 기록): a +5%" in part and "이번 주 끝남" not in part
-    part = "\n".join(brief.weekly_going(["2026-12-21", "2026-12-22", "2026-12-24"], reps))
-    assert "• 끝남 1 (12/21·12/24 기록): b -3%" in part
-    assert brief.weekly_going(["2026-12-21"], []) == [] and brief.weekly_going(["2026-12-21"], [{}]) == []
+    x = lambda n, st, new=False: {"name": n, "st": st, "new": new, "change_pct": 3.2}  # noqa: E731
+    xs = [x("가", "오늘 돌파", True), x("나", "뚫기 직전"), x("다", "지지 중", True), x("라", "지지 중")]
+    assert brief.flow_lines({"wide": xs}) == ["", "<b>📈 흐름 4</b> (골라 보는 목록)", "• 오늘 돌파 1: 가 +3%", "• 뚫기 직전 1: 나 +3%", "• 새로 들어옴 1: 다 +3%"]
+    assert "외 2" in brief.flow_lines({"wide": [x("가", "오늘 돌파")] * 8})[2]
+    assert brief.flow_lines({}) == [] and brief.flow_lines({"wide": []}) == []
