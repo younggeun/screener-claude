@@ -3,6 +3,7 @@
 name: blind-open
 on:
   workflow_dispatch:
+  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/blind_open.py] }
 permissions:
   contents: read
 jobs:
@@ -21,4 +22,4 @@ jobs:
         with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
       - run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
-          python -m tools.blind_open
+          python -m tools.blind_open 2
