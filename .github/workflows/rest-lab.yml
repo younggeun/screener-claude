@@ -3,7 +3,6 @@
 name: rest-lab
 on:
   workflow_dispatch:
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [tools/rest_lab.py] }
 permissions:
   contents: read
 jobs:
