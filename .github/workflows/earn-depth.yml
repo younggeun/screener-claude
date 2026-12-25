@@ -2,7 +2,6 @@
 name: earn-depth
 on:
   workflow_dispatch:
-  push: { branches: [goal], paths: [tools/earn_depth.py] }
 permissions:
   contents: read
 jobs:
