@@ -1,5 +1,5 @@
 # 미너비니 정석 찾기 (연구용, 게시 없음, 수익은 안 잼). research/vcp-2026-12. 네이버만 (한투 호출 없음).
-# 11년치 일봉(bars11y-)·옛날 장부(old11y-) 캐시는 claude/kind-planck-nxh4ot 에 있다. 지워졌으면 old-period 를 먼저 돌린다.
+# 데이터는 GitHub 릴리스에 고정해 둔 것 (.github/actions/lab-data)
 name: vcp-find
 on:
   workflow_dispatch:
@@ -15,7 +15,6 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - uses: actions/cache/restore@v4
-        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
+      - uses: ./.github/actions/lab-data
       - run: |
           python -m tools.vcp_find

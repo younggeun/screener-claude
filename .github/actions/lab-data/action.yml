@@ -1,0 +1,16 @@
+# 백테스트 데이터 받기: GitHub 릴리스에 고정해 둔 11년치 일봉(bars11/)·옛날 돌파 장부(old/)·종목 목록과 지수(lab/)·분기 실적(research/data/dart/).
+# 네이버·한투를 다시 부르지 않는다. 새로 만들 때는 lab-data.yml 을 새 이름으로 돌리고 아래 기본값을 바꾼다 (옛 릴리스는 지우지 않는다).
+name: lab-data
+inputs:
+  tag: { default: data-2026-12-25 }
+  token: { default: "${{ github.token }}" }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { GH_TOKEN: "${{ inputs.token }}" }
+      run: |
+        gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/labdl"
+        (cd "$RUNNER_TEMP/labdl" && sha256sum -c SHA256SUMS)
+        mkdir -p bars11 && cp "$RUNNER_TEMP/labdl/bars11y.pkl.gz" bars11/
+        for f in old lab dart; do tar xzf "$RUNNER_TEMP/labdl/$f.tar.gz"; done

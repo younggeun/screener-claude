@@ -1,5 +1,5 @@
 # 이름·날짜 가린 차트 30장 (연구용, 결과는 안 내보냄). 네이버만.
-# 11년치 일봉(bars11y-)·옛날 장부(old11y-) 캐시는 claude/kind-planck-nxh4ot 에 있다. 지워졌으면 old-period 를 먼저 돌린다.
+# 데이터는 GitHub 릴리스에 고정해 둔 것 (.github/actions/lab-data)
 name: blind-deck
 on:
   workflow_dispatch:
@@ -15,10 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
-      - uses: actions/cache/restore@v4
-        with: { path: bars11, key: bars11y-none, restore-keys: bars11y-, fail-on-cache-miss: true }
-      - uses: actions/cache/restore@v4
-        with: { path: old, key: old11y-none, restore-keys: old11y-, fail-on-cache-miss: true }
+      - uses: ./.github/actions/lab-data
       - run: |
           git fetch --depth 1 origin gh-pages:gh-pages && git worktree add site gh-pages
           python -m tools.blind_deck
