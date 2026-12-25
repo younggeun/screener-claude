@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
     inputs:
       tag: { description: "새 이름 (있는 이름이면 멈춤)", default: data-2026-12-25 }
-  push: { branches: [claude/kind-planck-nxh4ot], paths: [.github/workflows/lab-data.yml] }
 permissions:
   contents: write
 jobs:
