@@ -44,3 +44,20 @@ def test_needs_dry_volume_and_no_lookahead():
     assert F.find(_df(dry=False)[0], 0) == []
     df, bo = _df(True)
     assert F.find(df.iloc[:bo[0] + 1], 0) == F.find(df, 0)[:1]
+
+
+def _answer(code):
+    return pd.read_csv(f"tests/data/answer_{code}.csv", index_col="date", parse_dates=True)
+
+
+def test_user_answers_are_found():
+    """사용자가 정석이라고 짚어 준 세 종목 (2026-12-25). 찾는 법을 고쳐도 이 셋은 계속 잡아야 한다."""
+    want = {"150900": ["2026-11-03", "2026-11-18", "2026-12-04"], "100790": ["2026-11-26", "2026-12-16"], "307950": ["2026-12-21"]}
+    for k, d in want.items():
+        assert [x["date"] for x in F.find_user(_answer(k), 1e9)] == d, k
+
+
+def test_user_finder_does_not_look_ahead():
+    df = _answer("150900")
+    i = df.index.get_loc("2026-11-18")
+    assert [x["date"] for x in F.find_user(df.iloc[:i + 1], 1e9)] == ["2026-11-03", "2026-11-18"]
