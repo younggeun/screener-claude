@@ -160,24 +160,17 @@ def holding_lines(rep: dict) -> list[str]:
     return out
 
 
-def going_lines(rep: dict) -> list[str]:
-    """이어지는 추세: 몇 종목인지 + 새로 시작·오늘 끝난 것의 이름 (지켜보는 목록)."""
-    gs = rep.get("going") or []
-    live = [g for g in gs if g["state"] != "끝남"]
-    new = rep.get("started") or []
-    if not gs and not new:
+def flow_lines(rep: dict) -> list[str]:
+    """흐름 (screener/wide.py): 몇 종목인지 + 오늘 돌파·뚫기 직전·새로 들어온 것의 이름 (직접 골라 보는 목록)."""
+    xs = rep.get("wide") or []
+    if not xs:
         return []
-
-    def names(xs: list[dict]) -> str:
-        return ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in xs[:6]) + (f" 외 {len(xs) - 6}" if len(xs) > 6 else "")
-    go = [g for g in live if g["state"] == "진행"]
-    out = ["", _b(f"📈 이어지는 추세 {len(live)}") + f" (진행 {len(go)} · 쉬는 중 {len(live) - len(go)}, 지켜보기)"]
-    if new:
-        out.append(f"• 오늘 시작 {len(new)}: " + ", ".join(f"{_e(g['name'])} {g['chg']:+.0f}%" for g in new[:6])
-                   + (f" 외 {len(new) - 6}" if len(new) > 6 else ""))
-    for lab, xs in (("최근 3일 안 시작", [g for g in live if g["days"] <= 3]), ("추세 끝남", [g for g in gs if g["state"] == "끝남"])):
-        if xs:
-            out.append(f"• {lab} {len(xs)}: {names(xs)}")
+    out = ["", _b(f"📈 흐름 {len(xs)}") + " (골라 보는 목록)"]
+    for lab, z in (("오늘 돌파", [x for x in xs if x["st"] == "오늘 돌파"]), ("뚫기 직전", [x for x in xs if x["st"] == "뚫기 직전"]),
+                   ("새로 들어옴", [x for x in xs if x["new"] and x["st"] not in ("오늘 돌파", "뚫기 직전")])):
+        if z:
+            out.append(f"• {lab} {len(z)}: " + ", ".join(f"{_e(x['name'])} {x['change_pct']:+.0f}%" for x in z[:6])
+                       + (f" 외 {len(z) - 6}" if len(z) > 6 else ""))
     return out
 
 
@@ -247,7 +240,7 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
                 lines.append("   " + " · ".join(extra))
 
     lines += holding_lines(rep)
-    lines += going_lines(rep)
+    lines += flow_lines(rep)
 
     if pw:
         lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]
@@ -304,33 +297,6 @@ def _by_date(xs: list[dict], key: str, per_line: int = 3) -> list[str]:
     return out
 
 
-def weekly_going(week: list[str], reps: list[dict]) -> list[str]:
-    """주간 추세 요약. reps: 이번 주 리포트들(오름차순). 이어지는 수·많이 오른 것은 마지막 날, 끝난 것은 그 주 전체 기준."""
-    gs = [g for g in (reps[-1].get("going") if reps else None) or [] if g["state"] != "끝남"]
-    ended = {}
-    for r in reps:
-        ended.update({g["code"]: g for g in r.get("going") or [] if g["state"] == "끝남"})
-    for g in gs:
-        ended.pop(g["code"], None)      # 끝났다가 다시 시작한 종목은 이어지는 쪽
-    if not gs and not ended:
-        return []
-
-    def names(xs: list[dict]) -> str:
-        xs = sorted(xs, key=lambda g: -g["gain"])
-        return ", ".join(f"{_e(g['name'])} {g['gain']:+.0f}%" for g in xs[:6]) + (f" 외 {len(xs) - 6}" if len(xs) > 6 else "")
-    new = [g for g in gs if week[0] <= g["date"] <= week[-1]]
-    out = ["", _b(f"📈 이어지는 추세 {len(gs)}") + " (지켜보기)"]
-    if new:
-        out.append(f"• 이번 주 시작 {len(new)}: {names(new)}")
-    if ended:       # 추세 기록이 없는 날이 있으면 '이번 주'라고 하지 않고 기록이 있는 날을 적는다
-        rec = [r["date"] for r in reps if r.get("going")]
-        full = len(rec) == len(week)
-        out.append(f"• {'이번 주 ' if full else ''}끝남 {len(ended)}"
-                   + ("" if full else f" ({_md(rec[0])} 하루 기록)" if len(rec) == 1 else f" ({'·'.join(map(_md, rec))} 기록)")
-                   + f": {names(list(ended.values()))}")
-    return out
-
-
 def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: dict | None, site: str = "",
                 reps: list[dict] | None = None) -> str:
     """week: 이번 주 스캔 날짜들(오름차순). track: track.json, sec: 오늘 업종 저장분, flows: 오늘 수급 저장분(cum5)."""
@@ -362,7 +328,6 @@ def weekly_text(week: list[str], track: dict | None, sec: dict | None, flows: di
         if xs:
             lines += ["", _b(tag)] + _by_date(xs, key)
 
-    lines += weekly_going(week, reps or [])
 
     if sec and sec.get("markets"):
         ch_lines = []

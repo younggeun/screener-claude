@@ -133,7 +133,7 @@ def _plan(tier: str, x: dict, bl: dict) -> tuple[str, str, str, float | None, fl
         name = b.get("setup") or next(iter(x.get("setups") or []), "")
         return SETUP.get(b.get("kind"), "셋업 없음"), name if isinstance(name, str) else "", \
             " · ".join(x.get("reasons") or []), b.get("pivot"), b.get("stop"), b.get("stop_pct")
-    if tier in (HOLD_TIER, TREND_TIER, FLOW_TIER):                              # 진입·손절은 hold 칸에 따로
+    if tier in (HOLD_TIER, FLOW_TIER):                              # 진입·손절은 hold 칸에 따로
         return "셋업 없음", x.get("setup") or "", "", None, None, None
     return "셋업 없음", "", x.get("why") or "", None, None, None
 
@@ -153,7 +153,6 @@ def stock_entry(tier: str, rank: int, x: dict, df: pd.DataFrame, bl: dict) -> di
 
 
 HOLD_TIER = "이어지는 픽"
-TREND_TIER = "이어지는 추세"
 FLOW_TIER = "흐름"
 TREND_KEYS = ("state", "date", "days", "setup", "pivot", "times", "gain", "base", "vol")
 
@@ -179,14 +178,16 @@ def flow_entry(x: dict) -> dict:
 
 
 def targets(report: dict) -> list[tuple[str, int, dict]]:
-    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽·이어지는 추세·흐름은 맨 뒤에 붙인다."""
+    """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 이어지는 픽·흐름은 맨 뒤에 붙인다.
+
+    이어지는 추세만 있는 종목은 넣지 않는다 (흐름과 겹쳐 뺌). 들어간 종목에는 추세 정보(trend)가 그대로 붙는다."""
     seen, out = set(), []
     for key, tier in TIERS:
         for i, x in enumerate(report.get(key) or []):
             if x["code"] not in seen:
                 seen.add(x["code"])
                 out.append((tier, i + 1, x))
-    for tier, more in ((HOLD_TIER, hold_of(report)), (TREND_TIER, trend_of(report)), (FLOW_TIER, flow_of(report))):
+    for tier, more in ((HOLD_TIER, hold_of(report)), (FLOW_TIER, flow_of(report))):
         new = [x for c, x in more.items() if c not in seen]
         seen |= {x["code"] for x in new}
         out += [(tier, i + 1, x) for i, x in enumerate(new)]

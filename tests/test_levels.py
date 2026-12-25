@@ -243,3 +243,13 @@ def test_flow_added_and_priority():
     assert s["000001"]["flow"] == {"state": "지지 중", "top": 120, "new": True, "sup": 95, "sup_src": "이전 고점"}
     assert s["000002"]["flow"] == {"state": "오늘 돌파", "top": 98, "new": True}
     assert not any(x["kind"] in ("pivot", "stop") for x in s["000002"]["lines"])
+
+
+def test_trend_only_stock_is_left_out():
+    """추세만 있는 종목은 등급으로 넣지 않는다. 다른 등급에 있으면 trend 칸은 그대로 붙는다."""
+    g = lambda c: {"code": c, "name": c, "market": "KOSDAQ", "close": 100, "state": "진행", "date": "2026-12-01", "days": 5, "setup": "EP 당일", "pivot": 90, "times": 1, "gain": 11.1, "base": 80}
+    rep = {"date": "2026-12-24", "near": [{"code": "000001", "name": "가", "close": 100}], "going": [g("000001"), g("000002")]}
+    assert [(t, x["code"]) for t, _, x in L.targets(rep)] == [("다음 순위", "000001")]
+    df = pd.DataFrame({k: [100.] * 60 for k in ("open", "high", "low", "close", "volume")}, index=pd.bdate_range(end="2026-12-24", periods=60))
+    s = L.build(rep, {"000001": df, "000002": df}, {}, "x")["stocks"]
+    assert list(s) == ["000001"] and s["000001"]["trend"]["base"] == 80

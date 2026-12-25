@@ -17,6 +17,7 @@ from . import config as C
 RUN_UP, RUN_DAYS, RUN_VOL = .30, 40, 1.5       # 40일 안에 30% 넘게 오름, 그동안 거래량은 그 앞 50일의 1.5배
 BACK, FAR, LOOK = .60, .15, 60                 # 오른 폭의 60% 넘게 토하면 뺌 · 60일 고점에서 15% 안
 NEAR, SUP_FAR = .05, .15                       # 뚫기 직전 · 이보다 먼 지지는 '가까운 지지 없음'
+YEAR, SAME = 250, .02                          # 1년 최고가 표시. 뚫을 자리와 2% 안이면 같은 자리로 봄
 SW, BARS, MIN = 5, 90, 260
 ST = ("오늘 돌파", "뚫기 직전", "지지 중", "뚫었다 밀림")
 
@@ -66,6 +67,12 @@ def support(h: np.ndarray, lo: np.ndarray, c: np.ndarray, v: np.ndarray, p: int,
     return s if c[-1] / s[0] - 1 <= SUP_FAR else None
 
 
+def wall(h: np.ndarray, top: float, close: float) -> float | None:
+    """뚫을 자리(60일 고점)보다 위에 남은 1년 최고가. 거의 같은 자리거나 이미 종가로 넘었으면 없음."""
+    y = float(h[-YEAR:-1].max())
+    return y if y > top * (1 + SAME) and y > close else None
+
+
 def build(live: dict, meta: dict, date: str, gname: dict) -> tuple[list[dict], dict]:
     """(목록, 작은 차트용 90일 봉)."""
     rows, bars = [], {}
@@ -84,7 +91,8 @@ def build(live: dict, meta: dict, date: str, gname: dict) -> tuple[list[dict], d
         top = float(h[-LOOK - 1:-1].max())                      # 어제까지의 고점
         st = ST[0] if c[-1] > top else ST[3] if h[-1] > top else ST[1] if c[-1] >= top * (1 - NEAR) else ST[2]
         s = None if st == ST[0] else support(h, lo, c, v, int(r["p"].iloc[-1]), int(r["a"].iloc[-1]))
-        rows.append({"code": k, "name": meta[k]["name"], "market": meta[k]["market"], "st": st, "top": round(top),
+        w = wall(h, top, c[-1])
+        rows.append({"code": k, "name": meta[k]["name"], "market": meta[k]["market"], "st": st, "top": round(top), "wall": round(w) if w else None,
                      "sup": round(s[0]) if s else None, "why": s[1] if s else "", "close": round(float(c[-1])),
                      "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(val[-20:].mean() / 1e8),
                      "group": gname.get(k, ""), "new": bool(not on[-2] or val[-21:-1].mean() < floor)})

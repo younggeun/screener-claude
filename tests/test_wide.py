@@ -53,3 +53,18 @@ def test_new():
     x[2][-2] = 12600                                            # 어제는 15% 밖
     r = wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0]
     assert r and r[0]["new"]
+
+
+def test_wall():
+    def one(high, end=14000):
+        x = make(13000, end)
+        x[0][-200] = high                                       # 60일보다 앞, 1년 안의 고점
+        return wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0][0]
+    assert one(18000)["wall"] == 18000 and one(18000)["top"] == 15030
+    assert one(15200)["wall"] is None                           # 2% 안은 같은 자리
+    assert one(10020)["wall"] is None
+    assert one(15500, 15800)["wall"] is None                    # 이미 종가로 넘음
+    assert one(18000, 15800)["wall"] == 18000                   # 오늘 돌파해도 위에 남은 자리는 표시
+    x = make(13000, 14000)
+    x[0][-wide.YEAR - 1] = 30000                                # 1년보다 오래된 고점은 안 봄
+    assert wide.build({"1": df(x)}, {"1": {"name": "가", "market": "KOSDAQ"}}, "2026-12-24", {})[0][0]["wall"] is None
