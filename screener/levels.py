@@ -154,6 +154,7 @@ def stock_entry(tier: str, rank: int, x: dict, df: pd.DataFrame, bl: dict) -> di
 
 HOLD_TIER = "이어지는 픽"
 FLOW_TIER = "흐름"
+STRONG = "강한 종목"
 TREND_KEYS = ("state", "date", "days", "setup", "pivot", "times", "gain", "base", "vol")
 
 
@@ -168,13 +169,13 @@ def trend_of(report: dict) -> dict[str, dict]:
 
 
 def flow_of(report: dict) -> dict[str, dict]:
-    """사이트 '흐름' 칸 종목 {코드: 항목} (screener/wide.py). 뚫을 자리(top)와 지지 자리(sup)가 핵심."""
-    return {x["code"]: x for x in report.get("wide") or []}
+    """사이트 '흐름' 탭의 흐름·강한 종목 {코드: 항목} (screener/wide.py). 뚫을 자리(top)와 지지 자리(sup)가 핵심. 거래 적은 종목은 안 넘김."""
+    return {x["code"]: x for x in report.get("wide") or []} | {x["code"]: x | {"st": STRONG} for x in report.get("strong") or []}
 
 
 def flow_entry(x: dict) -> dict:
     d = {"state": x["st"], "top": x["top"], "new": x["new"]}
-    return d | ({"sup": x["sup"], "sup_src": x["why"]} if x.get("sup") else {})
+    return d | ({"sup": x["sup"], "sup_src": x["why"]} if x.get("sup") else {}) | ({"year": x["wall"]} if x.get("wall") else {})
 
 
 def targets(report: dict) -> list[tuple[str, int, dict]]:
