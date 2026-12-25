@@ -457,6 +457,11 @@ details.hint>p{margin:6px 0 0}
 .dsh .dh{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start}
 .dsh .dh .name{font-size:18px;cursor:default}
 .dsh .x{border:0;background:none;color:var(--ink);font-size:22px;line-height:1;padding:2px 4px;cursor:pointer}
+.cbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}.cbar .legend{margin:0;gap:4px 10px}
+.bigc{position:relative;flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--surface);color:var(--mute);box-shadow:0 0 0 1px var(--wash),0 1px 6px rgba(0,0,0,.18)}.bigc::after{content:"";position:absolute;inset:-6px}.bigc svg{width:14px;height:14px}.bigc:active{opacity:.6}.chart .bigc{position:absolute;right:8px;bottom:-8px;z-index:3}
+#dsh .chart,.chart{position:relative}.ptags{position:absolute;inset:0;pointer-events:none;z-index:2}.ptag{position:absolute;right:2px;transform:translateY(-50%);padding:0 8px;line-height:20px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--c);background:linear-gradient(var(--t),var(--t)),var(--surface)}.ptag i{font-style:normal;font-weight:500;opacity:.8;margin-right:5px}
+.ptag.u{--c:var(--up);--t:color-mix(in srgb,var(--up) 11%,transparent)}.ptag.d{--c:var(--dn);--t:color-mix(in srgb,var(--dn) 13%,transparent)}.ptag.e,.ptag.p{--c:var(--ink);--t:var(--wash)}
+a#tv-attr-logo{opacity:.55}a#tv-attr-logo::after{content:"";position:absolute;inset:-13px -12px}
 .dsh .dchart{height:260px;margin:10px -6px 0}
 .dsh .gchart .spark{width:100%;height:70px;display:block;margin-top:8px}
 .dsh .sec{margin-top:12px}
@@ -565,7 +570,7 @@ details.gstk:first-child{border-top:0}
 .wt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.wt button{border:0;border-radius:16px;background:var(--surface);padding:11px 4px 10px;cursor:pointer;text-align:center}.wt span{display:block;font-size:12px;color:var(--mute);white-space:nowrap}.wt b{display:block;font-size:21px;line-height:1.3;color:var(--wc)}
 .w-up{--wc:var(--up)}.w-dn{--wc:var(--dn)}.w-ok{--wc:var(--r-atk)}.w-cau{--wc:var(--r-cau)}
 .wg li.wgh{display:block;grid-column:1/-1;padding:14px 0 2px;font-size:13.5px;font-weight:700;color:var(--mute)}.wg li.wgh+li{border-top:0}.wg li.wgh b{color:var(--ink)}
-@media(max-width:350px){.top,.ctl{gap:4px}.ctl .theme{padding:7px}.datenav .ar{padding:7px 5px}.datenav #dbtn{padding:7px 6px}}
+@media(max-width:350px){.cbar .legend{gap:4px 7px;font-size:11px}.cbar .legend i{width:9px;margin-right:3px}.top,.ctl{gap:4px}.ctl .theme{padding:7px}.datenav .ar{padding:7px 5px}.datenav #dbtn{padding:7px 6px}}
 .srch{position:fixed;inset:0;z-index:55;background:var(--paper);overflow:auto;overscroll-behavior:contain}.srch .si{max-width:720px;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom))}.srch .sb{position:sticky;top:0;z-index:1;display:flex;gap:4px;background:var(--paper);padding:calc(12px + env(safe-area-inset-top)) 0 10px}
 .srch input{flex:1;min-width:0;border:1px solid var(--rule);background:var(--surface);color:var(--ink);border-radius:14px;padding:12px 14px;font:inherit;font-size:16px}.srch #sx{border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;padding:8px 4px 8px 10px;cursor:pointer;white-space:nowrap}.srch .wbox{margin:0;padding:0}.srch .wqn{margin:4px 2px 0;color:var(--mute);font-size:13px;line-height:1.55}
 .wg li.so[data-code]{grid-template-columns:1fr!important}.srch .wg ul{display:block}.wn.s-up{color:var(--up)}.wn.s-dn{color:var(--dn)}.wn.s-ok{color:var(--r-atk)}.wn.s-cau{color:var(--r-cau)}
@@ -814,7 +819,6 @@ function pickCard(p,i){
   ${checklist(p)}
   <details class="more" data-code="${p.code}"><summary>차트와 근거 전체</summary><div class="body">
    <div class="chart" role="img" aria-label="${esc(p.name)} 최근 120거래일 일봉, 이평선과 손절·진입·목표선"><div class="msg">차트 불러오는 중</div></div>
-   <div class="legend"><span><i style="background:var(--ma10)"></i>10일</span><span><i style="background:var(--ma20)"></i>20일</span><span><i style="background:var(--ma50)"></i>50일</span><span><i style="background:var(--ma200)"></i>200일</span><span><i class="dash" style="border-color:var(--dn)"></i>손절</span><span><i class="dash" style="border-color:var(--ink)"></i>진입·피벗</span><span><i class="dash" style="border-color:var(--up)"></i>참고 2R·3R</span></div>
    ${evidence(p)}
   </div></details></article>`}
 function evidence(p){if(!p.evidence)return'';
@@ -1077,9 +1081,17 @@ async function chartsFor(date){if(!CH[date])CH[date]=j(`reports/${date}.charts.j
 async function drawChart(det){
   const el=det.querySelector('.chart');if(el.dataset.done)return;el.dataset.done=1;
   const code=det.dataset.code,p=R.picks.find(x=>x.code===code);
+  chartLinks(el,code);
   let c,L;try{[c,L]=await Promise.all([chartsFor(R.date).then(x=>x[code]),lib()])}catch(e){el.innerHTML='<div class="msg">차트를 불러오지 못했어요. 새로고침해 주세요.</div>';return}
   if(!c){el.innerHTML='<div class="msg">이 종목은 차트 데이터가 없어요 (상위 10개만 저장).</div>';return}
-  drawCandle(el,c,fullDates(c.d,R.date),L,p)}
+  drawCandle(el,c,fullDates(c.d,R.date),L,p);chartLinks(el,code,1)}
+/* 차트에서 더 자세히: 우리 차트 사이트의 그 종목으로. 차트 안 트레이딩뷰 마크는 트레이딩뷰의 그 종목으로 */
+function chartLinks(el,code,ma){if(!code)return;let b=el.nextElementSibling;
+  if(!b||!b.matches('.cbar')){b=document.createElement('div');b.className='cbar';el.after(b)}
+  const g=`<a class="bigc" href="https://younggeun.github.io/Chart/stock/#${code}" target="_blank" rel="noopener" aria-label="차트 크게 보기" title="차트 크게 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/></svg></a>`;
+  b.innerHTML=`<div class="legend">${ma?[10,20,50,200].map(n=>`<span><i style="background:var(--ma${n})"></i>${n}일</span>`).join(''):''}</div>${ma?'':g}`;
+  if(ma)el.insertAdjacentHTML('beforeend',g);   // 캔들 차트: 가격 눈금 아래 빈 모서리에
+  const a=el.querySelector('#tv-attr-logo');if(a){a.href=`https://www.tradingview.com/chart/?symbol=KRX%3A${code}`;a.rel='noopener';a.title='트레이딩뷰에서 이 종목 보기';a.setAttribute('aria-label',a.title)}}
 function drawCandle(el,c,T,L,p){
   el.innerHTML='';const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
   const ch=L.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:v('--surface')},textColor:v('--mute'),fontFamily:v('--font'),fontSize:11},
@@ -1090,22 +1102,30 @@ function drawCandle(el,c,T,L,p){
   const UP=v('--up'),DN=v('--dn');
   const vol=ch.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
   ch.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0},visible:false});
-  vol.setData(T.map((t,i)=>({time:t,value:c.v[i],color:(c.c[i]>=c.o[i]?UP:DN)+'55'})));
+  vol.setData(T.map((t,i)=>({time:t,value:c.v[i],color:(c.c[i]>=c.o[i]?UP:DN)+'3d'})));
   [['ma200','--ma200'],['ma50','--ma50'],['ma20','--ma20'],['ma10','--ma10']].forEach(([k,col])=>{
-    const s=ch.addLineSeries({color:v(col),lineWidth:k==='ma200'?2:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    const s=ch.addLineSeries({color:v(col),lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
     s.setData(T.map((t,i)=>c[k][i]==null?null:{time:t,value:c[k][i]}).filter(Boolean))});
   const r=p?.risk||{},ln=c.lines||{};
   const keep=[ln.stop??r.stop,ln.entry??r.entry,ln.pivot,ln.target_2r??r.target_2r,r.target_3r].filter(x=>x!=null);
   const cd=ch.addCandlestickSeries({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN,borderVisible:false,priceLineVisible:false,lastValueVisible:false,
     autoscaleInfoProvider:orig=>{const a=orig();if(!a||!keep.length)return a;a.priceRange.minValue=Math.min(a.priceRange.minValue,...keep);a.priceRange.maxValue=Math.max(a.priceRange.maxValue,...keep);return a}});
   cd.setData(T.map((t,i)=>({time:t,open:c.o[i],high:c.h[i],low:c.l[i],close:c.c[i]})));
-  const add=(price,color,title,style=2)=>price!=null&&cd.createPriceLine({price,color,lineWidth:1,lineStyle:style,axisLabelVisible:true,title});
-  add(ln.stop??r.stop,DN,'손절');
-  if(ln.pivot!=null&&Math.abs(ln.pivot-(ln.entry??r.entry))>1)add(ln.pivot,v('--ink'),'피벗',1);
-  add(ln.entry??r.entry,v('--ink'),'진입');add(ln.target_2r??r.target_2r,UP,'2R');add(r.target_3r,UP,'3R',3);
+  /* 가격선은 가늘게, 이름표는 연한 알약으로 가격 눈금 왼쪽 빈칸에 (겹치면 위아래로 벌림) */
+  const tg=[],add=(price,color,title,k)=>{if(price==null)return;cd.createPriceLine({price,color,lineWidth:1,lineStyle:1,axisLabelVisible:false,title:''});const b=document.createElement('span');b.className='ptag '+k;b.innerHTML=`<i>${title}</i>${f(Math.round(price))}`;tg.push([price,b])};
+  add(r.target_3r,UP,'3R','u');add(ln.target_2r??r.target_2r,UP,'2R','u');add(ln.entry??r.entry,v('--mute'),'진입','e');
+  if(ln.pivot!=null&&Math.abs(ln.pivot-(ln.entry??r.entry))>1)add(ln.pivot,v('--mute'),'피벗','p');
+  add(ln.stop??r.stop,DN,'손절','d');
+  if(tg.length){tg.sort((a,b)=>b[0]-a[0]);const box=document.createElement('div');box.className='ptags';box.setAttribute('aria-hidden','true');tg.forEach(t=>box.append(t[1]));el.append(box);
+    const put=()=>{const y=tg.map(t=>cd.priceToCoordinate(t[0]));if(y.some(x=>x==null))return;box.style.right=ch.priceScale('right').width()+4+'px';const G=23,H=el.clientHeight-30;for(let k=0;k<9;k++)for(let i=1;i<y.length;i++){const d=G-(y[i]-y[i-1]);if(d>.1){y[i-1]-=d/2;y[i]+=d/2}}
+      y[0]=Math.max(12,y[0]);for(let i=1;i<y.length;i++)y[i]=Math.max(y[i],y[i-1]+G);tg.forEach((t,i)=>{t[1].style.top=Math.min(y[i],H)+'px'})};
+    const go=()=>requestAnimationFrame(()=>requestAnimationFrame(put));ch.timeScale().subscribeVisibleLogicalRangeChange(go);new ResizeObserver(go).observe(el);go()}
   const mk=(c.marks||[]).map(m=>({time:T[c.d.indexOf(m.date)],position:'aboveBar',color:v('--mute'),shape:'arrowDown',text:m.text})).filter(m=>m.time).sort((a,b)=>a.time<b.time?-1:1);
   if(mk.length)cd.setMarkers(mk);
-  const n=T.length,show=el.clientWidth<520?70:n;ch.timeScale().setVisibleLogicalRange({from:n-show,to:n+2});
+  const n=T.length,show=el.clientWidth<520?(tg.length?60:70):n;
+  /* 손절·진입·2R·3R 이름표가 최근 캔들을 가리지 않게 가장 넓은 이름표만큼 오른쪽을 비움 */
+  const fit=()=>{const w=tg.length?Math.max(...tg.map(t=>t[1].offsetWidth))+8:0,k=Math.min(.45,w/Math.max(120,ch.timeScale().width()||el.clientWidth-62));ch.timeScale().setVisibleLogicalRange({from:n-show,to:n-1+Math.max(3,show*k/(1-k))})};
+  fit();if(tg.length)requestAnimationFrame(()=>requestAnimationFrame(fit));
 }
 
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
@@ -1207,10 +1227,10 @@ async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidd
   bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code)}
 /* 근거 창 차트: Cloudflare 배포에만 있는 종목별 캔들 파일(charts/CODE.json, 120봉) → 없으면 60일 종가 선 */
 async function stockChart(el,code){if(!el)return;let c,L;
-  try{[c,L]=await Promise.all([j(`charts/${code}.json`),lib()])}catch(e){histChart(el,code);return}
+  try{[c,L]=await Promise.all([j(`charts/${code}.json`),lib()])}catch(e){histChart(el,code);if(DOPEN===code)chartLinks(el,code);return}
   if(DOPEN!==code)return;el.className='chart dchart';el.dataset.done=1;
   drawCandle(el,c,c.d,L,null);
-  const n=document.createElement('p');n.className='note';n.style.margin='4px 0 0';n.textContent=`일봉 ${c.d.length}개 · ${md(c.d[0])} ~ ${md(c.d[c.d.length-1])} · 이평 10·20·50·200일`;el.after(n)}
+  chartLinks(el,code,1)}
 function sheetOpen(html){const sh=$('#dsh');$('#dshbg').hidden=false;sh.hidden=false;document.body.classList.add('noscroll');sh.innerHTML=html;sh.scrollTop=0;bindDet();
   sh.querySelectorAll('details.hlth').forEach(()=>{})}
 function closeDet(){DOPEN=null;$('#dsh').hidden=true;$('#dshbg').hidden=true;if($('#srch').hidden)document.body.classList.remove('noscroll')}
