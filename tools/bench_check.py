@@ -47,13 +47,13 @@ def main() -> None:
         n, d = ((night.fillna(0) * w).sum(axis=1) / w.sum(axis=1)).fillna(0), ((day.fillna(0) * w).sum(axis=1) / w.sum(axis=1)).fillna(0)
         cl = ((1 + n) * (1 + d)).cumprod()
         return (cl.shift(1, fill_value=1.) * (1 + n)).to_numpy(), cl.to_numpy()
-    B = {"코스피": (ks["open"].to_numpy(), ks["close"].to_numpy()), "코스피 다시 만든 것": two(W.where(kospi, 0.)), "반도체 둘 뺀 코스피": two(W.where(ex, 0.)), "평균 종목": two(liq.astype(float))}
+    B = {"코스피": (ks["open"].to_numpy(), ks["close"].to_numpy()), "코스피 다시 만든 것": two(W * kospi.astype(float)), "반도체 둘 뺀 코스피": two(W * ex.astype(float)), "평균 종목": two(liq.astype(float))}
     y = days.year.astype(str)
     for n, (_, cl) in B.items():
         s = pd.Series(cl, index=days)
         e = s.groupby(y).last()
         print("YEAR|" + n, json.dumps({k: round((e[k] / (e.shift(1)[k] if i else s.iloc[0]) - 1) * 100, 1) for i, k in enumerate(e.index)}, ensure_ascii=False))
-    print("YEAR|두 종목 비중", json.dumps({k: round(float(v), 2) for k, v in (W[list(CHIP)].sum(axis=1) / W.where(kospi, 0.).sum(axis=1)).groupby(y).last().items()}))
+    print("YEAR|두 종목 비중", json.dumps({k: round(float(v), 2) for k, v in (W[list(CHIP)].sum(axis=1) / W * kospi.astype(float).sum(axis=1)).groupby(y).last().items()}))
     rows = [("정석", k, x["date"], np.nan) for k in codes for x in find_user(raw[k], float(floor[k]))]
     for src, last in (("old", "2022-10-31"), ("site", "2026-10-31")):
         rows += [("지금 방식", r.code, r.date, float(r.stop) / float(r.entry)) for r in passed(src, last).itertuples()]
