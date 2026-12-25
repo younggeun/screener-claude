@@ -1,0 +1,38 @@
+# 일회용: 12/24 결과에 시총과 지난 픽만 채워 올림 (스캔·픽·텔레그램 없음). 기존 값이 하나라도 바뀌면 멈춘다
+name: past-fill
+on:
+  push: { branches: [past-fill], paths: [".github/workflows/past-fill.yml"] }
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - name: 스캔이 저장한 일봉 복원 (읽기만)
+        uses: actions/cache/restore@v4
+        with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
+      - name: 채우기
+        run: |
+          git fetch -q origin gh-pages:gh-pages && git worktree add site gh-pages
+          grep -q pastBox site/index.html   # 새 화면이 먼저 올라가 있어야 함
+          git fetch -q origin cfdata && git show FETCH_HEAD:levels/latest.json > old-levels.json
+          python -m tools.past_fill site old-levels.json cache/ohlcv-krx.pkl.gz cfonly
+          cd site && test "$(git status --short | awk '{print $2}' | tr '\n' ' ')" = "reports/2026-12-24.json "
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A && git commit -qm "12/24 결과에 시총·지난 픽 채움" && git push -q origin gh-pages
+      - uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: 실제 주소 확인
+        run: |
+          sleep 20; U=https://screener-claude.pages.dev
+          curl -sf "$U/reports/2026-12-24.json?t=$GITHUB_RUN_ID" | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|사이트', d['date'], '픽', len(d['picks']), '지난 픽', len(d['past']), '흐름', len(d['wide']), '시총', sum(x['mcap_eok'] is not None for x in d['wide']))"
+          curl -sf "$U/levels/latest.json?t=$GITHUB_RUN_ID" | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|차트', d['date'], len(d['stocks']), sum('flow' in v for v in d['stocks'].values()), sorted({v['tier'] for v in d['stocks'].values()}))"
+          curl -sf "$U/?t=$GITHUB_RUN_ID" | grep -o '시총 큰 순\|업종 가나다순\|지난 픽 \$' | sort -u | sed 's/^/LIVE|화면 /'
