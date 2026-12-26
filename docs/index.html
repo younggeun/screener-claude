@@ -252,8 +252,8 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .hmb{background:#14181F;border-radius:16px;padding:6px 4px 6px 6px;overflow:hidden}.hmi{position:relative}
 .hm{position:absolute;border:0;padding:0;border-radius:3px;background:#3B4350;color:#fff;font-family:inherit;line-height:1.22;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
 .hu1{background:#74333D}.hu2{background:#B03341}.hu3{background:#E8374A}.hd1{background:#2B4672}.hd2{background:#2A5DB0}.hd3{background:#2676F2}
-.hm b{font-weight:700;letter-spacing:-.02em}.hm span{font-size:.86em;font-weight:500;opacity:.92;font-variant-numeric:tabular-nums}.hm:active{filter:brightness(1.18)}
-.hmg{position:absolute;height:18px;border:0;padding:0 2px;background:none;color:#DCE2EA;font-family:inherit;font-size:11.5px;line-height:17px;display:flex;gap:4px;align-items:center;cursor:pointer;overflow:hidden;white-space:nowrap}.hmg b{font-weight:600;letter-spacing:-.02em}.hmg span{font-weight:500;font-variant-numeric:tabular-nums}.hmg .up{color:#FF7683}.hmg .dn{color:#6FA8FF}
+.hm b{font-weight:600;letter-spacing:-.025em}.hm span{font-size:.84em;font-weight:400;opacity:.88;letter-spacing:-.01em;margin-top:.12em}.hm:active{filter:brightness(1.18)}
+.hmg{position:absolute;height:18px;border:0;padding:0 2px;background:none;color:#DCE2EA;font-family:inherit;font-size:11.5px;line-height:17px;display:flex;gap:4px;align-items:center;cursor:pointer;overflow:hidden;white-space:nowrap}.hmg b{font-weight:500;letter-spacing:-.02em}.hmg span{font-weight:400;letter-spacing:-.01em}.hmg .up{color:#FF7683}.hmg .dn{color:#6FA8FF}
 .hml{display:flex;flex-direction:column}.hml button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;border:0;border-top:1px solid var(--wash);background:none;color:var(--ink);font:inherit;text-align:left;padding:12px 16px;cursor:pointer}.hml button:first-child{border:0}.hml b{font-size:15px;font-weight:600}.hml small{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hml em{font-style:normal;font-size:12.5px;color:var(--mute);text-align:right;white-space:nowrap}.hml button:has(em){grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.hmt .ek.small{max-width:none}a.etf{color:inherit;text-decoration:none;grid-template-columns:22px minmax(0,1fr) auto}a.etf .name{font-size:15px}
 .hml span{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .hmh{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}.hmh button{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:6px 6px 6px 0;cursor:pointer;white-space:nowrap}.hmh b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmh span{font-weight:600;white-space:nowrap}.hmh em{font-style:normal;font-size:12.5px;color:var(--mute);margin-left:auto;white-space:nowrap}
@@ -1204,11 +1204,13 @@ const hLen=t=>[...t].reduce((a,ch)=>a+(ch==='−'?.64:ch.charCodeAt(0)>255?1:/[�
 function hCut(n,k){const out=[];let t=n;for(;k>1;k--){const w=hLen(t)/k,ok=[...t].map((_,i)=>i).filter(i=>i&&!/[A-Za-z0-9&.-]{2}/.test(t.slice(i-1,i+1)));if(!ok.length)return null;
     const i=ok.reduce((a,b)=>Math.abs(hLen(t.slice(0,b))-w)<Math.abs(hLen(t.slice(0,a))-w)?b:a);out.push(t.slice(0,i).trim());t=t.slice(i).trim()}
   return [...out,t]}
-/* 칸 하나: 이름이 한~세 줄 중 가장 크게 들어가는 쪽으로. 8px 도 안 되면 비움 */
+/* 글씨 크기는 정해진 단계만 (칸마다 제각각이면 지저분함) */
+const HS=[17,15,13,11.5,10,9,8];
+/* 칸 하나: 한 줄로 10px 이상 들어가면 한 줄, 아니면 두세 줄 중 가장 크게. 8px 도 안 되면 비움 */
 function hTile(b,o,m){const w=b.w-6,h=b.h-5,p=o.g==null?'-':pct(o.g,1),len=hLen(o.n),Ls=[[o.n],len>3&&hCut(o.n,2),len>5&&hCut(o.n,3)].filter(Boolean);
   const fit=(L,q)=>Math.min(w/Math.max(...L.map(hLen),q?hLen(p)*.86:0),h/((L.length+(q?.9:0))*1.22),o.max);
-  const c=[1,0].flatMap(q=>Ls.map(L=>({L,q,s:fit(L,q)*[1,.92,.85][L.length-1]}))),A=c.filter(x=>x.q),Q=A.some(x=>x.s>=8)?A:c,z=Q.reduce((a,x)=>x.s>a.s?x:a);
-  return `<button type="button" class="hm${hCls(hStep(o.g,m))}" ${o.at} style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${(b.w-1.5).toFixed(1)}px;height:${(b.h-1.5).toFixed(1)}px;font-size:${Math.max(8,z.s).toFixed(1)}px" aria-label="${esc(o.n)} ${p}">${z.s>=8?`<b>${z.L.map(esc).join('<br>')}</b>${z.q?`<span>${p}</span>`:''}`:''}</button>`}
+  const c=[1,0].flatMap(q=>Ls.map(L=>({L,q,s:fit(L,q)*[1,.92,.85][L.length-1]}))),A=c.filter(x=>x.q),Q=A.some(x=>x.s>=8)?A:c,z=Q.find(x=>x.s>=10)||Q.reduce((a,x)=>x.s>a.s?x:a),fs=HS.find(v=>v<=z.s)||8;
+  return `<button type="button" class="hm${hCls(hStep(o.g,m))}" ${o.at} style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${(b.w-1.5).toFixed(1)}px;height:${(b.h-1.5).toFixed(1)}px;font-size:${fs}px" aria-label="${esc(o.n)} ${p}">${z.s>=8?`<b>${z.L.map(esc).join('<br>')}</b>${z.q?`<span>${p}</span>`:''}`:''}</button>`}
 /* 종목 칸들. 이름이 안 들어가는 칸이 있으면 작은 종목부터 빼고 다시 채움 */
 function hStocks(L,x,y,w,h,m,max){for(let n=L.length;;n--){const V=L.slice(0,n).map(q=>({...q,v:Math.pow(q.cap,.55)})),H=tmap(V,x,y,w,h).map((b,i)=>hTile(b,{n:V[i].n,g:V[i].g,max,at:`data-hc="${V[i].c}" data-nm="${esc(V[i].n)}"`},m));if(n<2||H.every(t=>t.includes('<b>')))return H.join('')}}
 /* 등락률: 오늘은 snap/날짜.json, 1주·1개월은 60일 종가. null=받는 중, false=없음 */
