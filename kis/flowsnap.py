@@ -58,7 +58,7 @@ def candidates(out: Path, today: str, lists: dict) -> dict:
 
 
 TOP = 30
-PART = ("invtrust_amt", "pension_fund_amt", "insurance_amt", "bank_amt", "corp_amt")   # 가집계에만 있는 세부 주체
+PART = ("securities_amt", "invtrust_amt", "pe_fund_amt", "pension_fund_amt", "insurance_amt", "bank_amt", "corp_amt")   # 세부 주체
 
 
 def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, int, int]:
@@ -82,12 +82,15 @@ def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, 
             d = df[df.index == day]
             if not len(d) or not (d["foreign_amt"].fillna(0).iloc[0] or d["inst_amt"].fillna(0).iloc[0]):
                 return None
-            x, prev = d.iloc[0], df[df.index < day]["close"]
+            x, prev = d.iloc[0], df[df.index < day]["close"].dropna()
             new = {k: v for k, v in r.items() if k not in PART and k != "est"}
             for k in ("foreign_qty", "inst_qty", "foreign_amt", "inst_amt"):
                 new[k] = float(x[k]) if x[k] == x[k] else 0.0
+            new.update({k: float(x[k]) for k in PART if k in x and x[k] == x[k]})     # 세부 주체도 확정치만
             new["price"] = float(x["close"])
-            if len(prev) and prev.iloc[-1]:
+            if "change_pct" in x and x["change_pct"] == x["change_pct"]:
+                new["change_pct"] = float(x["change_pct"])
+            elif len(prev) and prev.iloc[-1]:
                 new["change_pct"] = round((new["price"] / float(prev.iloc[-1]) - 1) * 100, 2)
             return new
         with ThreadPoolExecutor(4) as ex:
@@ -113,15 +116,29 @@ def basis(n_ok: int, n_est: int) -> str:
 
 
 class Once:
-    """종목별 투자자 매매를 한 번만 받는다 (당일 순위와 5일 누적이 같은 값을 씀)."""
+    """종목별 투자자 매매를 한 번만 받는다 (당일 순위와 5일 누적이 같은 값을 씀).
+    투신·연기금까지 나눠 주는 자료를 먼저 쓰고, 거기에 그날 값이 없으면 합계만 있는 자료로."""
 
-    def __init__(self, c):
-        self.c, self.got = c, {}
+    def __init__(self, c, day: str):
+        self.c, self.day, self.got = c, dt.date.fromisoformat(day), {}
+        self.hit = self.miss = 0
 
     def investor(self, code):
         if code not in self.got:
-            self.got[code] = self.c.investor(code)
+            self.got[code] = self._fetch(code)
         return self.got[code]
+
+    def _fetch(self, code):
+        if self.hit or self.miss < 8:                # 세부 자료가 아직 안 나온 날이면 몇 번 만에 그만 묻기
+            try:
+                d = self.c.investor_detail(code, self.day)
+                if d[d.index == str(self.day)][["foreign_amt", "inst_amt"]].fillna(0).to_numpy().any():
+                    self.hit += 1
+                    return d
+            except Exception:  # noqa: BLE001  아래 합계 자료로
+                pass
+            self.miss += 1
+        return self.c.investor(code)
 
 
 def cumulative(c: KisClient, cand: dict) -> dict:
@@ -186,7 +203,7 @@ def main(argv=None) -> int:
         return 0
     d = out / "flows"
     d.mkdir(parents=True, exist_ok=True)
-    c, n_ok, n_est = Once(c), 0, 0
+    c, n_ok, n_est = Once(c, today), 0, 0
     try:
         new, n_ok, n_est = finalize(c, lists, today, candidates(out, today, lists))
         if n_ok:

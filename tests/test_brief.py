@@ -198,7 +198,7 @@ def _row(code, fo, ins=0.0):
 
 def test_finalize_reranks_by_confirmed():
     lists = {"foreign_buy_KOSPI": [_row("A", 286.0), _row("B", 200.0), _row("C", 90.0), _row("X", 80.0)]}
-    c = flowsnap.Once(_Inv())
+    c = flowsnap.Once(_Inv(), "2026-12-24")
     new, ok, est = flowsnap.finalize(c, lists, "2026-12-24", {"KOSPI": {"A": ("A", 1), "E": ("이", 2), "Z": ("제", 1)}})
     buy = new["foreign_buy_KOSPI"]
     assert [(r["rank"], r["code"], r["foreign_amt"]) for r in buy] == [(1, "E", 500.0), (2, "B", 346.0), (3, "C", 90.0), (4, "X", 80.0)]
@@ -210,3 +210,26 @@ def test_finalize_reranks_by_confirmed():
     n = len(c.c.n)
     c.investor("B")
     assert len(c.c.n) == n                                                  # 같은 종목은 한 번만 받음
+
+
+def test_once_prefers_detail_then_falls_back():
+    class D(_Inv):
+        def investor_detail(self, code, day):
+            d = _Inv.investor(_Inv(), code)
+            return d.assign(pension_fund_amt=[1.0, 7.0]) if code == "A" else d.iloc[:1]     # B 는 그날 세부 값이 아직 없음
+    c = flowsnap.Once(D(), "2026-12-24")
+    new, ok, est = flowsnap.finalize(c, {"foreign_buy_KOSPI": [_row("A", 286.0), _row("B", 200.0)]}, "2026-12-24")
+    assert new["inst_buy_KOSPI"][0]["pension_fund_amt"] == 7.0 and "pension_fund_amt" not in new["foreign_buy_KOSPI"][0]
+    assert c.c.n == ["B"] and (ok, est) == (2, 0)
+
+
+def test_new_listing_has_no_nan(monkeypatch):
+    """상장 첫날: 전날 행이 빈 값으로 와도 저장 파일에 NaN 이 없어야 화면이 읽는다."""
+    from kis.client import KisClient
+    c = KisClient("k", "s")
+    rows = [{"stck_bsop_date": "20261224", "stck_clpr": "23150", "prdy_ctrt": "189.38", "frgn_ntby_tr_pbmn": "-3100", "orgn_ntby_tr_pbmn": "-22000"},
+            {"stck_bsop_date": "20261223", "stck_clpr": "", "prdy_ctrt": "", "frgn_ntby_tr_pbmn": "", "orgn_ntby_tr_pbmn": ""}]
+    monkeypatch.setattr(c, "get", lambda *a, **k: ({"output2": rows}, {}))
+    new, ok, _ = flowsnap.finalize(flowsnap.Once(c, "2026-12-24"), {"inst_sell_KOSDAQ": [_row("N", 0.0, -8000.0)]}, "2026-12-24")
+    assert new["inst_sell_KOSDAQ"][0]["change_pct"] == 189.38 and ok == 1
+    json.dumps(new, allow_nan=False)
