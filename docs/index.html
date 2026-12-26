@@ -259,6 +259,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .eh>div{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 54px;gap:8px;align-items:center;padding:10px 6px;border-top:1px solid var(--rule);font-size:14px}.eh>div.k{cursor:pointer}.eh i{position:absolute;left:0;top:5px;bottom:5px;background:var(--wash);border-radius:7px;z-index:0}.eh b,.eh span,.eh em{position:relative;z-index:1}.eh b{font-weight:600}.eh em{font-style:normal;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}.eh span{font-weight:600;font-size:13px}.eh>div.tb{grid-template-columns:minmax(0,1fr) 60px 60px 72px}.eh>div.tb span,.eh>div.tb em{text-align:right}
 .eh>div.th{border-top:0;padding:4px 6px}.eh>div.th *{font-size:12.5px;font-weight:500;color:var(--mute);white-space:nowrap}
 .tls{background:var(--surface);border-radius:18px;padding:12px 0 4px;margin:0 0 14px}.tls h3{margin:0;padding:0 16px 8px;font-size:15px;font-weight:700}.tls h3 small{font-weight:500;font-size:12.5px;color:var(--mute);margin-left:4px}.tls summary{padding:11px 16px;border-top:1px solid var(--rule);color:var(--accent);font-size:13.5px;font-weight:600;cursor:pointer;list-style:none;text-align:center}.tls details[open] summary{display:none}
+.mo30 summary{padding:13px 16px;border-top:1px solid var(--rule);color:var(--accent);font-size:13.5px;font-weight:600;cursor:pointer;list-style:none;text-align:center}.mo30[open] summary{display:none}
 .tl{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 16px;border-top:1px solid var(--rule);font-size:14px;cursor:pointer}.tl.s{padding:10px 6px;cursor:default}.tl .d{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}.tl b{font-weight:600;overflow-wrap:anywhere}.tl b small{display:block;font-weight:500;font-size:12.5px;color:var(--mute)}.tc{font-weight:600;font-size:13px}
 .hml span{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .dst{display:grid;grid-template-columns:repeat(4,1fr);background:var(--wash);border-radius:12px;padding:10px 4px;margin:12px 0 4px}.dst div{text-align:center;min-width:0}.dst div+div{border-left:1px solid var(--rule)}.dst small{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}.dst b{font-size:14.5px;font-weight:600;white-space:nowrap}.dh .r{text-align:right}
@@ -1227,13 +1228,18 @@ const hpSeg=()=>`<div class="seg small" role="tablist" aria-label="기간">${Obj
 const sSel=(a,cur,o)=>`<label class="sortsel"><select ${a} aria-label="정렬">${Object.entries(o).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
 /* 테마: snap/themes.json {t:[[이름,[코드…]]]} (네이버 테마 + 네이버에 없는 한투 테마). 테마 등락 = 종목 등락 단순 평균 */
 let THM,ht=null,ts='up';
+/* 내려가 있으면 메뉴 바로 아래로. .tabs 는 붙박이라 그 offsetTop 은 못 씀 */
+const toTab=()=>{const y=$('#view').offsetTop-$('.tabs').offsetHeight;if(scrollY>y)scrollTo(0,y)};
+/* 업종·테마에 든 종목 한 줄. q = {c 코드, x 그날 값, g 등락} */
+const HVS={up:'많이 오른 순',dn:'많이 내린 순',cap:'시총 큰 순'};let hvs='up';
+const hRow=(q,i)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(q.x[0],'',q.c)}<div><div class="name" data-code="${q.c}" data-nm="${esc(q.x[0])}">${esc(q.x[0])}${star({code:q.c,name:q.x[0],close:q.x[1]},(inReport(q.c)||{}).st||'',CUR)}${whereTags(q.c,'').replace(chip('흐름 밖'),'')}</div><div class="sub">${GMAP&&GMAP.c[q.c]&&GMAP.c[q.c][1]?'시총 '+big(GMAP.c[q.c][1]):q.c}</div></div><div class="r"><b class="${updn(q.g)}">${pct(q.g,1)}</b><small>${f(q.x[1])}</small></div></div>`;
 function themeView(){const d=CUR;if(GMAP==null)mapLoad().then(()=>{if(tab==='group')render()});
   if(THM===undefined){THM=null;j('snap/themes.json').then(x=>{THM=x}).catch(()=>{THM=false}).then(()=>{if(tab==='group')render()})}
   const sn=hSnap();if(THM===null||sn===null)return '<div class="skel"></div>';if(!THM||!sn)return empty(`${md(d)} 테마 기록이 없어요`,'전 종목 기록이 있는 날부터 볼 수 있어요.');
   const L=THM.t.map(([n,C],i)=>{const S=C.map(c=>({c,x:sn.c[c],g:hChg(c)})).filter(q=>q.x&&q.g!=null).sort((a,b)=>b.g-a.g);return{i,n,S,g:S.length?S.reduce((a,b)=>a+b.g,0)/S.length:null,up:S.filter(q=>q.g>0).length}}).filter(x=>x.S.length>9);
   const one=ht!=null&&L.find(x=>x.i===ht);
   if(one)return `<div class="hmt">${hpSeg()}</div><div class="hmh"><button type="button" data-ht="">‹ 테마</button><b>${esc(one.n)}</b><span class="${updn(one.g)}">${pct(one.g,1)}</span><em>${one.S.length}종목</em></div>
-   <div class="list rows">${one.S.map((q,i)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(q.x[0],'',q.c)}<div><div class="name" data-code="${q.c}" data-nm="${esc(q.x[0])}">${esc(q.x[0])}${star({code:q.c,name:q.x[0],close:q.x[1]},(inReport(q.c)||{}).st||'',d)}${whereTags(q.c,'').replace(chip('흐름 밖'),'')}</div><div class="sub">${GMAP&&GMAP.c[q.c]&&GMAP.c[q.c][1]?'시총 '+big(GMAP.c[q.c][1]):q.c}</div></div><div class="r"><b class="${updn(q.g)}">${pct(q.g,1)}</b><small>${f(q.x[1])}</small></div></div>`).join('')}</div>`;
+   <div class="list rows">${one.S.map(hRow).join('')}</div>`;
   const Z=L.sort((a,b)=>ts==='up'?b.g-a.g:a.g-b.g).slice(0,20);
   return `<div class="hmt">${hpSeg()}${sSel('data-ts',ts,{up:'많이 오른 순',dn:'많이 내린 순'})}</div><p class="lead">종목 평균 · 10종목↑ · ${L.length}개 중 20개</p>
   <div class="list rows hml">${Z.map(x=>`<button type="button" data-ht="${x.i}"><b>${esc(x.n)}</b><span class="${updn(x.g)}">${pct(x.g,1)}</span><small>${esc((ts==='up'?x.S:[...x.S].reverse()).slice(0,3).map(q=>q.x[0]).join(', '))}</small><em>오름 ${x.up}/${x.S.length}</em></button>`).join('')}</div>`}
@@ -1298,9 +1304,11 @@ function heatView(){const d=CUR;
   const W=Math.min(document.documentElement.clientWidth-32,window.innerWidth>=1000?1088:688),P=W<700,H=P?Math.round(W*2.05):720,m=HP[hp][1],one=hg!=null&&G.find(x=>x.i===hg);
   const seg=`<div class="hmt h2"><div class="seg small" role="tablist" aria-label="시장">${[['all','전체'],['ks','코스피'],['kq','코스닥']].map(([k,t])=>`<button role="tab" data-hm="${k}" aria-selected="${k===hm}">${t}</button>`).join('')}</div>${hpSeg()}</div>`;
   const key=`<div class="hmk" aria-hidden="true"><span>−${m}%</span>${[-3,-2,-1,0,1,2,3].map(v=>`<i class="hm${hCls(v)}"></i>`).join('')}<span>+${m}%</span></div>`;
-  if(one){const L=one.L.slice(0,30);
-    return `${seg}<div class="hmh"><button type="button" data-hg="">‹ 전체</button><b>${esc(hn(one.n))}</b><span class="${updn(one.g)}">${one.g==null?'':pct(one.g,1)}</span><em>${one.L.length}종목 중 시총 큰 순</em></div>
-    <div class="hmb"><div class="hmi" style="height:${P?Math.round(W*1.5):620}px">${hStocks(L,0,0,W-8,P?Math.round(W*1.5):620,m,20)}</div></div>${key}`}
+  if(one){const L=one.L.slice(0,30),Hh=P?Math.round(W*.85):480,A=one.L.map(x=>({c:x.c,x:SN[d].c[x.c],g:x.g})),S=hvs==='cap'?A:A.sort((a,b)=>a.g==null?1:b.g==null?-1:hvs==='up'?b.g-a.g:a.g-b.g),up1=one.L.filter(x=>x.g>0).length;
+    return `${seg}<div class="hmh"><button type="button" data-hg="">‹ 전체</button><b>${esc(hn(one.n))}</b><span class="${updn(one.g)}">${one.g==null?'':pct(one.g,1)}</span><em>오름 ${up1}/${one.L.length}</em></div>
+    <div class="hmb"><div class="hmi" style="height:${Hh}px">${hStocks(L,0,0,W-8,Hh,m,20)}</div></div>${key}
+    <div class="hmt" style="margin-top:14px"><div class="mvn" style="margin:0"><b>포함 종목 ${one.L.length}개</b></div>${sSel('data-hvs',hvs,HVS)}</div>
+    <div class="list rows">${S.slice(0,30).map(hRow).join('')}${S.length>30?`<details class="mo30"><summary>${S.length-30}개 더 보기</summary>${S.slice(30).map((q,i)=>hRow(q,i+30)).join('')}</details>`:''}</div>`}
   /* 업종 묶음(이름줄 + 시총 큰 종목). 종목 칸은 넓이만큼만 넣음 */
   const T=G.slice(0,P?16:28).map(x=>({...x,v:Math.pow(x.cap,.5)})),B=tmap(T,0,0,W-8,H),up=G.filter(x=>x.g>0).length,dn=G.filter(x=>x.g<0).length,Z=G.filter(x=>x.g!=null).sort((a,b)=>b.g-a.g);
   return `${seg}<div class="hmb"><div class="hmi" style="height:${H}px">${B.map((b,i)=>{const x=T[i],w=b.w-4,h=b.h-4,n=Math.max(1,Math.min(12,Math.round(w*(h-18)/(P?1750:2600)))),t=hn(x.n),sh=hLen(t+' '+pct(x.g,1))*11.5+8<w;
@@ -1537,8 +1545,7 @@ function render(){
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
-  document.querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>{gv=b.dataset.gv;hg=ht=null;render()});
-  const toTab=()=>{const t=$('.tabs');if(scrollY>t.offsetTop)scrollTo(0,t.offsetTop)};
+  document.querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>{gv=b.dataset.gv;hg=ht=null;render();toTab()});
   document.querySelectorAll('[data-ht]').forEach(b=>b.onclick=()=>{ht=b.dataset.ht===''?null:+b.dataset.ht;render();toTab()});
   document.querySelectorAll('[data-hm]').forEach(b=>b.onclick=()=>{hm=b.dataset.hm;hg=null;render()});
   document.querySelectorAll('#view [data-etf]').forEach(b=>b.onclick=e=>{e.stopPropagation();etfSheet(b.dataset.etf)});
@@ -1548,10 +1555,11 @@ function render(){
   document.querySelectorAll('[data-ts]').forEach(b=>b.onchange=()=>{ts=b.value;render()});
   document.querySelectorAll('[data-es]').forEach(b=>b.onchange=()=>{es=b.value;render()});
   document.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{hp=+b.dataset.hp;render()});
+  const vq=$('[data-hvs]');if(vq)vq.onchange=()=>{hvs=vq.value;render()};
   document.querySelectorAll('[data-hg]').forEach(b=>b.onclick=()=>{hg=b.dataset.hg===''?null:+b.dataset.hg;render();toTab()});
   document.querySelectorAll('[data-hc]').forEach(b=>b.onclick=e=>{e.stopPropagation();hPop(b)});
   if(document.querySelector('.hmi'))document.querySelector('.hmi').onclick=e=>{if(!e.target.closest('.hpop'))hPopOff()};
-  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();toTab();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});
@@ -1570,7 +1578,7 @@ function render(){
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
   document.querySelectorAll('.seg [data-t]').forEach(x=>x.setAttribute('aria-selected',x===b));render();b.scrollIntoView({block:'nearest',inline:'nearest'});
-  const el=$('.tabs');if(window.scrollY>el.offsetTop)window.scrollTo({top:el.offsetTop})}
+  toTab()}
 document.querySelectorAll('.seg [data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
 document.addEventListener('click',e=>{if(e.target.closest('#wr')){wsub='wr';go('wr')}});
 /* ---------- 화면 테마 ---------- */
