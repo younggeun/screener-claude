@@ -3,7 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 from kis import client
 P = "/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily"
 client.ALLOWED_GET[P] = "FHPTJ04160001"
-codes = sorted({r["code"] for f in glob.glob("site/flows/2026-*.json") for v in json.load(open(f))["lists"].values() for r in v if r.get("code")})
+codes = {r["code"] for f in glob.glob("site/flows/2026-*.json") for v in json.load(open(f))["lists"].values() for r in v if r.get("code")}
+M = json.load(open("site/snap/map.json"))["c"]
+codes = sorted({k for m in (0, 1) for k in sorted((k for k, v in M.items() if v[2] == m), key=lambda k: -(M[k][1] or 0))[:300]} - codes)
 c = client.KisClient(); c.token(); t = time.time()
 def q(k, adj, etc):
     j, _ = c.get(P, {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": k, "FID_INPUT_DATE_1": "20261224", "FID_ORG_ADJ_PRC": adj, "FID_ETC_CLS_CODE": etc})
