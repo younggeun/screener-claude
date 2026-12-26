@@ -269,6 +269,8 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .frow .s{grid-column:3/-1}
 .frow .inv{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:2px}.inv span{display:flex;justify-content:space-between;white-space:nowrap}.inv b{font-weight:500}@media(max-width:359px){.frow .inv{grid-column:1/-1}}
+.wbox .own,.wg .own{color:var(--up);font-weight:600}.wbox .ownl{margin:14px 0 6px;font-size:13px;font-weight:600}.ownl span{font-weight:400;font-size:12px;color:var(--faint);margin-left:4px}.ownf{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:0 16px}.ownf::-webkit-scrollbar{display:none}.ownf button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font:inherit;font-size:13px;font-weight:600;padding:7px 11px;cursor:pointer}.ownf [aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.obx{margin:14px 0 4px}.obx h3{font-size:15px;margin:0 0 6px}.obx>div{display:grid;grid-template-columns:46px 88px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0;font-size:13px}.obx .bars{height:28px;margin:0}.obx em{font-style:normal;font-weight:600;min-width:64px;text-align:right;white-space:nowrap}.obx .rn{font-size:12px;white-space:nowrap}
 .mt{font-size:16px;margin:18px 2px 8px}.mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mcd{background:var(--surface);border-radius:var(--radius);padding:14px;min-width:0}.mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.mh b{font-size:14px}.mh small{font-size:11.5px;color:var(--faint);white-space:nowrap}
 .mv1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}.mv1 i{font-style:normal;font-size:13px;margin-left:1px}.mv1 span{font-size:12.5px;font-weight:600;margin-left:6px}
 .mln{display:block;width:100%;height:44px;margin:8px 0 10px}.mln polyline{fill:none;stroke:var(--mute);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
@@ -903,7 +905,13 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
     <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
     ${x.wall?`<div class="ws">1년 최고가 <b>${f(x.wall)}</b> (${pct((x.wall/x.close-1)*100,1)})</div>`:''}
     <div class="ws">${x.st==='오늘 돌파'?'':x.sup?`지지 <b>${f(x.sup)}</b> ${esc(x.why)}`:'가까운 지지 없음'}</div>
+    ${ownTx(x.code)?`<div class="ws own">${ownTx(x.code)}</div>`:''}
     <div class="ws">${dots(x.group?esc(x.group):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`}
+/* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
+const OWN={p:['연기금',1],t:['투신',2],f:['외국인',0],b:['외국인+연기금',3]};let own='';
+const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
+function ownTx(c){const o=ownOf(c);if(!o)return'';const L=['p','t','f'].filter(k=>o[OWN[k][1]]).map(k=>`${OWN[k][0]} ${o[OWN[k][1]]}일째`);if(o[3]&&!(o[0]&&o[1]))L.push(o[0]?'연기금':o[1]?'외국인':'외국인+연기금');return L.length?dots(...L)+' 매수':''}
+const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>3일 이상 연속, 외국인+연기금은 5일 합계</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
 /* 지금 어디에 있나: 흐름 목록의 줄과 이름표 (찾기·MY 가 같이 씀) */
 const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.code===c);
 const flowLb=c=>flowSt(c)||((R.thin||[]).some(x=>x.code===c)?'거래 적은 종목':'');
@@ -932,17 +940,19 @@ function sClose(){$('#srch').hidden=true;if(!DOPEN)document.body.classList.remov
 $('#sbtn').onclick=sOpen;$('#sx').onclick=sClose;$('#sq').oninput=sFind;$('#sq').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!DOPEN&&!$('#srch').hidden){e.preventDefault();sClose()}},true);
 function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
-  const nn=L.filter(x=>x.new).length,V=wNew?L.filter(x=>x.new):L;
+  const nn=L.filter(x=>x.new).length,ob=ownBar(wNew?L.filter(x=>x.new):L),ok=x=>!own||!ob||ownHit(x.code,own),V=(wNew?L.filter(x=>x.new):L).filter(ok);
   const row=x=>wLi(x);
   return `<section class="wbox" id="wide"><h2>흐름 <b>${L.length}</b></h2>
    <p>한번 크게 올랐고 아직 버티는 종목이에요. 여기서 직접 골라 보는 목록이고, 사라는 신호는 아니에요.</p>
    <div class="wt">${WS.map(([s,c])=>`<button type="button" class="w-${c}" data-wgo="${s}"><span>${s}</span><b>${V.filter(x=>x.st===s).length}</b></button>`).join('')}</div>
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
+   ${ob}
    <div class="wk"><label class="sortsel"><span>정렬</span><select data-word aria-label="흐름 정렬">${Object.entries(WO).map(([k,v])=>`<option value="${k}"${k===wOrd?' selected':''}>${v}</option>`).join('')}</select></label></div>
-   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>[t,(l||[]).filter(ok),d]).map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
+  const ow=e.target.closest('[data-own]');if(ow){own=own===ow.dataset.own?'':ow.dataset.own;const y=scrollY;render();scrollTo(0,y);return}
   if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(hasFlow()?' 직접 골라 보려면 흐름 탭을 보세요.':''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
@@ -1172,7 +1182,7 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
 /* 주체: [칸 이름, 금액 키, 옆에 같이 보일 주체, 그 금액 키] */
 /* ---------- 분위기·시장 수급·연속 매수: mood/날짜.json. 보여 주기만 하고 고르는 데는 안 씀 ---------- */
 const MD={};let MSR,mm='KOSPI',rw='pension';
-function moodGet(d){if(MD[d]===undefined){MD[d]=null;Promise.all([j(`mood/${d}.json`),MSR||j('mood/series.json').catch(()=>({}))]).then(([x,s])=>{MSR=s;MD[d]=x}).catch(()=>{MD[d]=false}).then(()=>{if(tab==='flow'&&CUR===d)render()})}return MD[d]}
+function moodGet(d){if(MD[d]===undefined){MD[d]=null;Promise.all([j(`mood/${d}.json`),MSR||j('mood/series.json').catch(()=>({}))]).then(([x,s])=>{MSR=s;MD[d]=x}).catch(()=>{MD[d]=false}).then(()=>{if((tab==='flow'||tab==='cand')&&CUR===d)render()})}return MD[d]}
 const moodWait=(M,t)=>M===null?'<div class="skel"></div>':empty(`${md(CUR)} ${t} 자료가 없어요`,'');
 const jo=v=>{const a=Math.abs(v)/100,s=v>0?'+':v<0?'−':'';return s+(a>=1e4?f(a/1e4,1)+'조':f(a,0)+'억')};
 const runTx=n=>Math.abs(n)<2?(n>0?'하루 매수':n<0?'하루 매도':'-'):`${Math.abs(n)}일 연속 ${n>0?'매수':'매도'}`;
@@ -1375,7 +1385,7 @@ function trLine(c){const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남')
   const li=(l,v)=>`<div class="it">${mark(null)}<div class="lb">${l}</div><div class="vl">${v}</div></div>`;
   return (g?li('추세',`${md(g.date)} ${esc(g.setup)} 시작 · ${g.days}일째 · ${pct(g.gain,1)} · ${g.state}${g.vol?` · 거래량 ${g.vol}`:''} · 기준 저점 ${f(g.base)}`):t?li('추세',`오늘 시작 (${esc(t.setup)}) · 기준 저점 ${f(t.base)}`):'')
    +(h?li('지난 픽',`${md(h.pick_date)} 픽 · 그 뒤 ${pct(h.ret,1)} · ${h.state==='깨짐'?'손절 자리 깨짐':`손절 자리 ${f(h.stop)} ${h.state==='지킴'?'지키는 중':'· 시세 없음'}`}`):'')}
-function detBody(s){return `<div class="gchart"></div>    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
+function detBody(s,own=''){return `<div class="gchart"></div>${own}    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
     <section class="sec"><h3>위치·흐름</h3>
      <div class="it">${mark(null)}<div class="lb">이평 대비</div><div class="vl">${['10','20','50','150','200'].map(k=>`${k}일 ${pct(s.ma[k],1)}`).join(' · ')}</div></div>
      <div class="it">${mark(null)}<div class="lb">52주 위치·단계</div><div class="vl">고점 대비 ${pct(s.hi52,1)} · 저점 대비 ${pct(s.lo52,1)} · ${s.stage}단계 (와인스타인)</div></div>
@@ -1394,6 +1404,10 @@ function histChart(el,code){if(!el||el.dataset.done)return;
 
 /* ---------- 종목 근거 창: 어느 탭이든 종목 이름을 누르면 (snap/detail.json 전 종목 숫자 + hist.json 60일 차트) ---------- */
 let DT,DOPEN=null;
+/* 종목 창의 수급 20일: mood/own.json (마지막 스캔 날 것만, 날마다 덮어씀) */
+let OB;const ownLoad=()=>OB!==undefined?Promise.resolve():(OB=null,j('mood/own.json').then(x=>{OB=x}).catch(()=>{OB=false}));
+function ownBox(c){const o=OB&&OB.c&&OB.c[c];if(!o)return'';return `<div class="obx"><h3>수급 20일</h3>${[['외국인',0],['연기금',1],['투신',2]].map(([t,i])=>{const v=o[i],n=runOf(v),q=v.reduce((a,b)=>a+b,0);return `<div><b>${t}</b><span class="rn ${updn(n)}">${runTx(n)}</span>${bars(v)}<em class="${updn(q)}">${jo(q)}</em></div>`}).join('')}</div>`}
+const runOf=v=>{const z=v.at(-1);if(!z)return 0;let n=0;for(let i=v.length-1;i>=0&&v[i]*z>0;i--)n++;return n*Math.sign(z)};
 function dtLoad(){if(DT!==undefined)return Promise.resolve();DT=null;return j('snap/detail.json').then(x=>{DT=x}).catch(()=>{DT=false})}
 function dtRow(code){if(!DT||!DT.c[code])return null;const o={};DT.k.forEach((k,i)=>o[k]=DT.c[code][i]);return o}
 function detFrom(o){const l=o.close,w=x=>f(x)+'원',r=(a,b)=>b?(a/b-1)*100:null;
@@ -1411,14 +1425,14 @@ async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidd
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div><div class="skel" style="height:120px;margin-top:12px"></div>`;
   bindDet();
   if(SN[CUR]===undefined){SN[CUR]=null;j(`snap/${CUR}.json`).then(x=>{SN[CUR]=x}).catch(()=>{SN[CUR]=false})}
-  await Promise.all([dtLoad(),mapLoad()]);if(DOPEN!==code)return;const o=dtRow(code),mp=GMAP&&GMAP.c[code];
+  await Promise.all([dtLoad(),mapLoad(),ownLoad()]);if(DOPEN!==code)return;const o=dtRow(code),mp=GMAP&&GMAP.c[code];
   if(!o){sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
     ${empty(DT===false?'근거 숫자가 아직 없어요':'이 종목 숫자가 없어요',DT===false?'전 종목 근거는 다음 스캔(평일 저녁 7시쯤) 뒤부터 나와요.':'스캔 대상(거래대금·상장 기간)에서 빠진 종목이에요.')}`;bindDet();return}
   const s={...detFrom(o),code,name,...scanSt(code)};
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${star(s,s.st||'',DT.date)}</div><div class="sub">${dots(code,mp&&mp[0]>=0?esc(hn(GMAP.g[mp[0]])):'','RS '+(o.rs??'-'))}</div></div>
     <div class="r"><b>${f(o.close)}</b><br><span class="${o.chg>0?'up':o.chg<0?'dn':''}">${pct(o.chg)}</span></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
    <div class="dst">${[['시총',mp&&mp[1]?big(mp[1]):'-',''],['거래대금',big(o.value_eok),''],['1개월',pct(o.r1m,1),updn(o.r1m)],['3개월',pct(o.r3m,1),updn(o.r3m)]].map(([l,v,c])=>`<div><small>${l}</small><b class="${c}">${v}</b></div>`).join('')}</div>
-   ${detBody(s)}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
+   ${detBody(s,ownBox(code))}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
   bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code)}
 /* 근거 창 차트: Cloudflare 배포에만 있는 종목별 캔들 파일(charts/CODE.json, 120봉) → 없으면 60일 종가 선 */
 async function stockChart(el,code){if(!el)return;let c,L;
