@@ -1,10 +1,24 @@
 name: mood-probe
 on: {push: {branches: [mood-probe]}}
-permissions: {contents: read}
+permissions: {contents: write}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q requests lxml && python probe.py
+      - uses: actions/checkout@v4
+        with: {ref: gh-pages, path: site}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+      - env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
+        run: python -u probe.py
+      - if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f out && git commit -qm "mood raw" && git push -f origin HEAD:refs/heads/mood-data
