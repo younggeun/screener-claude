@@ -19,6 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from .client import KST, KisClient, KisError
 
 WHO = {"foreign": "1", "inst": "2"}
+SUB = {"pension": "pension_fund_amt", "invtrust": "invtrust_amt", "securities": "securities_amt"}   # 순위 API 에 없어 확정치로만 만드는 주체
+COL = {"foreign": "foreign_amt", "inst": "inst_amt", **SUB}
 SIDE = {"buy": "0", "sell": "1"}
 MARKET = {"KOSPI": "0001", "KOSDAQ": "1001"}
 
@@ -29,6 +31,26 @@ def key(who: str, side: str, market: str) -> str:
 
 CUM_DAYS = 5
 CUM_TOP = 20
+WIDE = 150
+
+
+def wide(out: Path) -> dict:
+    """시장별 시총 상위 WIDE 종목 (snap/map.json). 연기금은 사고 금융투자는 팔아 기관 합계 순위에 안 드는 종목을 잡는다."""
+    cand: dict = {m: {} for m in MARKET}
+    try:
+        mp = json.loads((out / "snap" / "map.json").read_text())["c"]
+        last = max((out / "snap").glob("2*.json"))
+        names = json.loads(last.read_text())["c"]
+    except (OSError, ValueError, KeyError):
+        return cand
+    for i, m in enumerate(MARKET):
+        ks = sorted((k for k, v in mp.items() if v[2] == i and k in names), key=lambda k: -(mp[k][1] or 0))[:WIDE]
+        cand[m] = {k: (names[k][0], 0) for k in ks}
+    return cand
+
+
+def merged(a: dict, b: dict) -> dict:
+    return {m: {**(b.get(m) or {}), **(a.get(m) or {})} for m in MARKET}
 
 
 def candidates(out: Path, today: str, lists: dict) -> dict:
@@ -63,7 +85,7 @@ PART = ("securities_amt", "invtrust_amt", "pe_fund_amt", "pension_fund_amt", "in
 
 def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, int, int]:
     """가집계 순위 → 확정치 순위. (새 lists, 확정 종목 수, 확정치를 못 받아 가집계로 남은 종목 수).
-    후보 = 그날 네 순위에 든 종목 + 최근 며칠 순매수 상위 종목(cand, 5일 누적용으로 어차피 받는 것)."""
+    후보 = 그날 네 순위에 든 종목 + cand (최근 며칠 순매수 상위 + 시총 상위)."""
     out, n_ok, n_est = {}, 0, 0
     for m in MARKET:
         pool = {}
@@ -99,11 +121,11 @@ def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, 
         n_est += sum(1 for r in base if r.get("est"))
         rows = base + [g for g in got[len(pool):] if g]
         n_ok += sum(1 for r in rows if not r.get("est"))
-        for w in WHO:
-            col = f"{w}_amt"
+        for w, col in COL.items():
+            ok = [r for r in rows if not (w in SUB and r.get("est"))]            # 세부 주체는 확정치만
             for s in SIDE:
                 sg = 1 if s == "buy" else -1
-                L = sorted((r for r in rows if (r.get(col) or 0) * sg > 0), key=lambda r: -r[col] * sg)[:TOP]
+                L = sorted((r for r in ok if (r.get(col) or 0) * sg > 0), key=lambda r: -r[col] * sg)[:TOP]
                 out[key(w, s, m)] = [{**r, "rank": i + 1} for i, r in enumerate(L)]
     return out, n_ok, n_est
 
@@ -111,7 +133,7 @@ def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, 
 def basis(n_ok: int, n_est: int) -> str:
     if not n_ok:
         return "장 마감 후 가집계 (금액 백만원, 순매수 금액 기준 상위 30)"
-    return "확정치 (금액 백만원, 가집계 상위에 든 종목을 종목별 확정치로 다시 매긴 상위 30)" + (
+    return "확정치 (금액 백만원, 가집계 상위와 시총 상위 종목을 종목별 확정치로 다시 매긴 상위 30)" + (
         f". est 표시 {n_est}종목은 가집계" if n_est else "")
 
 
@@ -141,17 +163,18 @@ class Once:
         return self.c.investor(code)
 
 
-def cumulative(c: KisClient, cand: dict) -> dict:
+def cumulative(c: KisClient, cand: dict, day: str | None = None) -> dict:
     """후보 종목마다 투자자별 매매(일별 확정치)로 최근 5거래일 외국인·기관 순매수 금액 합 (백만원)."""
     def one(code):
         try:
             df = c.investor(code)
         except KisError:
             return code, None
+        df = df[df.index <= day] if day else df
         d = df[(df["foreign_amt"].fillna(0) != 0) | (df["inst_amt"].fillna(0) != 0)].tail(CUM_DAYS)
         if len(d) < CUM_DAYS:
             return code, None
-        return code, {"foreign_amt": float(d["foreign_amt"].sum()), "inst_amt": float(d["inst_amt"].sum()),
+        return code, {**{col: float(d[col].sum()) for col in COL.values() if col in d and d[col].notna().all()},
                       "from": d.index[0].strftime("%Y-%m-%d"), "to": d.index[-1].strftime("%Y-%m-%d"),
                       "close": float(d["close"].iloc[-1]) if "close" in d else None}
     out, span = {}, set()
@@ -160,14 +183,13 @@ def cumulative(c: KisClient, cand: dict) -> dict:
             got = dict(ex.map(one, list(cs)))
         rows = [{"code": k, "name": cs[k][0], "days_in_top": cs[k][1], **v} for k, v in got.items() if v]
         span |= {(r["from"], r["to"]) for r in rows}
-        for w in WHO:
-            col = f"{w}_amt"
-            top = sorted((r for r in rows if r[col] > 0), key=lambda r: -r[col])[:CUM_TOP]
-            out[f"{w}_{m}"] = [{k: r[k] for k in ("code", "name", "foreign_amt", "inst_amt", "close", "days_in_top")}
+        for w, col in COL.items():
+            top = sorted((r for r in rows if r.get(col, 0) > 0), key=lambda r: -r[col])[:CUM_TOP]
+            out[f"{w}_{m}"] = [{k: r[k] for k in ("code", "name", *COL.values(), "close", "days_in_top") if k in r}
                                for r in top]
     frm, to = (max(span, key=lambda x: x[1]) if span else (None, None))
     return {"days": CUM_DAYS, "from": frm, "to": to, "lists": out,
-            "basis": f"최근 {CUM_DAYS}거래일 순매수 금액 합 (백만원, 투자자별 매매 확정치). 후보는 그 기간 일별 순매수 상위에 든 종목"}
+            "basis": f"최근 {CUM_DAYS}거래일 순매수 금액 합 (백만원, 투자자별 매매 확정치). 후보는 그 기간 일별 순매수 상위에 든 종목 + 시총 상위"}
 
 
 def main(argv=None) -> int:
@@ -205,13 +227,13 @@ def main(argv=None) -> int:
     d.mkdir(parents=True, exist_ok=True)
     c, n_ok, n_est = Once(c, today), 0, 0
     try:
-        new, n_ok, n_est = finalize(c, lists, today, candidates(out, today, lists))
+        new, n_ok, n_est = finalize(c, lists, today, merged(candidates(out, today, lists), wide(out)))
         if n_ok:
             lists = new
     except Exception as e:  # noqa: BLE001  실패하면 가집계 그대로
         print(f"[flowsnap] 확정치 실패: {type(e).__name__}")
     try:
-        cum = cumulative(c, candidates(out, today, lists))
+        cum = cumulative(c, merged(candidates(out, today, lists), wide(out)), today)
     except Exception as e:  # noqa: BLE001  누적은 보조라 실패해도 오늘 순위는 저장
         print(f"[flowsnap] 5일 누적 실패: {type(e).__name__}: {e}")
         cum = None

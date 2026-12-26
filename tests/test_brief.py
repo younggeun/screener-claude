@@ -233,3 +233,26 @@ def test_new_listing_has_no_nan(monkeypatch):
     new, ok, _ = flowsnap.finalize(flowsnap.Once(c, "2026-12-24"), {"inst_sell_KOSDAQ": [_row("N", 0.0, -8000.0)]}, "2026-12-24")
     assert new["inst_sell_KOSDAQ"][0]["change_pct"] == 189.38 and ok == 1
     json.dumps(new, allow_nan=False)
+
+
+def test_sub_investor_rankings_and_wide(tmp_path):
+    """연기금은 샀는데 금융투자가 팔아 기관 합계 순위에 없는 종목도, 시총 상위라 후보에 들어 연기금 순위에 나온다."""
+    (tmp_path / "snap").mkdir()
+    (tmp_path / "snap" / "map.json").write_text(json.dumps({"g": [], "c": {"P": [0, 900, 0], "Q": [0, 100, 1], "R": [0, 1, 0]}}))
+    (tmp_path / "snap" / "2026-12-24.json").write_text(json.dumps({"c": {"P": ["피"], "Q": ["큐"]}}))
+    w = flowsnap.wide(tmp_path)
+    assert w == {"KOSPI": {"P": ("피", 0)}, "KOSDAQ": {"Q": ("큐", 0)}}
+    assert flowsnap.wide(tmp_path / "none") == {"KOSPI": {}, "KOSDAQ": {}}
+    assert flowsnap.merged({"KOSPI": {"P": ("피", 3)}}, w)["KOSPI"] == {"P": ("피", 3)}      # 상위권 날 수는 남김
+
+    class D(_Inv):
+        def investor_detail(self, code, day):
+            i = pd.date_range("2026-12-18", periods=8)                       # 24일 다음 날도 들어 있음
+            return pd.DataFrame({"foreign_amt": 1.0, "inst_amt": -1.0, "pension_fund_amt": 50.0, "securities_amt": -51.0,
+                                 "invtrust_amt": 0.0, "close": 10.0, "change_pct": 1.0, "foreign_qty": 1.0, "inst_qty": 1.0}, index=i)
+    c = flowsnap.Once(D(), "2026-12-24")
+    new, _, _ = flowsnap.finalize(c, {}, "2026-12-24", w)
+    assert [r["code"] for r in new["pension_buy_KOSPI"]] == ["P"] and new["inst_buy_KOSPI"] == []
+    assert [r["code"] for r in new["securities_sell_KOSDAQ"]] == ["Q"] and new["invtrust_buy_KOSPI"] == []
+    cum = flowsnap.cumulative(c, w, "2026-12-24")
+    assert cum["to"] == "2026-12-24" and cum["lists"]["pension_KOSPI"][0]["pension_fund_amt"] == 250.0
