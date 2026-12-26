@@ -1,4 +1,4 @@
-name: flow-raw
+name: flow-raw2
 on: {push: {branches: [flow-raw], paths: [.github/workflows/flow-raw.yml]}}
 permissions: {contents: write}
 jobs:
@@ -21,4 +21,4 @@ jobs:
         run: python flow_raw.py
       - run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          mkdir out && mv raw.json out/ && git add -f out/raw.json && git commit -qm "flow raw" && git push origin HEAD:refs/heads/flow-raw-data
+          mkdir out && mv raw.json out/ && git add -f out/raw.json && git commit -qm "flow raw" && git push origin HEAD:refs/heads/flow-raw-data2
