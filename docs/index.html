@@ -1385,7 +1385,7 @@ function trLine(c){const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남')
   const li=(l,v)=>`<div class="it">${mark(null)}<div class="lb">${l}</div><div class="vl">${v}</div></div>`;
   return (g?li('추세',`${md(g.date)} ${esc(g.setup)} 시작 · ${g.days}일째 · ${pct(g.gain,1)} · ${g.state}${g.vol?` · 거래량 ${g.vol}`:''} · 기준 저점 ${f(g.base)}`):t?li('추세',`오늘 시작 (${esc(t.setup)}) · 기준 저점 ${f(t.base)}`):'')
    +(h?li('지난 픽',`${md(h.pick_date)} 픽 · 그 뒤 ${pct(h.ret,1)} · ${h.state==='깨짐'?'손절 자리 깨짐':`손절 자리 ${f(h.stop)} ${h.state==='지킴'?'지키는 중':'· 시세 없음'}`}`):'')}
-function detBody(s){return `<div class="gchart"></div>    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
+function detBody(s,own=''){return `<div class="gchart"></div>${own}    <section class="sec"><h3>트렌드 템플릿 ${s.tt}/8</h3>${s.tt_items.map(([l,v,ok])=>`<div class="it">${mark(ok)}<div class="lb">${esc(l)}</div><div class="vl">${esc(v)}</div></div>`).join('')}</section>
     <section class="sec"><h3>위치·흐름</h3>
      <div class="it">${mark(null)}<div class="lb">이평 대비</div><div class="vl">${['10','20','50','150','200'].map(k=>`${k}일 ${pct(s.ma[k],1)}`).join(' · ')}</div></div>
      <div class="it">${mark(null)}<div class="lb">52주 위치·단계</div><div class="vl">고점 대비 ${pct(s.hi52,1)} · 저점 대비 ${pct(s.lo52,1)} · ${s.stage}단계 (와인스타인)</div></div>
@@ -1432,7 +1432,7 @@ async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidd
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${star(s,s.st||'',DT.date)}</div><div class="sub">${dots(code,mp&&mp[0]>=0?esc(hn(GMAP.g[mp[0]])):'','RS '+(o.rs??'-'))}</div></div>
     <div class="r"><b>${f(o.close)}</b><br><span class="${o.chg>0?'up':o.chg<0?'dn':''}">${pct(o.chg)}</span></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
    <div class="dst">${[['시총',mp&&mp[1]?big(mp[1]):'-',''],['거래대금',big(o.value_eok),''],['1개월',pct(o.r1m,1),updn(o.r1m)],['3개월',pct(o.r3m,1),updn(o.r3m)]].map(([l,v,c])=>`<div><small>${l}</small><b class="${c}">${v}</b></div>`).join('')}</div>
-   ${ownBox(code)}${detBody(s)}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
+   ${detBody(s,ownBox(code))}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
   bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code)}
 /* 근거 창 차트: Cloudflare 배포에만 있는 종목별 캔들 파일(charts/CODE.json, 120봉) → 없으면 60일 종가 선 */
 async function stockChart(el,code){if(!el)return;let c,L;

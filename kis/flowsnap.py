@@ -253,7 +253,7 @@ def main(argv=None) -> int:
         from . import moodsnap
         names = {k: v[0] for m in merged(candidates(out, today, lists), wide(out)).values() for k, v in m.items()}
         names.update({r["code"]: r.get("name") for L in lists.values() for r in L if r.get("code")})
-        print(moodsnap.save(out, c.c, c.got, names, today))
+        print(moodsnap.daily(out, c, names, today))
     except Exception as e:  # noqa: BLE001  실패해도 수급 순위는 이미 저장됨
         print(f"[moodsnap] 실패: {type(e).__name__}: {e}")
     return 0
