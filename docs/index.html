@@ -1193,12 +1193,12 @@ function tmap(L,x,y,w,h){const out=[],sum=L.reduce((a,b)=>a+b.v,0),k=w*h/sum;let
 const hMix=(v,m)=>v==null||Math.abs(v)<m*.03?0:Math.round(14+86*Math.min(1,Math.abs(v)/m));
 /* 네이버 업종 이름이 길어 칸에 안 들어가는 것만 줄여 보임 */
 const HN={'반도체와반도체장비':'반도체','전자장비와기기':'전자부품','우주항공과국방':'우주항공·국방','디스플레이장비및부품':'디스플레이','건강관리장비와용품':'의료기기','건강관리업체및서비스':'의료서비스','건강관리기술':'의료IT','생명과학도구및서비스':'생명과학','방송과엔터테인먼트':'방송·엔터','게임엔터테인먼트':'게임','양방향미디어와서비스':'인터넷','호텔,레스토랑,레저':'호텔·레저','섬유,의류,신발,호화품':'의류·신발','에너지장비및서비스':'에너지장비','석유와가스':'정유·가스','무역회사와판매업체':'무역·상사','백화점과일반상점':'백화점','항공화물운송과물류':'물류','상업서비스와공급품':'상업서비스','가정용기기와용품':'가정용품','무선통신서비스':'무선통신','다각화된통신서비스':'통신','디스플레이패널':'패널','식품과기본식료품소매':'식품소매','인터넷과카탈로그소매':'온라인쇼핑','컴퓨터와주변기기':'컴퓨터','레저용장비와제품':'레저용품','다각화된소비자서비스':'소비자서비스','전기유틸리티':'전력','복합유틸리티':'유틸리티','가스유틸리티':'도시가스','사무용전자제품':'사무기기'},hn=n=>HN[n]||n;
-const hLen=t=>[...t].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:/[·. ]/.test(ch)?.35:.64),0);
-/* 칸 하나: 이름이 한 줄이나 두 줄 중 더 크게 들어가는 쪽으로. 9px 도 안 되면 비움 */
+const hLen=t=>[...t].reduce((a,ch)=>a+(ch==='−'?.64:ch.charCodeAt(0)>255?1:/[·. ]/.test(ch)?.35:.64),0);
+/* 칸 하나: 이름이 한 줄이나 두 줄 중 더 크게 들어가는 쪽으로. 8px 도 안 되면 비움 */
 function hTile(b,o,m){const w=b.w-5,h=b.h-4,p=o.g==null?'-':pct(o.g,1),ch=[...o.n],k=Math.ceil(ch.length/2),two=[ch.slice(0,k).join(''),ch.slice(k).join('')];
   const fit=(L,q)=>Math.min(w/Math.max(...L.map(hLen),q?hLen(p)*.86:0),h/((L.length+(q?.9:0))*1.2),o.max);
-  const c=[[[o.n],1],[two,1],[[o.n],0]].filter(([L])=>L.length<2||ch.length>3).map(([L,q],i)=>({L,q,s:fit(L,q)*(i===1?.92:1)})),best=c[0].s>=9||c[1].q&&c[1].s>=9?(c[0].s>=(c[1].q?c[1].s:0)?c[0]:c[1]):c[c.length-1],x=hMix(o.g,m);
-  return `<button type="button" class="hm${x>=52?' on':''}" ${o.at} style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;background:${x?`color-mix(in srgb,var(--hm${o.g>0?'u':'d'}) ${x}%,var(--hm0))`:'var(--hm0)'};font-size:${Math.max(9,best.s).toFixed(1)}px" aria-label="${esc(o.n)} ${p}">${best.s>=9?`<b>${best.L.map(esc).join('<br>')}</b>${best.q?`<span>${p}</span>`:''}`:''}</button>`}
+  const c=[[[o.n],1],[two,1],[[o.n],0]].filter(([L])=>L.length<2||ch.length>3).map(([L,q],i)=>({L,q,s:fit(L,q)*(i===1?.92:1)})),best=c[0].s>=7.8||c[1].q&&c[1].s>=7.8?(c[0].s>=(c[1].q?c[1].s:0)?c[0]:c[1]):c[c.length-1],x=hMix(o.g,m);
+  return `<button type="button" class="hm${x>=52?' on':''}" ${o.at} style="left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;background:${x?`color-mix(in srgb,var(--hm${o.g>0?'u':'d'}) ${x}%,var(--hm0))`:'var(--hm0)'};font-size:${Math.max(7.8,best.s).toFixed(1)}px" aria-label="${esc(o.n)} ${p}">${best.s>=7.8?`<b>${best.L.map(esc).join('<br>')}</b>${best.q?`<span>${p}</span>`:''}`:''}</button>`}
 /* 등락률: 오늘은 snap/날짜.json, 1주·1개월은 60일 종가. null=받는 중, false=없음 */
 function hSnap(){const d=CUR;if(SN[d]===undefined){SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='group')render()})}
   if(hp>1)histLoad();return hp>1&&HI===null?null:SN[d]}
