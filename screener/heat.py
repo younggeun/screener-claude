@@ -2,7 +2,9 @@
 
   snap/map.json     {g: [업종], c: {코드: [업종 번호(-1 없음), 시총 억, 0 코스피 | 1 코스닥]}}
   snap/themes.json  {t: [[이름, [코드…]]]}  네이버 테마 + 네이버에 없는 한투 테마(KIS_THEMES). 우리 범위 종목이 10개 이상인 것만, 캐시 7일.
-  etf/날짜.json      {date, e: [[코드, 이름, kr|us|idx, 종가, 등락 %, 거래대금 억, 3개월 %]]}  거래대금 10억 이상, 레버리지·인버스·채권·금리형 제외.
+  etf/날짜.json      {date, flow(순유입 기준일), k: [칸 이름], e: [[칸…]]}  거래대금 10억 이상, 레버리지·인버스·채권·금리형·커버드콜 제외.
+    ok 1 = 종가 > 50일선 이고 20일선 > 50일선 (0 아님, null 60봉 미만). rep = 비슷한 ETF 중 대표의 코드 (담긴 상위 종목 비중이 절반 이상 겹치면
+    한 묶음, 거래대금 큰 것이 대표). 담긴 종목·순유입은 네이버 값이고 순유입은 하루 늦다. 수익을 시험한 기준이 아니라 추려 보는 용도.
 ETF 시세는 네이버의 '지금' 값이라 그날 저녁에만 저장한다 (지난 날짜로 다시 돌리면 건너뜀).
 """
 from __future__ import annotations
@@ -17,15 +19,17 @@ from pathlib import Path
 
 import requests
 
-from . import groups as G
+from . import data, groups as G
 
 THEMES = "https://m.stock.naver.com/api/stocks/theme"
 KIS = "https://new.real.download.dws.co.kr/common/master/theme_code.mst.zip"     # 한투 공개 파일 (로그인·토큰 없음)
 KIS_THEMES = ("유리기판", "광통신", "3D낸드", "LNG", "바이오시밀러", "반도체재료", "탈모")   # 나머지는 네이버와 겹치거나 오래된 테마
 ETF = "https://finance.naver.com/api/sise/etfItemList.nhn"
 ETF_KIND = {1: "idx", 2: "kr", 4: "us"}      # 3 레버리지·인버스, 5 원자재, 6 채권, 7 기타는 뺌
-ETF_BAD = re.compile("레버리지|인버스|2X|채권|금리|머니마켓|혼합|국채|회사채|단기채|미국채")
+ETF_BAD = re.compile("레버리지|인버스|2X|채권|금리|머니마켓|혼합|국채|회사채|단기채|미국채|커버드콜")
 ETF_MIN = 1000                               # 거래대금 백만원 = 10억
+SAME = .5                                    # 담긴 종목이 이만큼 겹치면 비슷한 ETF
+ETF_K = ("code", "name", "kind", "close", "chg", "value", "mcap", "r1w", "r1m", "r3m", "ok", "rep", "in1d", "in1w", "in1m", "hold", "line")
 MIN_N = 10                                   # 적은 테마는 한 종목이 평균을 끌고 감
 DAYS = 7
 
@@ -100,14 +104,95 @@ def themes(t: dict[str, list[str]], live) -> dict:
     return {"t": [x for x in L if len(x[1]) >= MIN_N]}
 
 
-def etf(items: list[dict], date: str) -> dict:
+def pick_etf(items: list[dict]) -> list[dict]:
+    return [x for x in items if ETF_KIND.get(x.get("etfTabCode")) and not ETF_BAD.search(x["itemname"])
+            and (x.get("amonut") or 0) >= ETF_MIN and x.get("changeRate") is not None]
+
+
+def won(s) -> float | None:
+    """'-4,020억', '2조 9,410억' → 억."""
+    m = re.fullmatch(r"\s*([+-]?)(?:([\d,.]+)조)?\s*(?:([\d,.]+)억)?\s*", s or "")
+    if not m or not (m[2] or m[3]):
+        return None
+    n = [float(x.replace(",", "")) if x else 0. for x in m.groups()[1:]]
+    return round((n[0] * 1e4 + n[1]) * (-1 if m[1] == "-" else 1), 1)
+
+
+def holdings(a: dict) -> list:
+    """[[코드, 이름, 비중 %]] 상위 10. 비중이 없는 것(해외 대부분)은 뺌."""
     out = []
-    for x in items:
-        kind, r3 = ETF_KIND.get(x.get("etfTabCode")), x.get("threeMonthEarnRate")
-        if not kind or ETF_BAD.search(x["itemname"]) or (x.get("amonut") or 0) < ETF_MIN or x.get("changeRate") is None:
+    for x in a.get("etfTop10MajorConstituentAssets") or []:
+        try:
+            w = float(str(x.get("etfWeight")).rstrip("%"))
+        except ValueError:
             continue
-        out.append([x["itemcode"], x["itemname"], kind, x["nowVal"], x["changeRate"], round(x["amonut"] / 100, 1), None if r3 is None else round(r3, 1)])
-    return {"date": date, "e": out}
+        if w > 0:
+            out.append([x.get("itemCode") or "", x.get("itemName") or "", w])
+    return out
+
+
+def trend(d, date: str) -> dict:
+    """일봉 → 수익률 %, 추세, 작은 차트(60일을 30점으로). 그날 봉이 없으면 빈 값."""
+    if d is None or not len(d) or str(d.index[-1])[:10] != date:
+        return {}
+    c = d["close"].astype(float)
+    ret = lambda n: round((c.iloc[-1] / c.iloc[-n - 1] - 1) * 100, 1) if len(c) > n else None  # noqa: E731
+    ok = None
+    if len(c) >= 60:
+        a, b = c.iloc[-20:].mean(), c.iloc[-50:].mean()
+        ok = int(c.iloc[-1] > b and a > b)
+    return {"r1w": ret(5), "r1m": ret(21), "r3m": ret(63), "ok": ok, "line": [round(x) for x in c.iloc[-60:].iloc[::-2].iloc[::-1]]}
+
+
+def overlap(a: list, b: list) -> float:
+    """담긴 종목이 겹치는 비중 (둘 중 상위 비중 합이 작은 쪽 기준)."""
+    x, y = ({h[0] or h[1]: h[2] for h in q} for q in (a, b))
+    s = min(sum(x.values()), sum(y.values()))
+    return sum(min(v, y[k]) for k, v in x.items() if k in y) / s if s else 0.
+
+
+def group(rows: list[dict]) -> None:
+    """추세가 살아 있는 것끼리, 같은 갈래 안에서 비슷한 ETF 를 묶어 rep 를 채움."""
+    reps: list[dict] = []
+    for x in sorted((x for x in rows if x["ok"]), key=lambda x: -x["value"]):
+        g = next((g for g in reps if g["kind"] == x["kind"] and overlap(g["hold"], x["hold"]) >= SAME), None)
+        x["rep"] = (g or x)["code"]
+        if g is None:
+            reps.append(x)
+
+
+def etf(items: list[dict], date: str, info: dict, bars: dict) -> dict:
+    rows, days = [], []
+    for x in pick_etf(items):
+        c, a = x["itemcode"], info.get(x["itemcode"]) or {}
+        n = a.get("cumulativeNetInflowList") or {}
+        days += [n["referenceDate"]] if n.get("referenceDate") else []
+        rows.append(dict.fromkeys(ETF_K) | {"code": c, "name": x["itemname"], "kind": ETF_KIND[x["etfTabCode"]], "close": x["nowVal"], "chg": x["changeRate"],
+                    "value": round(x["amonut"] / 100, 1), "mcap": x.get("marketSum"), "hold": holdings(a), "line": []}
+                    | {f"in{k}": won(n.get(f"cumulativeNetInflow{k}")) for k in ("1d", "1w", "1m")} | trend(bars.get(c), date))
+    group(rows)
+    return {"date": date, "flow": max(days).replace(".", "-") if days else None, "k": list(ETF_K), "e": [[r[k] for k in ETF_K] for r in rows]}
+
+
+def etf_detail(codes: list[str]) -> tuple[dict, dict]:
+    """담긴 종목·순유입과 일봉 (네이버). 한 종목이 실패하면 그 칸만 비움."""
+    def one(c):
+        a = d = None
+        try:
+            a = G._get(f"https://m.stock.naver.com/api/stock/{c}/etfAnalysis", {})
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            d = data._ohlcv_naver(c, 80)
+        except Exception:  # noqa: BLE001
+            pass
+        return c, a, d
+    with ThreadPoolExecutor(4) as ex:
+        L = list(ex.map(one, codes))
+    bad = sum(a is None or d is None for _, a, d in L)
+    if bad > len(L) * .3:
+        raise ValueError(f"ETF 자료 {len(L)}개 중 {bad}개 실패")
+    return {c: a for c, a, _ in L if a}, {c: d for c, _, d in L if d is not None}
 
 
 def fetch_etf() -> list[dict]:
@@ -145,9 +230,11 @@ def run(out: Path, cache: Path, date: str, live, meta: dict, groups: dict, today
     def c():
         if today != date:
             return "건너뜀 (지난 날짜)"
-        e = etf(fetch_etf(), date)
-        if not e["e"]:
+        items = fetch_etf()
+        codes = [x["itemcode"] for x in pick_etf(items)]
+        if not codes:
             raise ValueError("빈 목록")
+        e = etf(items, date, *etf_detail(codes))
         _save(out / "etf" / f"{date}.json", e)
-        return len(e["e"])
+        return f"{len(e['e'])}개 · 추세 {sum(bool(x[ETF_K.index('ok')]) for x in e['e'])}"
     step("업종", a); step("테마", b); step("ETF", c)
