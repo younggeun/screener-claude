@@ -17,7 +17,8 @@ def main(site: str, cache: str) -> None:
         f = s / "movers" / f"{t}.json"
         if f.exists():
             continue
-        c = json.loads((s / "snap" / f"{t}.json").read_text())["c"]
+        g = s / "snap" / f"{t}.json"
+        c = json.loads(g.read_text())["c"] if g.exists() else c     # 전 종목 기록이 없는 옛날은 바로 뒤 날짜의 종목 목록 (날짜는 최신부터 거꾸로)
         live = {k: prices[k].loc[:t] for k in c if k in prices}
         m = movers.build(live, {k: {"name": c[k][0], "mcap_eok": cap.get(k)} for k in live}, t, gr)
         rows = [r for k in ("up", "val", "high", "low") for r in m[k]]
