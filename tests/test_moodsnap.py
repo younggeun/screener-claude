@@ -61,3 +61,27 @@ def test_save_accumulates(tmp_path, monkeypatch):
     assert S["deposit"]["v"] == [88.0] and "deposit(RuntimeError)" in msg and "KOSDAQ" in msg   # 실패하면 앞 값이 남음
     D = json.loads((tmp_path / f"mood/{DAY}.json").read_text())
     assert list(D["market"]) == ["KOSPI"] and D["lists"]["foreign"][0]["run"] == 8
+
+
+def test_daily_fetches_only_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(M.series, "__defaults__", (lambda p, n=1: {"2026-12-23": 14.0},))
+    (tmp_path / "reports").mkdir()
+    (tmp_path / f"reports/{DAY}.json").write_text(json.dumps({"picks": [{"code": "A", "name": "에이"}], "wide": [{"code": "B", "name": "비"}, {"code": "X", "name": "없음"}], "past": None}))
+
+    class O:
+        c, asked = C(), []
+        got = {"A": df([300] * 8, [-1] * 7 + [10])}
+
+        def investor(self, k):
+            self.asked.append(k)
+            if k == "X":
+                raise RuntimeError
+            self.got[k] = df([400] * 8, [-1] * 4 + [500] * 4)
+    o = O()
+    msg = M.daily(tmp_path, o, {}, DAY)
+    assert sorted(o.asked) == ["B", "X"] and "흐름 표시 2/2종목" in msg
+    D = json.loads((tmp_path / f"mood/{DAY}.json").read_text())
+    assert D["own"] == {"A": [8, 0, 0, 0], "B": [8, 4, 0, 1]} and D["lists"]["foreign"][0]["n"] == "비"
+    B = json.loads((tmp_path / "mood/own.json").read_text())
+    assert B["date"] == DAY and B["c"]["B"][1] == [-1] * 4 + [500] * 4
+    assert M.own({"A": df([1000] * 8, [1] * 8).drop(columns=["pension_fund_amt"])}, ["A"], DAY) == ({}, {})   # 세부 주체를 못 받은 종목은 뺀다
