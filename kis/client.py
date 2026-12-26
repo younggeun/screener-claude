@@ -34,6 +34,7 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice": "FHKST03010200",
     "/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice": "FHKST03010230",
     "/uapi/domestic-stock/v1/quotations/inquire-investor": "FHKST01010900",
+    "/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily": "FHPTJ04160001",
     "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
     "/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily": "FHPPG04650200",
     "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
@@ -311,6 +312,14 @@ class KisClient:
             "inst_qty": "orgn_ntby_qty", "retail_amt": "prsn_ntby_tr_pbmn",
             "foreign_amt": "frgn_ntby_tr_pbmn", "inst_amt": "orgn_ntby_tr_pbmn"}, drop_zero_volume=False)
 
+    def investor_detail(self, code: str, day: dt.date | None = None) -> pd.DataFrame:
+        """investor 와 같은 일별 확정치 + 기관 세부 (금융투자·투신·사모·연기금·보험·은행·기타법인). day 까지 30거래일, 금액 백만원."""
+        day = day or dt.datetime.now(KST).date()
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily", {
+            "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": day.strftime("%Y%m%d"),
+            "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""})
+        return _frame(j.get("output2") or [], "stck_bsop_date", INVESTOR_DETAIL, drop_zero_volume=False).dropna(subset=["close"])   # 상장 전 날짜는 빈 값
+
     def program_daily_raw(self, code: str, day: dt.date | None = None) -> list[dict]:
         """종목별 프로그램매매 일별 (원본 행). 필드는 selftest로 확인."""
         day = day or dt.datetime.now(KST).date()
@@ -512,6 +521,13 @@ def _json(r: requests.Response) -> dict:
         return j if isinstance(j, dict) else {}
     except ValueError:
         return {}
+
+
+INVESTOR_DETAIL = {
+    "close": "stck_clpr", "change_pct": "prdy_ctrt", "foreign_qty": "frgn_ntby_qty", "inst_qty": "orgn_ntby_qty",
+    "foreign_amt": "frgn_ntby_tr_pbmn", "inst_amt": "orgn_ntby_tr_pbmn", "securities_amt": "scrt_ntby_tr_pbmn",
+    "invtrust_amt": "ivtr_ntby_tr_pbmn", "pe_fund_amt": "pe_fund_ntby_tr_pbmn", "pension_fund_amt": "fund_ntby_tr_pbmn",
+    "insurance_amt": "insu_ntby_tr_pbmn", "bank_amt": "bank_ntby_tr_pbmn", "corp_amt": "etc_corp_ntby_tr_pbmn"}
 
 
 def _frame(rows: list[dict], date_key: str, cols: dict[str, str], drop_zero_volume: bool = True) -> pd.DataFrame:

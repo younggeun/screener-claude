@@ -245,7 +245,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .sortbar .lb{font-size:12.5px;color:var(--mute);white-space:nowrap}
 .sortbar button{flex:none;border:1px solid var(--rule);background:var(--surface);color:var(--mute);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .sortbar button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.fctl .seg{flex:1 1 auto}
+.fctl .seg{flex:1 1 auto}.fctl .seg.fwho{flex:1 0 100%;max-width:none}
 .frow{grid-template-columns:20px 40px minmax(0,1fr) auto;align-items:center}.frow .r small{display:block;font-size:12.5px;color:var(--mute)}
 .hmt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}.hmt .seg.small{margin:0;flex:1;max-width:230px}.h2{gap:8px}.h2 .seg.small{max-width:none}.h2 .seg.small button{padding:6px 2px}@media(max-width:350px){.h2 .seg.small button{font-size:12px}}
 .hm.sel{outline:2px solid #fff;outline-offset:-1px;z-index:2}.hpop{position:absolute;z-index:5;width:212px;background:var(--surface);color:var(--ink);border-radius:14px;padding:12px 14px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px}.hpop .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px}.hpop .t b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpop .t span{font-weight:700}.hpop .s{color:var(--mute);font-size:12.5px;margin-top:2px}.hpop dl{margin:9px 0 4px;display:grid;gap:5px}.hpop dl div{display:flex;justify-content:space-between}.hpop dt{color:var(--mute)}.hpop dd{margin:0;font-weight:600}.hpop .b{display:flex;border-top:1px solid var(--rule);margin-top:7px}.hpop .b>*{flex:1;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:10px 0 7px;cursor:pointer;text-align:center;text-decoration:none}.hpop .b>*+*{border-left:1px solid var(--rule)}
@@ -268,6 +268,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .mvn{display:flex;align-items:baseline;gap:10px;margin:14px 2px 2px}.mvn b{font-size:20px;font-weight:700}.mvn span{font-size:14px;color:var(--mute)}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .frow .s{grid-column:3/-1}
+.frow .inv{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:2px}.inv span{display:flex;justify-content:space-between;white-space:nowrap}.inv b{font-weight:500}@media(max-width:359px){.frow .inv{grid-column:1/-1}}
 .frow .r b.up{color:var(--up)} .frow .r b.dn{color:var(--dn)}
 .frow .mk{display:inline-block;width:auto;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--wash);color:var(--ink);vertical-align:2px}
 
@@ -1147,7 +1148,7 @@ function drawCandle(el,c,T,L,p){
   fit();if(tg.length)requestAnimationFrame(()=>requestAnimationFrame(fit));
 }
 
-/* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
+/* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (종목별 확정치로 다시 매김, 못 받은 종목만 est=가집계) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
 /* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
 const MVK={flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
@@ -1162,30 +1163,32 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
   ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
    <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
+/* 주체: [칸 이름, 금액 키, 옆에 같이 보일 주체, 그 금액 키] */
+const FW={foreign:['외국인','foreign_amt','기관','inst_amt'],inst:['기관','inst_amt','외국인','foreign_amt'],pension:['연기금','pension_fund_amt','기관 전체','inst_amt'],invtrust:['투신','invtrust_amt','기관 전체','inst_amt'],securities:['금융투자','securities_amt','기관 전체','inst_amt']};
 function flowView(){const d=CUR,F=FL[d];
   if(F===undefined){j(`flows/${d}.json`).then(x=>{FL[d]=x}).catch(()=>{FL[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   const seg=(k,cur,opts,lab)=>`<div class="seg small" role="tablist" aria-label="${lab}">${opts.map(([v,t])=>`<button role="tab" data-${k}="${v}" aria-selected="${v===cur}">${t}</button>`).join('')}</div>`;
   const C5=F&&F.cum5;
-  const ctl=`<div class="fctl">${seg('fp',fp,[['day','오늘'],['cum5','5일 누적']],'기간')}${seg('fw',fw,[['foreign','외국인'],['inst','기관']],'주체')}${fp==='day'?seg('fs',fs,[['buy','순매수'],['sell','순매도']],'방향'):''}${seg('fm',fm,[['KOSPI','코스피'],['KOSDAQ','코스닥']],'시장')}</div>`;
+  const ctl=`<div class="fctl">${seg('fw',fw,Object.entries(FW).map(([k,v])=>[k,v[0]]),'주체').replace('seg small','seg small fwho')}${seg('fp',fp,[['day','오늘'],['cum5','5일 누적']],'기간')}${fp==='day'?seg('fs',fs,[['buy','순매수'],['sell','순매도']],'방향'):''}${seg('fm',fm,[['KOSPI','코스피'],['KOSDAQ','코스닥']],'시장')}</div>`;
   if(F&&fp==='cum5')return ctl+cumView(C5,d);
   if(!F)return ctl+empty(`${md(d)} 수급 순위가 없어요`,'매 거래일 저녁 스캔 때 장 마감 후 외국인·기관 순위를 함께 저장해요. 12월 17일부터 쌓여요.');
   const L=(F.lists||{})[`${fw}_${fs}_${fm}`]||[];
   const tier={};(R.picks||[]).forEach((p,i)=>tier[p.code]=`픽 ${i+1}위`);(R.watch||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='관심'});(R.near||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='다음 순위'});
-  const main=fw==='foreign'?'foreign_amt':'inst_amt',other=fw==='foreign'?'inst_amt':'foreign_amt',oname=fw==='foreign'?'기관':'외국인';
+  const [wn,main,oname,other]=FW[fw];
   const hit=L.filter(x=>tier[x.code]).length;
-  return `${ctl}<p class="lead">${md(d)} 장 마감 후 ${fw==='foreign'?'외국인':'기관'} ${fs==='buy'?'순매수':'순매도'} 상위 (${fm==='KOSPI'?'코스피':'코스닥'}, 금액순). 한투 가집계라 다음 날 확정치와 조금 다를 수 있어요.${hit?` 스캔 목록에 있는 종목 ${hit}개는 표시해 뒀어요.`:''}</p>
-  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${f(x.price)} <span class="${x.change_pct>0?'up':x.change_pct<0?'dn':''}">${pct(x.change_pct,2)}</span></div></div>
+  return `${ctl}<p class="lead">${md(d)} 장 마감 후 ${wn} ${fs==='buy'?'순매수':'순매도'} 상위 (${fm==='KOSPI'?'코스피':'코스닥'}, 금액순). ${F.final?'확정치예요.':'장중에 추정한 가집계라 확정치와 꽤 다를 수 있어요.'}${hit?` 스캔 목록에 있는 종목 ${hit}개는 표시해 뒀어요.`:''}</p>
+  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}${F.final&&x.est?'<span class="mk">가집계</span>':''}</div><div class="sub">${f(x.price)} <span class="${x.change_pct>0?'up':x.change_pct<0?'dn':''}">${pct(x.change_pct,2)}</span></div></div>
    <div class="r"><b class="${x[main]>0?'up':x[main]<0?'dn':''}">${eok(x[main])}</b><small>${oname} ${eok(x[other])}</small></div>
-   ${fw==='inst'?`<div class="s">투신 ${eok(x.invtrust_amt)} · 연기금 ${eok(x.pension_fund_amt)}</div>`:''}</div>`).join('')}</div>`:empty('이 조합의 순위가 비어 있어요','')}
+   ${fw==='inst'&&x.invtrust_amt!=null?`<div class="s inv">${[['투신','invtrust_amt'],['연기금','pension_fund_amt'],['사모','pe_fund_amt'],['금융투자','securities_amt']].filter(([,k])=>x[k]!=null).map(([n,k])=>`<span>${n} <b>${eok(x[k])}</b></span>`).join('')}</div>`:''}</div>`).join('')}</div>`:empty('이 조합의 순위가 비어 있어요','')}
   <p class="lead">저장 시각 ${esc(F.captured_at||'')}</p>`}
 
 function cumView(C,d){
   if(!C||!C.lists)return empty(`${md(d)} 5일 누적이 없어요`,'12월 18일 스캔부터 함께 저장해요.');
   const L=C.lists[`${fw}_${fm}`]||[];
   const tier={};(R.picks||[]).forEach((p,i)=>tier[p.code]=`픽 ${i+1}위`);(R.watch||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='관심'});(R.near||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='다음 순위'});
-  const main=fw==='foreign'?'foreign_amt':'inst_amt',other=fw==='foreign'?'inst_amt':'foreign_amt',oname=fw==='foreign'?'기관':'외국인';
-  return `<p class="lead">${C.from?`${md(C.from)}~${md(C.to)}`:'최근'} ${C.days}거래일 ${fw==='foreign'?'외국인':'기관'} 순매수 금액 합계 상위 (${fm==='KOSPI'?'코스피':'코스닥'}). 일별 확정치를 더했어요. 그 기간 하루라도 순매수 상위에 든 종목 중에서 골랐어요.</p>
-  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${dots(x.close?f(x.close):'',`상위권 ${x.days_in_top}일`)}</div></div>
+  const [wn,main,oname,other]=FW[fw];
+  return `<p class="lead">${C.from?`${md(C.from)}~${md(C.to)}`:'최근'} ${C.days}거래일 ${wn} 순매수 금액 합계 상위 (${fm==='KOSPI'?'코스피':'코스닥'}). 일별 확정치를 더했어요.</p>
+  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${dots(x.close?f(x.close):'',x.days_in_top&&(fw==='foreign'||fw==='inst')?`상위권 ${x.days_in_top}일`:'')}</div></div>
    <div class="r"><b class="${x[main]>0?'up':x[main]<0?'dn':''}">${eok(x[main])}</b><small>${oname} ${eok(x[other])}</small></div></div>`).join('')}</div>`:empty('이 조합의 누적 순위가 비어 있어요','')}`}
 
 /* ---------- 주도 그룹: 네이버 업종(약 80개)별 추세 강도. 매일 스캔 때 groups/DATE.json 저장 ---------- */

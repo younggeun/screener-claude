@@ -276,8 +276,8 @@ async def kis_flow_rank(who: str = "foreign", side: str = "buy", market: str = "
     if snap is None:
         return {**head, "items": [], "note": (live_note or f"{date} 저장분 없음") +
                 "; 저장된 마감 순위도 없음. 저장은 매 거래일 스캔(16:45) 때 쌓인다"}
-    d, items, why = snap
-    return {**head, "source": f"{d} 장 마감 후 저장분 (가집계)", "items": items[:n],
+    d, items, why, kind = snap
+    return {**head, "source": f"{d} 장 마감 후 저장분 ({kind})", "items": items[:n],
             **({"note": live_note + f" → 최근 저장분({d})으로 대신" if live_note else why} if (live_note or why) else {})}
 
 
@@ -305,7 +305,8 @@ def _flow_snapshot(date: str, who: str, side: str, market: str):
         items = sorted(snap["lists"].get(f"{w}_{side}_KOSPI", []) + snap["lists"].get(f"{w}_{side}_KOSDAQ", []),
                        key=lambda r: (r.get(key) or 0), reverse=(side == "buy"))
         items = [{**r, "rank": i + 1} for i, r in enumerate(items)]
-    return d, items, "; ".join(notes) or None
+    kind = "확정치. est=true 인 종목만 가집계" if snap.get("final") else "가집계"
+    return d, items, "; ".join(notes) or None, kind
 
 
 @mcp.tool()
