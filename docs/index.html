@@ -1139,10 +1139,10 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
   const top=mk==='up'||mk==='val'?20:10,ri=mk==='val'&&mrise,L=M[mk].filter(x=>!ri||x[4]>0).slice(0,top),n=M.n[ri?'rise':mk];
-  const why={up:'하루에 10% 넘게 오른 종목, 많이 오른 순',val:'거래대금이 앞선 20일 평균의 3배를 넘고 50억 이상인 종목, 많이 늘어난 순',high:'장중에 최근 1년 최고가를 새로 쓴 종목, 시총 큰 순',low:'장중에 최근 1년 최저가를 새로 쓴 종목, 시총 큰 순'}[mk];
+  const why={up:'10% 이상 · 많이 오른 순',val:'20일 평균의 3배 이상 · 많이 늘어난 순',high:'52주 기준 · 시총 큰 순',low:'52주 기준 · 시총 큰 순'}[mk];
   return `${mk==='val'?`<div class="fctl"><div class="seg small" role="tablist" aria-label="등락">${[[0,'전체'],[1,'오른 것만']].map(([v,t])=>`<button role="tab" data-mr="${v}" aria-selected="${!!v===mrise}">${t}</button>`).join('')}</div></div>`:''}
   ${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
-  <p class="lead">${why}${M.n[mk+'_all']>L.length?` ${L.length}개`:''}. 거래대금 1억 미만은 목록에서 뺐어요.</p>`:`<p class="lead">${why}${n>L.length?`. ${n}개 중 ${L.length}개`:''}</p>`}
+  <p class="lead">${why}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
   ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
    <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
