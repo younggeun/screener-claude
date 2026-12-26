@@ -377,7 +377,7 @@ details.bofold .bor .l{font-weight:500}
 .bk{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:7px;margin:3px 4px 0 0}
 .bk.fail{background:var(--dn-wash);color:var(--dn)}.bk.hold{background:var(--r-atk-wash);color:var(--r-atk)}.bk.wait{border:1.5px dashed var(--faint);color:var(--mute);padding:0 6px}
 .brkl{margin:6px 0 0;font-size:13px;color:var(--mute)}.brkl b{color:var(--ink);font-weight:600}
-.hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.held{margin:4px 0 0;font-size:12.5px;line-height:1.45;opacity:.8}.hold .hm{min-width:0;flex:1}
+.hold{margin-top:14px}.hold li .name{font-size:inherit;letter-spacing:0;cursor:pointer}.held{margin:4px 0 0;font-size:12.5px;line-height:1.45;opacity:.8}.hold .hnm{min-width:0;flex:1}
 .sw{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}.sw i{position:relative;width:36px;height:21px;border-radius:11px;background:rgba(128,140,155,.45);transition:background .15s}.sw i::after{content:"";position:absolute;left:2px;top:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true] i{background:var(--r-atk)}.sw[aria-checked=true] i::after{transform:translateX(15px)}
 .since.hold ul li,li[data-code]{margin:0 -14px;padding-left:14px;padding-right:14px}.since.hold ul li{align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}.since.hold li>.av{flex:none;align-self:flex-start}.hold li.off{opacity:.65}.since.hold li .hs{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--rule);color:var(--mute)}
 .since.hold li .hs.s-up{color:var(--up)}.since.hold li .hs.s-dn{color:var(--dn)}.since.hold li .hs.s-ok{color:var(--r-atk)}.since.hold li .hs.s-cau{color:var(--r-cau)}
@@ -864,7 +864,7 @@ const flowSt=c=>{const x=(R.wide||[]).find(p=>p.code===c);return x?x.st:(R.stron
 function pastBox(){const L=R.past;if(!L||!L.length)return'';
   const bad=L.filter(x=>x.state==='깨짐').length,ok=L.length-bad,up=L.filter(x=>x.state!=='깨짐'&&x.ret>0).length;
   const row=x=>{const e=x.state==='깨짐',st=e?'깨짐':x.state==='시세 없음'?x.state:flowSt(x.code),c=e?'':(WS.find(w=>w[0]===st)||[])[1]||'';
-    return `<li class="${e?'off':''}">${av(x.name,kcls(x.kind||'대기'),x.code)}<div class="hm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${st?`<span class="hs s-${c}">${st}</span>`:''}
+    return `<li class="${e?'off':''}">${av(x.name,kcls(x.kind||'대기'),x.code)}<div class="hnm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${st?`<span class="hs s-${c}">${st}</span>`:''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}거래일`:''}${x.close_date!==R.date?` · ${md(x.close_date)} 시세`:''}</div>
      <div class="hl">종가 ${f(x.close)} · 손절 자리 ${f(x.stop)}</div></div>
      <div class="hr ${x.ret>0?'up':x.ret<0?'dn':''}">${pct(x.ret,1)}<small>픽 뒤</small></div></li>`};
