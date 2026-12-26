@@ -1139,7 +1139,7 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
   const top=mk==='up'||mk==='val'?20:10,ri=mk==='val'&&mrise,L=M[mk].filter(x=>!ri||x[4]>0).slice(0,top),n=M.n[ri?'rise':mk];
-  const why={up:'10% 이상 · 많이 오른 순',val:'20일 평균의 3배 이상 · 많이 늘어난 순',high:'52주 기준 · 시총 큰 순',low:'52주 기준 · 시총 큰 순'}[mk];
+  const why={up:'10%↑ · 거래대금 10억↑ · 많이 오른 순',val:'20일 평균 3배↑ · 50억↑ · 많이 늘어난 순',high:'52주 기준 · 거래대금 1억↑ · 시총 큰 순',low:'52주 기준 · 거래대금 1억↑ · 시총 큰 순'}[mk];
   return `${mk==='val'?`<div class="fctl"><div class="seg small" role="tablist" aria-label="등락">${[[0,'전체'],[1,'오른 것만']].map(([v,t])=>`<button role="tab" data-mr="${v}" aria-selected="${!!v===mrise}">${t}</button>`).join('')}</div></div>`:''}
   ${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
   <p class="lead">${why}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
