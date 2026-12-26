@@ -13,7 +13,7 @@ try:
     print("지수 코드", len(idx), [l for l in idx if re.search("변동성|VKOSPI|V-KOSPI|VIX", l, re.I)])
 except Exception as e: print("지수 코드 실패", type(e).__name__)
 json.dump(idx, open("out/idx.json", "w"), ensure_ascii=False)
-c = client.KisClient(); c.token(); res = {}
+c = client.KisClient(); o = c._issue; c._issue = lambda: print('## 토큰 새 발급') or o(); c.token(); res = {}
 def t(name, path, p):
     try:
         j, _ = c.get(path, p); res[name] = j
@@ -33,6 +33,9 @@ for l in [l for l in idx if re.search("변동성|VKOSPI|V-KOSPI", l, re.I)][:5]:
     t("지수 "+l[:30], Q+"inquire-index-price", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": k})
     try: print(k, c.index_daily(k, 5).to_csv())
     except Exception as e: print(k, type(e).__name__)
+for mk in ("U", "J", "V"):
+    t("VKOSPI "+mk, Q+"inquire-index-price", {"FID_COND_MRKT_DIV_CODE": mk, "FID_INPUT_ISCD": "0503"})
+t("VKOSPI 일봉", Q+"inquire-daily-indexchartprice", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0503", "FID_INPUT_DATE_1": "20261201", "FID_INPUT_DATE_2": D, "FID_PERIOD_DIV_CODE": "D"})
 for k in ("VIX", ".VIX"):
     try: d = c.global_daily(k, 5); print("해외", k, len(d), d.tail(2).to_csv())
     except Exception as e: print("해외", k, type(e).__name__)
