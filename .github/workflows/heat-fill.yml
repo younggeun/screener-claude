@@ -1,9 +1,9 @@
-# 일회용: 업종 탭 데이터 시험 (사이트는 안 바꿈)
+# 일회용: 업종 탭 데이터 시험 채우기
 name: heat-fill
 on:
   push: { branches: [heat-fill], paths: [".github/workflows/heat-fill.yml"] }
 permissions:
-  contents: read
+  contents: write
 jobs:
   fill:
     runs-on: ubuntu-latest
@@ -17,7 +17,17 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
       - run: |
-          git fetch -q --depth 1 origin gh-pages
-          git worktree add -q site FETCH_HEAD
+          git fetch -q origin gh-pages:gh-pages && git worktree add site gh-pages
+          grep -q hPop site/index.html   # 새 화면이 먼저 올라가 있어야 함
           python -m tools.heat_fill site cache
-          cd site && git status --short | sed 's/^/CHK|/'
+          cd site && test "$(git status --short | tr -d '\n')" = "?? etf/?? snap/map.json?? snap/themes.json"
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A && git commit -qm "업종 탭 12/24 채움" && git push -q origin gh-pages
+      - uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: 실제 주소 확인
+        run: |
+          sleep 15; U=https://screener-claude.pages.dev
+          for p in snap/map.json snap/themes.json etf/2026-12-24.json charts/058610.json; do curl -sf "$U/$p?t=$GITHUB_RUN_ID" | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|', '$p', {k: len(v) for k, v in d.items() if hasattr(v, '__len__')})"; done
+          curl -sf "$U/?t=$GITHUB_RUN_ID" | grep -c hPop | sed 's/^/LIVE|화면 /'
