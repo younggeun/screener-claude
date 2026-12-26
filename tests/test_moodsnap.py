@@ -1,0 +1,63 @@
+"""시장 분위기·시장 수급·연속 매수 저장."""
+import json
+
+import pandas as pd
+
+from kis import moodsnap as M
+
+DAYS = pd.bdate_range("2026-12-15", "2026-12-24")      # 8일
+DAY = "2026-12-24"
+
+
+def df(f, p, close=None, days=DAYS):
+    n = len(days)
+    return pd.DataFrame({"close": close or [100.0 + i for i in range(n)], "foreign_amt": f, "pension_fund_amt": p, "invtrust_amt": [0.0] * n}, index=days)
+
+
+def test_run():
+    assert [M.run(v) for v in ([], [1, 0], [-1, 2, 3], [5, -1, -2], [1, 1])] == [0, 0, 2, -2, 2]
+
+
+def test_lists():
+    fr = {"A": df([-1] + [1000] * 7, [-5] * 4 + [500] * 4),
+          "B": df([10] * 8, [-1] * 8),                                     # 이어졌지만 합계 30억 안 됨
+          "C": df([9000] * 7, [9000] * 7, days=DAYS[:-1])}                 # 그날 값이 없는 종목
+    L = M.lists(fr, {"A": "에이"}, DAY)
+    assert [(x["c"], x["n"], x["run"], x["amt"]) for x in L["foreign"]] == [("A", "에이", 7, 7000)] and L["pension"] == [] == L["invtrust"]
+    assert L["foreign"][0]["chg"] == 7.0 and len(L["foreign"][0]["b"]) == 8
+    assert [(x["c"], x["f"], x["p"], x["days"]) for x in L["both"]] == [("A", 5000, 1995, 4)]
+    assert M.lists({"A": df([1000] * 8, [float("nan")] * 8)}, {}, DAY)["foreign"][0]["chg"] is None   # 자료 처음부터 계속 샀으면 시작 가격을 모름
+
+
+def mk(last=1.0):
+    return pd.DataFrame({f"{k}_amt": [1.0] * 7 + [last] for k in ("foreign", "inst", "pension", "invtrust", "securities", "indiv")}, index=DAYS)
+
+
+def test_market_skips_unpublished_day():
+    assert M.market(mk(), DAY)["d"][-1] == DAY and M.market(mk(), DAY)["w"]["inst"]["run"] == 8
+    assert M.market(mk(0.0), DAY)["d"][-1] == "2026-12-23"
+
+
+class C:
+    def market_investor(self, m, d):
+        if m == "KOSDAQ":
+            raise RuntimeError
+        return mk()
+
+    def vkospi(self, end, n):
+        return {"2026-12-24": 41.0, "2026-12-28": 99.0}
+
+    def market_funds(self, d):
+        raise RuntimeError
+
+
+def test_save_accumulates(tmp_path, monkeypatch):
+    monkeypatch.setattr(M.series, "__defaults__", (lambda p, n=1: {"2026-12-23": 14.0},))
+    (tmp_path / "mood").mkdir()
+    (tmp_path / "mood/series.json").write_text(json.dumps({"vkospi": {"d": ["2026-12-23"], "v": [40.0]}, "deposit": {"d": ["2026-12-22"], "v": [88.0]}}))
+    msg = M.save(tmp_path, C(), {"A": df([1000] * 8, [0] * 8)}, {}, DAY)
+    S = json.loads((tmp_path / "mood/series.json").read_text())
+    assert S["vkospi"] == {"d": ["2026-12-23", "2026-12-24"], "v": [40.0, 41.0]}       # 이어 붙이고, 뒷날 값은 안 넣음
+    assert S["deposit"]["v"] == [88.0] and "deposit(RuntimeError)" in msg and "KOSDAQ" in msg   # 실패하면 앞 값이 남음
+    D = json.loads((tmp_path / f"mood/{DAY}.json").read_text())
+    assert list(D["market"]) == ["KOSPI"] and D["lists"]["foreign"][0]["run"] == 8
