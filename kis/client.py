@@ -36,6 +36,8 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/inquire-investor": "FHKST01010900",
     "/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily": "FHPTJ04160001",
     "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
+    "/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market": "FHPTJ04040000",
+    "/uapi/domestic-stock/v1/quotations/mktfunds": "FHKST649100C0",
     "/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily": "FHPPG04650200",
     "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
     "/uapi/domestic-stock/v1/quotations/estimate-perform": "HHKST668300C0",
@@ -330,6 +332,29 @@ class KisClient:
             "FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": day.strftime("%Y%m%d"),
             "FID_ORG_ADJ_PRC": "", "FID_ETC_CLS_CODE": ""})
         return _frame(j.get("output2") or [], "stck_bsop_date", INVESTOR_DETAIL, drop_zero_volume=False).dropna(subset=["close"])   # 상장 전 날짜는 빈 값
+
+    def market_investor(self, market: str, day: dt.date) -> pd.DataFrame:
+        """시장 전체(KOSPI/KOSDAQ) 투자자별 순매수 금액, day 까지 최근 300거래일. 백만원."""
+        d, code = day.strftime("%Y%m%d"), INDEX_CODE[market]
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": code, "FID_INPUT_DATE_1": d,
+            "FID_INPUT_ISCD_1": {"KOSPI": "KSP", "KOSDAQ": "KSQ"}[market], "FID_INPUT_DATE_2": d, "FID_INPUT_ISCD_2": code})
+        return _frame(j.get("output") or [], "stck_bsop_date", {
+            f"{k}_amt": f"{v}_ntby_tr_pbmn" for k, v in {"foreign": "frgn", "inst": "orgn", "pension": "fund", "invtrust": "ivtr",
+                                                         "securities": "scrt", "indiv": "prsn"}.items()}, drop_zero_volume=False)
+
+    def market_funds(self, day: dt.date) -> dict:
+        """고객 예탁금·신용 잔고 최근 100일 {이름: {날짜: 조원}}. 하루쯤 늦게 나온다."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/mktfunds", {"FID_INPUT_DATE_1": day.strftime("%Y%m%d")})
+        df = _frame(j.get("output") or [], "bsop_date", {"deposit": "cust_dpmn_amt", "credit": "crdt_loan_rmnd"}, drop_zero_volume=False)
+        return {k: {str(i)[:10]: round(float(x) / 1e4, 4) for i, x in df[k].dropna().items()} for k in ("deposit", "credit")}
+
+    def vkospi(self, end: dt.date, count: int = 260) -> dict:
+        """VKOSPI 종가 {날짜: 값}. 거래량이 늘 0 이라 index_daily 로는 못 받는다."""
+        rows = self._paged("/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0503", "FID_PERIOD_DIV_CODE": "D"},
+            end - dt.timedelta(days=int(count * 1.45) + 5), end, page_size=50)
+        return {f"{r['stck_bsop_date'][:4]}-{r['stck_bsop_date'][4:6]}-{r['stck_bsop_date'][6:]}": float(r["bstp_nmix_prpr"]) for r in rows}
 
     def program_daily_raw(self, code: str, day: dt.date | None = None) -> list[dict]:
         """종목별 프로그램매매 일별 (원본 행). 필드는 selftest로 확인."""
