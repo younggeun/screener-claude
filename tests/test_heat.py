@@ -36,7 +36,7 @@ def row(e, code):
 
 def test_etf_filter():
     L = H.pick_etf([item(), item(itemname="SOL 조선레버리지"), item(etfTabCode=6), item(amonut=999), item(itemname="A 채권혼합", etfTabCode=4),
-                    item(itemname="B 커버드콜액티브"), item(itemcode="2", etfTabCode=1)])
+                    item(itemname="B 커버드콜액티브"), item(itemcode="2", etfTabCode=4), item(etfTabCode=1)])
     assert [x["itemcode"] for x in L] == ["1", "2"]
 
 
@@ -64,6 +64,13 @@ def test_etf_groups_similar_and_flow():
     e = H.etf(L, D, info, {"a": up, "b": up, "c": up, "d": dn, "u": up})
     assert e["flow"] == "2026-12-23" and row(e, "a")["in1w"] == -1 and row(e, "a")["hold"] == [["x", "x", 50.0], ["y", "y", 30.0]]
     assert {c: row(e, c)["rep"] for c in "abcdu"} == {"a": "a", "b": "a", "c": "c", "d": None, "u": "u"}   # 내려가는 것·다른 갈래는 안 묶음
+
+
+def test_etf_same_index_grouped():
+    n = {"a": ("미국S&P500", "S&P 500"), "b": ("미국S&P500 TR", "S&P 500 Total Return Index"), "c": ("미국S&P500액티브", "S&P 500"), "d": ("미국나스닥100", "NASDAQ-100 Total Return Index"),
+         "e": ("미국S&P500모멘텀", "S&P500 모멘텀 지수"), "f": ("모름", None), "g": ("모름2", None), "h": ("나스닥100", "NASDAQ 100")}
+    e = H.etf([item(itemcode=c, itemname=x[0], etfTabCode=4, amonut=9000 - i) for i, (c, x) in enumerate(n.items())], D, {c: {"etfBaseIndex": x[1]} for c, x in n.items()}, {})
+    assert "".join(row(e, c)["all"] for c in "abcdefgh") == "aacdefgd" and row(e, "a")["rep"] is None
 
 
 def test_run_steps_are_independent(tmp_path, monkeypatch):

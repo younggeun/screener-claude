@@ -3,7 +3,7 @@
   snap/map.json     {g: [업종], c: {코드: [업종 번호(-1 없음), 시총 억, 0 코스피 | 1 코스닥]}}
   snap/themes.json  {t: [[이름, [코드…]]]}  네이버 테마 + 네이버에 없는 한투 테마(KIS_THEMES). 우리 범위 종목이 10개 이상인 것만, 캐시 7일.
   etf/날짜.json      {date, flow(순유입 기준일), k: [칸 이름], e: [[칸…]]}  거래대금 10억 이상, 레버리지·인버스·채권·금리형·커버드콜 제외.
-    ok 1 = 종가 > 50일선 이고 20일선 > 50일선 (0 아님, null 60봉 미만). rep = 비슷한 ETF 중 대표의 코드 (담긴 상위 종목 비중이 절반 이상 겹치면
+    ok 1 = 종가 > 50일선 이고 20일선 > 50일선 (0 아님, null 60봉 미만). rep = 비슷한 ETF 중 대표의 코드 (오르는 것끼리), all = 전체에서의 대표 (같은 지수거나 담긴 상위 종목 비중이 절반 이상 겹치면
     한 묶음, 거래대금 큰 것이 대표). 담긴 종목·순유입은 네이버 값이고 순유입은 하루 늦다. 수익을 시험한 기준이 아니라 추려 보는 용도.
 ETF 시세는 네이버의 '지금' 값이라 그날 저녁에만 저장한다 (지난 날짜로 다시 돌리면 건너뜀).
 """
@@ -25,11 +25,11 @@ THEMES = "https://m.stock.naver.com/api/stocks/theme"
 KIS = "https://new.real.download.dws.co.kr/common/master/theme_code.mst.zip"     # 한투 공개 파일 (로그인·토큰 없음)
 KIS_THEMES = ("유리기판", "광통신", "3D낸드", "LNG", "바이오시밀러", "반도체재료", "탈모")   # 나머지는 네이버와 겹치거나 오래된 테마
 ETF = "https://finance.naver.com/api/sise/etfItemList.nhn"
-ETF_KIND = {1: "idx", 2: "kr", 4: "us"}      # 3 레버리지·인버스, 5 원자재, 6 채권, 7 기타는 뺌
+ETF_KIND = {2: "kr", 4: "us"}      # 1 국내 지수(거의 다 코스피200), 3 레버리지·인버스, 5 원자재, 6 채권, 7 기타는 뺌
 ETF_BAD = re.compile("레버리지|인버스|2X|채권|금리|머니마켓|혼합|국채|회사채|단기채|미국채|커버드콜")
 ETF_MIN = 1000                               # 거래대금 백만원 = 10억
 SAME = .5                                    # 담긴 종목이 이만큼 겹치면 비슷한 ETF
-ETF_K = ("code", "name", "kind", "close", "chg", "value", "mcap", "r1w", "r1m", "r3m", "ok", "rep", "in1d", "in1w", "in1m", "hold", "line")
+ETF_K = ("code", "name", "kind", "close", "chg", "value", "mcap", "r1w", "r1m", "r3m", "ok", "rep", "all", "in1d", "in1w", "in1m", "hold", "line")
 MIN_N = 10                                   # 적은 테마는 한 종목이 평균을 끌고 감
 DAYS = 7
 
@@ -151,12 +151,19 @@ def overlap(a: list, b: list) -> float:
     return sum(min(v, y[k]) for k, v in x.items() if k in y) / s if s else 0.
 
 
-def group(rows: list[dict]) -> None:
-    """추세가 살아 있는 것끼리, 같은 갈래 안에서 비슷한 ETF 를 묶어 rep 를 채움."""
+def base(a: dict, name: str) -> str:
+    """따라가는 지수 이름을 맞춰 적기 (S&P 500 = S&P 500 Total Return Index). 액티브는 지수와 다르게 담으므로 빈 값."""
+    if "액티브" in name:
+        return ""
+    return re.sub(r"TOTALRETURN|PRICERETURN|INDEX|시장가격|지수|\(\w*\)|[\s\-]", "", (a.get("etfBaseIndex") or "").upper().replace(" ", ""))
+
+
+def group(rows: list[dict], key: str) -> None:
+    """같은 갈래에서 지수가 같거나 담긴 종목이 많이 겹치는 ETF 를 묶어 key 칸에 대표(거래대금 큰 것) 코드를 채움."""
     reps: list[dict] = []
-    for x in sorted((x for x in rows if x["ok"]), key=lambda x: -x["value"]):
-        g = next((g for g in reps if g["kind"] == x["kind"] and overlap(g["hold"], x["hold"]) >= SAME), None)
-        x["rep"] = (g or x)["code"]
+    for x in sorted(rows, key=lambda x: -x["value"]):
+        g = next((g for g in reps if g["kind"] == x["kind"] and (x["base"] and x["base"] == g["base"] or overlap(g["hold"], x["hold"]) >= SAME)), None)
+        x[key] = (g or x)["code"]
         if g is None:
             reps.append(x)
 
@@ -168,9 +175,10 @@ def etf(items: list[dict], date: str, info: dict, bars: dict) -> dict:
         n = a.get("cumulativeNetInflowList") or {}
         days += [n["referenceDate"]] if n.get("referenceDate") else []
         rows.append(dict.fromkeys(ETF_K) | {"code": c, "name": x["itemname"], "kind": ETF_KIND[x["etfTabCode"]], "close": x["nowVal"], "chg": x["changeRate"],
-                    "value": round(x["amonut"] / 100, 1), "mcap": x.get("marketSum"), "hold": holdings(a), "line": []}
+                    "value": round(x["amonut"] / 100, 1), "mcap": x.get("marketSum"), "hold": holdings(a), "base": base(a, x["itemname"]), "line": []}
                     | {f"in{k}": won(n.get(f"cumulativeNetInflow{k}")) for k in ("1d", "1w", "1m")} | trend(bars.get(c), date))
-    group(rows)
+    group([x for x in rows if x["ok"]], "rep")
+    group(rows, "all")
     return {"date": date, "flow": max(days).replace(".", "-") if days else None, "k": list(ETF_K), "e": [[r[k] for k in ETF_K] for r in rows]}
 
 
