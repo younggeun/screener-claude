@@ -40,6 +40,11 @@ def test_new_high_low_strict_and_one_year():
     assert codes(m, "high") == ["A"] and codes(m, "low") == ["C"]
 
 
+def test_new_low_keeps_quiet_stock():
+    m = build(A=bars((10100, 9799, 10000, 2e4)), B=bars((10100, 9799, 10000, 9e3)))
+    assert codes(m, "low") == ["A"]                    # 2억은 남고 0.9억은 빠짐
+
+
 def test_halt_zero_low_ignored_and_no_trade_today():
     a = bars((10100, 9799, 10000, 2e5))
     a.iloc[-50, 2] = 0

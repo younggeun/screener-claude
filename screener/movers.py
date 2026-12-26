@@ -1,6 +1,6 @@
 """시장 탭의 순위: 급등주 · 거래대금 급증 · 신고가 · 신저가. 그날 무엇이 움직였는지 보여 주기만 하고 픽·관심·흐름과 무관하다.
 
-모두 그날 거래대금 10억 이상(급증은 50억)만. 급등주·급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수.
+그날 거래대금이 급등주 10억, 급증 50억, 신고가·신저가 1억 이상인 것만 (신저가는 거래가 마른 종목이 많아 10억이면 거의 안 남음). 급등주·급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import pandas as pd
 UP, UP_TOP = 10., 20                     # 급등주: 전일 대비 % · 많이 오른 순, 같으면 시총 큰 순
 VAL_X, VAL_MIN, VAL_TOP = 3., 50., 20    # 거래대금 급증: 앞선 20일 평균의 몇 배 · 억 · 배수 큰 순
 YEAR, NEW_TOP = 252, 10                  # 신고가·신저가: 오늘까지 252일 · 장중 고가/저가가 앞선 값을 넘음 · 시총 큰 순
-MIN = 10.                                # 억
+MIN, NEW_MIN = 10., 1.                   # 억: 급등주 · 신고가·신저가
 KEYS = ("code", "name", "group", "close", "chg", "value", "x", "mcap")
 
 
@@ -36,10 +36,10 @@ def build(live: dict, meta: dict, date: str, groups: dict) -> dict:
     rows = []
     for code, d in live.items():
         r = row(d, date)
-        if r and r["value"] >= MIN:
+        if r and r["value"] >= NEW_MIN:
             rows.append({"code": code, "name": meta[code]["name"], "group": groups.get(code, ""), "mcap": meta[code].get("mcap_eok"), **r})
     by = lambda k: lambda r: (-(r[k] or 0), r["code"])  # noqa: E731
-    up = sorted((r for r in rows if r["chg"] >= UP), key=lambda r: (-round(r["chg"], 1), *by("mcap")(r)))   # 화면에 보이는 소수 첫째 자리로 비교
+    up = sorted((r for r in rows if r["chg"] >= UP and r["value"] >= MIN), key=lambda r: (-round(r["chg"], 1), *by("mcap")(r)))   # 화면에 보이는 소수 첫째 자리로 비교
     val = sorted((r for r in rows if r["x"] and r["x"] >= VAL_X and r["value"] >= VAL_MIN), key=by("x"))
     high, low = (sorted((r for r in rows if r[k]), key=by("mcap")) for k in ("high", "low"))
     rise = [r for r in val if r["chg"] > 0]
