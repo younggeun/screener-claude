@@ -85,3 +85,21 @@ def test_daily_fetches_only_missing(tmp_path, monkeypatch):
     B = json.loads((tmp_path / "mood/own.json").read_text())
     assert B["date"] == DAY and B["c"]["B"][1] == [-1] * 4 + [500] * 4
     assert M.own({"A": df([1000] * 8, [1] * 8).drop(columns=["pension_fund_amt"])}, ["A"], DAY) == ({}, {})   # 세부 주체를 못 받은 종목은 뺀다
+
+
+def test_telegram_lines():
+    from kis import brief
+    v = lambda x, r: {"v": [1, x], "run": r}  # noqa: E731
+    mood = {"market": {"KOSPI": {"d": ["2026-12-23", DAY], "w": {"foreign": v(-398700, -1), "inst": v(1556441, 9), "pension": v(118900, 1)}},
+                       "KOSDAQ": {"d": ["2026-12-22", "2026-12-23"], "w": {"foreign": v(4000, 1), "inst": v(-4800, -3), "pension": v(0, 0)}}},
+            "own": {"A": [0, 4, 0, 1], "B": [0, 10, 0, 0], "Z": [9, 9, 9, 1]}}
+    S = {"vkospi": {"d": ["2026-12-23", DAY, "2026-12-28"], "v": [41.59, 41.0, 99.0]}, "vix": {"d": ["2026-12-22", "2026-12-23"], "v": [15.0, 16.0]}}
+    L = brief.mood_lines(mood, S, DAY)
+    assert L[2] == "• 코스피 외국인 −3,987억 · 기관 +1.6조(9일째) · 연기금 +1,189억"
+    assert L[3].startswith("• 코스닥 (12/23) ") and "기관 −48억(3일째)" in L[3] and "연기금 0억" in L[3]
+    assert L[4] == "• VKOSPI 41.0 (−1.4%) · VIX 16.0 (+6.7%) (12/23)"
+    rep = {"date": DAY, "picks": [], "regime": {}, "wide": [{"code": c, "name": n, "st": "지지 중", "new": False, "change_pct": 1.0} for c, n in (("A", "가&나"), ("B", "비"), ("C", "씨"))]}
+    assert brief.own_lines(rep, mood) == ["• 연기금 매수 2: 비 10일째, 가&amp;나 4일째", "• 외국인+연기금 1: 가&amp;나"]
+    t = brief.telegram_text(rep, None, "", None, mood, S)
+    assert "수급·변동성" in t and "비 10일째" in t
+    assert brief.mood_lines(None, None, DAY) == [] == brief.own_lines(rep, None) and "수급·변동성" not in brief.telegram_text(rep, None)

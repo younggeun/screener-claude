@@ -135,7 +135,17 @@ def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
         grp = json.loads((site / "groups" / f"{d}.json").read_text())
     except (OSError, ValueError):
         grp = None
-    text = telegram_text(rep, sec, SITE_URL, grp)
+    extra = {}
+    for k, p in (("mood", f"mood/{d}.json"), ("series", "mood/series.json")):   # 시장 수급·변동성. 없으면 그 줄만 빠진다
+        try:
+            extra[k] = json.loads((site / p).read_text())
+        except (OSError, ValueError):
+            pass
+    try:
+        text = telegram_text(rep, sec, SITE_URL, grp, **extra)
+    except Exception as e:  # noqa: BLE001  새로 넣은 수급 줄 때문에 요약이 통째로 안 가는 일이 없게
+        print(f"[telegram] 수급 줄 빼고 보냄: {type(e).__name__}")
+        text = telegram_text(rep, sec, SITE_URL, grp)
     ok = send(_test_mark(text) if test else text, html=True)
     print(f"[telegram] {d} 스캔 요약 {'보냄' if ok else '실패'}")
     return 0

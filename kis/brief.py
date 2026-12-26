@@ -134,6 +134,43 @@ def past_lines(rep: dict) -> list[str]:
     return out
 
 
+def _amt(v: float) -> str:
+    """백만원 → +1.6조 / −3,987억."""
+    a, s = abs(v) / 100, "+" if v > 0 else "−" if v < 0 else ""
+    return s + (f"{a / 1e4:.1f}조" if a >= 1e4 else f"{a:,.0f}억")
+
+
+def mood_lines(mood: dict | None, series: dict | None, d: str) -> list[str]:
+    """시장 전체 수급과 변동성 (kis/moodsnap.py 가 저장한 값). 그날 값이 아니면 날짜를 붙인다."""
+    late = lambda x: "" if x == d else f" ({int(x[5:7])}/{int(x[8:10])})"  # noqa: E731
+    out = []
+    for m, v in ((mood or {}).get("market") or {}).items():
+        w = v["w"]
+        out.append(f"• {MKT.get(m, m)}{late(v['d'][-1])} " + " · ".join(
+            f"{t} {_amt(w[k]['v'][-1])}" + (f"({abs(w[k]['run'])}일째)" if abs(w[k]["run"]) >= 3 else "")
+            for k, t in (("foreign", "외국인"), ("inst", "기관"), ("pension", "연기금"))))
+    vs = []
+    for k, t in (("vkospi", "VKOSPI"), ("vix", "VIX")):
+        s = (series or {}).get(k) or {}
+        z = [(a, b) for a, b in zip(s.get("d") or [], s.get("v") or []) if a <= d]
+        if len(z) > 1:
+            vs.append(f"{t} {z[-1][1]:.1f} ({(z[-1][1] / z[-2][1] - 1) * 100:+.1f}%)".replace("(-", "(−") + late(z[-1][0]))
+    if vs:
+        out.append("• " + " · ".join(vs))
+    return ["", _b("💰 수급·변동성"), *out] if out else []
+
+
+def own_lines(rep: dict, mood: dict | None) -> list[str]:
+    """흐름 종목 중 연기금이 이어 사는 것, 외국인과 연기금이 같이 산 것."""
+    own = (mood or {}).get("own") or {}
+    xs = [(x["name"], own[x["code"]]) for x in rep.get("wide") or [] if x["code"] in own]
+    p = sorted((x for x in xs if x[1][1]), key=lambda x: -x[1][1])
+    b = [x for x in xs if x[1][3]]
+    more = lambda z: f" 외 {len(z) - 6}" if len(z) > 6 else ""  # noqa: E731
+    return ([f"• 연기금 매수 {len(p)}: " + ", ".join(f"{_e(n)} {o[1]}일째" for n, o in p[:6]) + more(p)] if p else []) + (
+        [f"• 외국인+연기금 {len(b)}: " + ", ".join(_e(n) for n, _ in b[:6]) + more(b)] if b else [])
+
+
 def flow_lines(rep: dict) -> list[str]:
     """흐름 (screener/wide.py): 몇 종목인지 + 오늘 돌파·뚫기 직전·새로 들어온 것의 이름 (직접 골라 보는 목록)."""
     xs = rep.get("wide") or []
@@ -148,7 +185,8 @@ def flow_lines(rep: dict) -> list[str]:
     return out
 
 
-def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None) -> str:
+def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None,
+                  mood: dict | None = None, series: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
     wd = "월화수목금토일"
@@ -171,6 +209,7 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
     pw = pullback_waits(rep)
     lines.append(f"{_b('돌파')} {len(bo) or '없음'} · {_b('픽')} {len(pk) or '없음'}"
                  + (f" · {_b('눌림 대기')} {len(pw)}" if pw else ""))
+    lines += mood_lines(mood, series, d)
 
     if bo:
         lines += ["", _b(f"🚀 오늘 돌파 {len(bo)}종목")]
@@ -214,7 +253,8 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
                 lines.append("   " + " · ".join(extra))
 
     lines += past_lines(rep)
-    lines += flow_lines(rep)
+    fl = flow_lines(rep)
+    lines += fl + (own_lines(rep, mood) if fl else [])
 
     if pw:
         lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]
