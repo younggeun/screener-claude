@@ -554,6 +554,12 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[movers] {mv['n']}")
     except Exception as e:  # noqa: BLE001
         print(f"[movers] 건너뜀: {e!r}")
+    try:  # 업종 탭: 히트맵·테마·ETF (픽·흐름과 무관)
+        from . import groups as G2, heat
+        gm = G2.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
+        heat.run(out, cache.parent, report["date"], live, meta, {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, f"{datetime.now(KST):%Y-%m-%d}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[heat] 건너뜀: {e!r}")
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
