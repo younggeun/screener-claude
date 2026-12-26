@@ -1,0 +1,21 @@
+# 일회용: ETF 자료 확인 (읽기만)
+name: time-probe
+on:
+  push: { branches: [time-probe], paths: [".github/workflows/time-probe.yml"] }
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - run: |
+          python -m tools.time_probe
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -f probe && git commit -qm "ETF 자료" && git push -q origin HEAD:time-probe
