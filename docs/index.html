@@ -256,6 +256,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .hmg{position:absolute;height:18px;border:0;padding:0 2px;background:none;color:#DCE2EA;font-family:inherit;font-size:11.5px;line-height:17px;display:flex;gap:4px;align-items:center;cursor:pointer;overflow:hidden;white-space:nowrap}.hmg b{font-weight:500;letter-spacing:-.02em}.hmg span{font-weight:400;letter-spacing:-.01em}.hmg .up{color:#FF7683}.hmg .dn{color:#6FA8FF}
 .hml{display:flex;flex-direction:column}.hml button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;border:0;border-top:1px solid var(--wash);background:none;color:var(--ink);font:inherit;text-align:left;padding:12px 16px;cursor:pointer}.hml button:first-child{border:0}.hml b{font-size:15px;font-weight:600}.hml small{color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hml em{font-style:normal;font-size:12.5px;color:var(--mute);text-align:right;white-space:nowrap}.hml button:has(em){grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}.hmt .ek.small{max-width:none}a.etf{color:inherit;text-decoration:none;grid-template-columns:22px minmax(0,1fr) auto}a.etf .name{font-size:15px}
 .hml span{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.dst{display:grid;grid-template-columns:repeat(4,1fr);background:var(--wash);border-radius:12px;padding:10px 4px;margin:12px 0 4px}.dst div{text-align:center;min-width:0}.dst div+div{border-left:1px solid var(--rule)}.dst small{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}.dst b{font-size:14.5px;font-weight:600;white-space:nowrap}.dh .r{text-align:right}
 .hmh{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}.hmh button{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:6px 6px 6px 0;cursor:pointer;white-space:nowrap}.hmh b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmh span{font-weight:600;white-space:nowrap}.hmh em{font-style:normal;font-size:12.5px;color:var(--mute);margin-left:auto;white-space:nowrap}
 .mkbar{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:4px 16px}.mkbar::-webkit-scrollbar{display:none}.mkbar button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font:inherit;font-size:13px;letter-spacing:-.02em;font-weight:600;padding:8px 10px;cursor:pointer}.mkbar [aria-selected=true]{background:var(--ink);color:var(--surface)}
 .mvn{display:flex;align-items:baseline;gap:10px;margin:14px 2px 2px}.mvn b{font-size:20px;font-weight:700}.mvn span{font-size:14px;color:var(--mute)}
@@ -1221,7 +1222,7 @@ const hpSeg=()=>`<div class="seg small" role="tablist" aria-label="기간">${Obj
 const sSel=(a,cur,o)=>`<label class="sortsel"><select ${a} aria-label="정렬">${Object.entries(o).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
 /* 테마: snap/themes.json {t:[[이름,[코드…]]]} (네이버 테마 + 네이버에 없는 한투 테마). 테마 등락 = 종목 등락 단순 평균 */
 let THM,ht=null,ts='up';
-function themeView(){const d=CUR;
+function themeView(){const d=CUR;if(GMAP==null)mapLoad().then(()=>{if(tab==='group')render()});
   if(THM===undefined){THM=null;j('snap/themes.json').then(x=>{THM=x}).catch(()=>{THM=false}).then(()=>{if(tab==='group')render()})}
   const sn=hSnap();if(THM===null||sn===null)return '<div class="skel"></div>';if(!THM||!sn)return empty(`${md(d)} 테마 기록이 없어요`,'전 종목 기록이 있는 날부터 볼 수 있어요.');
   const L=THM.t.map(([n,C],i)=>{const S=C.map(c=>({c,x:sn.c[c],g:hChg(c)})).filter(q=>q.x&&q.g!=null).sort((a,b)=>b.g-a.g);return{i,n,S,g:S.length?S.reduce((a,b)=>a+b.g,0)/S.length:null,up:S.filter(q=>q.g>0).length}}).filter(x=>x.S.length>9);
@@ -1239,8 +1240,10 @@ function etfView(){const d=CUR,E=EF[d];if(E===undefined){EF[d]=null;j(`etf/${d}.
   return `<div class="hmt"><div class="seg small ek" role="tablist" aria-label="ETF 갈래">${Object.entries(EK).map(([q,t])=>`<button role="tab" data-ek="${q}" aria-selected="${q===ek}">${t}</button>`).join('')}</div></div>
   <div class="hmt"><p class="lead" style="margin:0">거래대금 10억↑ · ${A.length}개${A.length>20?' 중 20개':''}</p>${sSel('data-es',es,{up:'많이 오른 순',dn:'많이 내린 순',val:'거래대금 순',m3:'3개월 수익률 순'})}</div>
   <div class="list rows">${L.map((x,i)=>`<a class="row frow mv etf" href="https://younggeun.github.io/Chart/stock/#${x[0]}" target="_blank" rel="noopener"><div class="rk">${i+1}</div><div><div class="name">${esc(x[1])}</div><div class="sub">${dots('거래대금 '+big(x[5]),x[6]==null?'':'3개월 '+pct(x[6],1))}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></a>`).join('')}</div>`}
+/* 전 종목 업종·시총 (히트맵, 테마, 상세 창) */
+let GMP;const mapLoad=()=>GMP||(GMP=j('snap/map.json').then(x=>{GMAP=x}).catch(()=>{GMAP=false}));
 function heatView(){const d=CUR;
-  if(GMAP===undefined){GMAP=null;j('snap/map.json').then(x=>{GMAP=x}).catch(()=>{GMAP=false}).then(()=>{if(tab==='group')render()})}
+  if(GMAP==null)mapLoad().then(()=>{if(tab==='group')render()});
   const sn=hSnap();if(GMAP===null||sn===null)return '<div class="skel" style="height:420px"></div>';
   if(!GMAP||!SN[d])return empty(`${md(d)} 히트맵이 없어요`,'전 종목 기록이 있는 날부터 볼 수 있어요.');
   const by={};Object.entries(SN[d].c).forEach(([c,x])=>{const m=GMAP.c[c];if(!m||m[0]<0||!m[1]||hm!=='all'&&m[2]!==(hm==='kq'?1:0))return;(by[m[0]]=by[m[0]]||[]).push({c,n:x[0],cap:m[1],px:x[1],g:hChg(c)})});
@@ -1316,12 +1319,13 @@ async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidd
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div><div class="skel" style="height:120px;margin-top:12px"></div>`;
   bindDet();
   if(SN[CUR]===undefined){SN[CUR]=null;j(`snap/${CUR}.json`).then(x=>{SN[CUR]=x}).catch(()=>{SN[CUR]=false})}
-  await dtLoad();if(DOPEN!==code)return;const o=dtRow(code);
+  await Promise.all([dtLoad(),mapLoad()]);if(DOPEN!==code)return;const o=dtRow(code),mp=GMAP&&GMAP.c[code];
   if(!o){sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
     ${empty(DT===false?'근거 숫자가 아직 없어요':'이 종목 숫자가 없어요',DT===false?'전 종목 근거는 다음 스캔(평일 저녁 7시쯤) 뒤부터 나와요.':'스캔 대상(거래대금·상장 기간)에서 빠진 종목이에요.')}`;bindDet();return}
   const s={...detFrom(o),code,name,...scanSt(code)};
-  sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${star(s,s.st||'',DT.date)}</div><div class="sub">${dots(code,'RS '+(o.rs??'-'),'템플릿 '+s.tt+'/8')}</div></div>
+  sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${star(s,s.st||'',DT.date)}</div><div class="sub">${dots(code,mp&&mp[0]>=0?esc(hn(GMAP.g[mp[0]])):'','RS '+(o.rs??'-'))}</div></div>
     <div class="r"><b>${f(o.close)}</b><br><span class="${o.chg>0?'up':o.chg<0?'dn':''}">${pct(o.chg)}</span></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
+   <div class="dst">${[['시총',mp&&mp[1]?big(mp[1]):'-',''],['거래대금',big(o.value_eok),''],['1개월',pct(o.r1m,1),updn(o.r1m)],['3개월',pct(o.r3m,1),updn(o.r3m)]].map(([l,v,c])=>`<div><small>${l}</small><b class="${c}">${v}</b></div>`).join('')}</div>
    ${detBody(s)}<p class="note">${md(DT.date)} 종가 기준${CUR!==DT.date?' (보고 있는 날짜와 달라요)':''}</p>`;
   bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code)}
 /* 근거 창 차트: Cloudflare 배포에만 있는 종목별 캔들 파일(charts/CODE.json, 120봉) → 없으면 60일 종가 선 */
