@@ -126,6 +126,20 @@ class KisClient:
             return True
         return False
 
+    def _issue(self) -> requests.Response:
+        """토큰 발급 POST. 서버에 연결조차 안 된 때만(발급 안 됨이 확실) 쉬었다 다시: 해외 서버에서 가끔 그렇다 (2026-12-26 두 번)."""
+        for wait in (5, 15, 30, None):
+            try:
+                return self.session.post(
+                    self.base + TOKEN_PATH,
+                    json={"grant_type": "client_credentials", "appkey": self._appkey, "appsecret": self._secret},
+                    headers={"content-type": "application/json; charset=utf-8"}, timeout=(10, 20))
+            except requests.exceptions.ConnectTimeout:
+                if wait is None:
+                    raise KisError(TOKEN_PATH, None, "ConnectTimeout", "network") from None
+                time.sleep(wait)
+        raise AssertionError                                       # 여기까지 오지 않음
+
     def token(self, force: bool = False) -> str:
         with self._token_lock:
             if not force and self._token and self._token_exp - time.time() > 600:
@@ -143,10 +157,7 @@ class KisClient:
                     if wait > 0:
                         time.sleep(wait)
                     self._last_issue = time.monotonic()
-                    r = self.session.post(
-                        self.base + TOKEN_PATH,
-                        json={"grant_type": "client_credentials", "appkey": self._appkey, "appsecret": self._secret},
-                        headers={"content-type": "application/json; charset=utf-8"}, timeout=(10, 20))
+                    r = self._issue()
                     j = _json(r)
                     if r.status_code == 200 and "access_token" in j:
                         break

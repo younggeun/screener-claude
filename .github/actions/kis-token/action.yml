@@ -1,0 +1,29 @@
+# 한투 토큰(24시간 유효) 이어 쓰기. 작업마다 새로 발급받지 않게, 토큰 파일을 앱 시크릿으로 암호화해 Actions 캐시에 둔다.
+# 공개 저장소라 캐시에는 암호문만 들어간다. 시크릿 없이는 못 풀고, 못 풀거나 3시간 안에 끝날 토큰이면 평소처럼 새로 발급.
+#   한투를 부르기 전: uses ./.github/actions/kis-token  with { mode: open, secret: KIS_APP_SECRET }
+#   다 부른 뒤:       같은 것을 mode: seal, if: always() 로 (새로 발급했을 때만 저장)
+# main 이 저장한 것은 모든 브랜치가 쓸 수 있고, 브랜치가 저장한 것은 그 브랜치만 쓴다 (GitHub 캐시 규칙).
+name: kis-token
+inputs:
+  mode: { required: true }
+  secret: { required: true }
+runs:
+  using: composite
+  steps:
+    - if: inputs.mode == 'open'
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/kis-token.enc
+        key: kis-token-none-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: kis-token-
+    - id: run
+      shell: bash
+      env: { KIS_APP_SECRET: "${{ inputs.secret }}" }
+      run: bash "$GITHUB_ACTION_PATH/token.sh" "${{ inputs.mode }}" "$RUNNER_TEMP/kis-token.enc" "$RUNNER_TEMP/kis" || echo "[토큰] 이어 쓰기 실패 → 새로 발급하는 평소 방식으로"
+    - if: inputs.mode == 'seal' && steps.run.outputs.save == 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/kis-token.enc
+        key: kis-token-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
