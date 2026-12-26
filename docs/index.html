@@ -1133,15 +1133,14 @@ function drawCandle(el,c,T,L,p){
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
 /* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
-const MVK={flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow',mrise=false;
+const MVK={flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
 const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${mk==='flow'?flowView():moverView()}`;
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
-  const top=mk==='up'||mk==='val'?20:10,ri=mk==='val'&&mrise,L=M[mk].filter(x=>!ri||x[4]>0).slice(0,top),n=M.n[ri?'rise':mk];
+  const top=mk==='up'||mk==='val'?20:10,L=M[mk].slice(0,top),n=M.n[mk];
   const why={up:'10%↑ · 거래대금 10억↑ · 많이 오른 순',val:'20일 평균 3배↑ · 50억↑ · 많이 늘어난 순',high:'52주 기준 · 거래대금 1억↑ · 시총 큰 순',low:'52주 기준 · 거래대금 1억↑ · 시총 큰 순'}[mk];
-  return `${mk==='val'?`<div class="fctl"><div class="seg small" role="tablist" aria-label="등락">${[[0,'전체'],[1,'오른 것만']].map(([v,t])=>`<button role="tab" data-mr="${v}" aria-selected="${!!v===mrise}">${t}</button>`).join('')}</div></div>`:''}
-  ${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
+  return `${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
   <p class="lead">${why}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
   ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
@@ -1405,7 +1404,6 @@ function render(){
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
-  document.querySelectorAll('[data-mr]').forEach(b=>b.onclick=()=>{mrise=b.dataset.mr==='1';render()});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});

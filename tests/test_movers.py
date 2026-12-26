@@ -28,10 +28,10 @@ def test_up_and_value_floor():
     assert m["up"][0] == ["A", "A", "반도체", 11000, 10.0, 22.0, 2.2, 500]
 
 
-def test_value_surge_rise_only_and_floor():
+def test_value_surge_and_floor():
     m = build(A=bars((10100, 9900, 10050, 6e5)), B=bars((10100, 9000, 9500, 9e5)), C=bars((10100, 9900, 10050, 2.9e5)),
               E=bars((10100, 9900, 10050, 4e5)))
-    assert codes(m, "val") == ["B", "A"] and m["n"]["val"] == 2 and m["n"]["rise"] == 1    # E 는 4배지만 50억 미만
+    assert codes(m, "val") == ["B", "A"] and m["n"]["val"] == 2    # E 는 4배지만 50억 미만
 
 
 def test_new_high_low_strict_and_one_year():

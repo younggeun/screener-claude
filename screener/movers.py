@@ -48,14 +48,12 @@ def build(live: dict, meta: dict, date: str, groups: dict) -> dict:
     up = sorted((r for r in rows if r["chg"] >= UP and r["value"] >= MIN), key=lambda r: (-round(r["chg"], 1), *by("mcap")(r)))   # 화면에 보이는 소수 첫째 자리로 비교
     val = sorted((r for r in rows if r["x"] and r["x"] >= VAL_X and r["value"] >= VAL_MIN), key=by("x"))
     high, low = (sorted((r for r in rows if r[k]), key=by("mcap")) for k in ("high", "low"))
-    rise = [r for r in val if r["chg"] > 0]
-    keep = {r["code"] for r in val[:VAL_TOP] + rise[:VAL_TOP]}   # 사이트의 '오른 것만'도 20개까지 채우게
     pack = lambda rs: [[r["code"], r["name"], r["group"], round(r["close"], 2), round(r["chg"], 2), round(r["value"], 1),  # noqa: E731
                         round(r["x"], 1) if r["x"] else None, r["mcap"]] for r in rs]
-    return {"date": date, "k": list(KEYS), "n": {"up": len(up), "val": len(val), "rise": len(rise), "high": len(high), "low": len(low),
+    return {"date": date, "k": list(KEYS), "n": {"up": len(up), "val": len(val), "high": len(high), "low": len(low),
                                                    "high_all": tot["high"], "low_all": tot["low"],
                                                    "high_prev": was["high"], "low_prev": was["low"]},
-            "up": pack(up[:UP_TOP]), "val": pack([r for r in val if r["code"] in keep]), "high": pack(high[:NEW_TOP]), "low": pack(low[:NEW_TOP])}
+            "up": pack(up[:UP_TOP]), "val": pack(val[:VAL_TOP]), "high": pack(high[:NEW_TOP]), "low": pack(low[:NEW_TOP])}
 
 
 def write(out: Path, m: dict) -> None:
