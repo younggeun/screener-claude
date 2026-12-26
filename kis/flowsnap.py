@@ -249,6 +249,13 @@ def main(argv=None) -> int:
     (d / "dates.json").write_text(json.dumps(ds))
     print(f"[flowsnap] {today} 저장: {sum(len(v) for v in lists.values())}행, 확정 {n_ok}종목·가집계 {n_est}종목, 오류 {len(errors)}"
           + (f", 5일 누적 {cum['from']}~{cum['to']} " + ", ".join(f"{k} {len(v)}" for k, v in cum["lists"].items()) if cum else ""))
+    try:                                                    # 분위기·시장 수급·연속 매수. 위에서 받은 종목별 확정치를 그대로 씀
+        from . import moodsnap
+        names = {k: v[0] for m in merged(candidates(out, today, lists), wide(out)).values() for k, v in m.items()}
+        names.update({r["code"]: r.get("name") for L in lists.values() for r in L if r.get("code")})
+        print(moodsnap.save(out, c.c, c.got, names, today))
+    except Exception as e:  # noqa: BLE001  실패해도 수급 순위는 이미 저장됨
+        print(f"[moodsnap] 실패: {type(e).__name__}: {e}")
     return 0
 
 
