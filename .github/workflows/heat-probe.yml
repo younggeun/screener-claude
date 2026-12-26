@@ -17,7 +17,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
       - run: |
-          python -m tools.heat_probe cache/ohlcv-krx.pkl.gz probe
+          python -m tools.kis_master
           git config user.name "claude-screener-bot"
           git config user.email "claude-screener-bot@users.noreply.github.com"
           git add -f probe && git commit -qm "예시 데이터" && git push -q origin HEAD:heatmap-data
