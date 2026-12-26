@@ -1,4 +1,7 @@
-"""장 마감 후 외국인·기관 순매수/순매도 상위(가집계)를 날짜별 JSON으로 저장.
+"""장 마감 후 외국인·기관 순매수/순매도 상위를 날짜별 JSON으로 저장.
+
+순위 API 는 장중 가집계뿐이라 방향이 반대로 나오기도 한다 (12/24 현대차 외국인 +286억 → 확정 −46억).
+그래서 가집계 상위에 든 종목을 종목별 투자자 매매(확정치)로 다시 받아 금액·순위를 새로 매긴다 (finalize).
 
   python -m kis.flowsnap --out site      → site/flows/YYYY-MM-DD.json, site/flows/dates.json
 스캔 결과(site/dates.json)의 최신 날짜가 오늘(KST)일 때만 저장한다 (휴장일·늦은 실행 방지).
@@ -52,6 +55,73 @@ def candidates(out: Path, today: str, lists: dict) -> dict:
                         name, n = cand[m].get(r["code"], (r.get("name"), 0))
                         cand[m][r["code"]] = (name, n + 1)
     return cand
+
+
+TOP = 30
+PART = ("invtrust_amt", "pension_fund_amt", "insurance_amt", "bank_amt", "corp_amt")   # 가집계에만 있는 세부 주체
+
+
+def finalize(c, lists: dict, day: str, cand: dict | None = None) -> tuple[dict, int, int]:
+    """가집계 순위 → 확정치 순위. (새 lists, 확정 종목 수, 확정치를 못 받아 가집계로 남은 종목 수).
+    후보 = 그날 네 순위에 든 종목 + 최근 며칠 순매수 상위 종목(cand, 5일 누적용으로 어차피 받는 것)."""
+    out, n_ok, n_est = {}, 0, 0
+    for m in MARKET:
+        pool = {}
+        for w in WHO:
+            for s in SIDE:
+                for r in lists.get(key(w, s, m)) or []:
+                    if r.get("code"):
+                        pool.setdefault(r["code"], r)
+        extra = {k: {"code": k, "name": v[0]} for k, v in ((cand or {}).get(m) or {}).items() if k not in pool}
+
+        def one(r):
+            try:
+                df = c.investor(r["code"])
+            except Exception:  # noqa: BLE001  한 종목이 실패해도 나머지는 확정치로
+                return None
+            d = df[df.index == day]
+            if not len(d) or not (d["foreign_amt"].fillna(0).iloc[0] or d["inst_amt"].fillna(0).iloc[0]):
+                return None
+            x, prev = d.iloc[0], df[df.index < day]["close"]
+            new = {k: v for k, v in r.items() if k not in PART and k != "est"}
+            for k in ("foreign_qty", "inst_qty", "foreign_amt", "inst_amt"):
+                new[k] = float(x[k]) if x[k] == x[k] else 0.0
+            new["price"] = float(x["close"])
+            if len(prev) and prev.iloc[-1]:
+                new["change_pct"] = round((new["price"] / float(prev.iloc[-1]) - 1) * 100, 2)
+            return new
+        with ThreadPoolExecutor(4) as ex:
+            got = list(ex.map(one, list(pool.values()) + list(extra.values())))
+        base = [g or {**r, "est": True} for g, r in zip(got, pool.values())]
+        n_est += sum(1 for r in base if r.get("est"))
+        rows = base + [g for g in got[len(pool):] if g]
+        n_ok += sum(1 for r in rows if not r.get("est"))
+        for w in WHO:
+            col = f"{w}_amt"
+            for s in SIDE:
+                sg = 1 if s == "buy" else -1
+                L = sorted((r for r in rows if (r.get(col) or 0) * sg > 0), key=lambda r: -r[col] * sg)[:TOP]
+                out[key(w, s, m)] = [{**r, "rank": i + 1} for i, r in enumerate(L)]
+    return out, n_ok, n_est
+
+
+def basis(n_ok: int, n_est: int) -> str:
+    if not n_ok:
+        return "장 마감 후 가집계 (금액 백만원, 순매수 금액 기준 상위 30)"
+    return "확정치 (금액 백만원, 가집계 상위에 든 종목을 종목별 확정치로 다시 매긴 상위 30)" + (
+        f". est 표시 {n_est}종목은 가집계" if n_est else "")
+
+
+class Once:
+    """종목별 투자자 매매를 한 번만 받는다 (당일 순위와 5일 누적이 같은 값을 씀)."""
+
+    def __init__(self, c):
+        self.c, self.got = c, {}
+
+    def investor(self, code):
+        if code not in self.got:
+            self.got[code] = self.c.investor(code)
+        return self.got[code]
 
 
 def cumulative(c: KisClient, cand: dict) -> dict:
@@ -116,13 +186,20 @@ def main(argv=None) -> int:
         return 0
     d = out / "flows"
     d.mkdir(parents=True, exist_ok=True)
+    c, n_ok, n_est = Once(c), 0, 0
+    try:
+        new, n_ok, n_est = finalize(c, lists, today, candidates(out, today, lists))
+        if n_ok:
+            lists = new
+    except Exception as e:  # noqa: BLE001  실패하면 가집계 그대로
+        print(f"[flowsnap] 확정치 실패: {type(e).__name__}")
     try:
         cum = cumulative(c, candidates(out, today, lists))
     except Exception as e:  # noqa: BLE001  누적은 보조라 실패해도 오늘 순위는 저장
         print(f"[flowsnap] 5일 누적 실패: {type(e).__name__}: {e}")
         cum = None
     snap = {"date": today, "captured_at": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-            "basis": "장 마감 후 가집계 (금액 백만원, 순매수 금액 기준 상위 30)", "lists": lists, "errors": errors,
+            "basis": basis(n_ok, n_est), "final": bool(n_ok), "lists": lists, "errors": errors,
             "cum5": cum}
     (d / f"{today}.json").write_text(json.dumps(snap, ensure_ascii=False))
     try:
@@ -131,7 +208,7 @@ def main(argv=None) -> int:
         ds = []
     ds = sorted(set(ds) | {today}, reverse=True)
     (d / "dates.json").write_text(json.dumps(ds))
-    print(f"[flowsnap] {today} 저장: {sum(len(v) for v in lists.values())}행, 오류 {len(errors)}"
+    print(f"[flowsnap] {today} 저장: {sum(len(v) for v in lists.values())}행, 확정 {n_ok}종목·가집계 {n_est}종목, 오류 {len(errors)}"
           + (f", 5일 누적 {cum['from']}~{cum['to']} " + ", ".join(f"{k} {len(v)}" for k, v in cum["lists"].items()) if cum else ""))
     return 0
 

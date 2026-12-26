@@ -173,3 +173,40 @@ def test_flow_lines():
     assert brief.flow_lines({"wide": xs}) == ["", "<b>📈 흐름 4</b> (골라 보는 목록)", "• 오늘 돌파 1: 가 +3%", "• 뚫기 직전 1: 나 +3%", "• 새로 들어옴 1: 다 +3%"]
     assert "외 2" in brief.flow_lines({"wide": [x("가", "오늘 돌파")] * 8})[2]
     assert brief.flow_lines({}) == [] and brief.flow_lines({"wide": []}) == []
+
+
+class _Inv:
+    """A: 가집계 순매수 → 확정 순매도, B: 그대로 순매수, C: 당일 행 없음, E: 최근 상위였던 종목(오늘 가집계엔 없음)."""
+    V = {"A": (-46.0, 278.0), "B": (346.0, 0.0), "E": (500.0, -3.0)}
+
+    def __init__(self):
+        self.n = []
+
+    def investor(self, code):
+        self.n.append(code)
+        if code == "X":
+            raise RuntimeError
+        idx = pd.to_datetime(["2026-12-23", "2026-12-24"])
+        fo, ins = self.V.get(code, (float("nan"), float("nan")))
+        return pd.DataFrame({"foreign_amt": [1.0, fo], "inst_amt": [1.0, ins], "foreign_qty": [1.0, fo], "inst_qty": [1.0, ins],
+                             "close": [100.0, 110.0]}, index=idx)
+
+
+def _row(code, fo, ins=0.0):
+    return {"rank": 1, "code": code, "name": code, "price": 1.0, "change_pct": 0.0, "foreign_amt": fo, "inst_amt": ins, "invtrust_amt": 5.0}
+
+
+def test_finalize_reranks_by_confirmed():
+    lists = {"foreign_buy_KOSPI": [_row("A", 286.0), _row("B", 200.0), _row("C", 90.0), _row("X", 80.0)]}
+    c = flowsnap.Once(_Inv())
+    new, ok, est = flowsnap.finalize(c, lists, "2026-12-24", {"KOSPI": {"A": ("A", 1), "E": ("이", 2), "Z": ("제", 1)}})
+    buy = new["foreign_buy_KOSPI"]
+    assert [(r["rank"], r["code"], r["foreign_amt"]) for r in buy] == [(1, "E", 500.0), (2, "B", 346.0), (3, "C", 90.0), (4, "X", 80.0)]
+    assert [r["code"] for r in new["foreign_sell_KOSPI"]] == ["A"]          # 방향이 바뀐 종목은 순매도로
+    assert [r["code"] for r in new["inst_buy_KOSPI"]] == ["A"]
+    assert buy[1]["change_pct"] == 10.0 and buy[1]["price"] == 110.0 and "invtrust_amt" not in buy[1]
+    assert [r["code"] for r in buy if r.get("est")] == ["C", "X"]           # 확정치 못 받은 종목만 가집계 표시, Z 는 빠짐
+    assert (ok, est) == (3, 2) and "2종목은 가집계" in flowsnap.basis(ok, est) and "확정치" not in flowsnap.basis(0, 4)
+    n = len(c.c.n)
+    c.investor("B")
+    assert len(c.c.n) == n                                                  # 같은 종목은 한 번만 받음
