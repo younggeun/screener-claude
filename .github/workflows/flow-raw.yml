@@ -1,0 +1,24 @@
+name: flow-raw
+on: {push: {branches: [flow-raw], paths: [.github/workflows/flow-raw.yml]}}
+permissions: {contents: write}
+jobs:
+  raw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {ref: gh-pages, path: site}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+      - name: 종목별 투자자 확정치 받기 (한 번만)
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
+        run: python flow_raw.py
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          mkdir out && mv raw.json out/ && git add -f out/raw.json && git commit -qm "flow raw" && git push origin HEAD:refs/heads/flow-raw-data
