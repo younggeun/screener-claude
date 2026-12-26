@@ -46,6 +46,13 @@ def test_new_low_keeps_quiet_stock():
     assert m["n"]["low"] == 1 and m["n"]["low_all"] == 2 and m["n"]["high_all"] == 0
 
 
+def test_prev_day_totals():
+    a = bars((10100, 9799, 10000, 2e5))
+    a.iloc[-2, 2] = 9790                              # 전날 신저가 → 오늘 9799 는 신저가가 아님
+    m = build(A=a, B=bars((10201, 9900, 10000, 2e5)))
+    assert {k: m["n"][k] for k in ("high_all", "high_prev", "low_all", "low_prev")} == {"high_all": 1, "high_prev": 0, "low_all": 0, "low_prev": 1}
+
+
 def test_halt_zero_low_ignored_and_no_trade_today():
     a = bars((10100, 9799, 10000, 2e5))
     a.iloc[-50, 2] = 0

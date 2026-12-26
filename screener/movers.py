@@ -1,6 +1,6 @@
 """시장 탭의 순위: 급등주 · 거래대금 급증 · 신고가 · 신저가. 그날 무엇이 움직였는지 보여 주기만 하고 픽·관심·흐름과 무관하다.
 
-그날 거래대금이 급등주 10억, 급증 50억, 신고가·신저가 1억 이상인 것만 (신저가는 거래가 마른 종목이 많아 10억이면 거의 안 남음). 급등주·급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수 (high_all·low_all 은 거래대금도 안 따진 전체).
+그날 거래대금이 급등주 10억, 급증 50억, 신고가·신저가 1억 이상인 것만 (신저가는 거래가 마른 종목이 많아 10억이면 거의 안 남음). 급등주·급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수 (high_all·low_all 은 거래대금도 안 따진 전체, *_prev 는 전 거래일의 전체).
 """
 from __future__ import annotations
 
@@ -33,11 +33,15 @@ def row(d: pd.DataFrame, date: str) -> dict | None:
 
 
 def build(live: dict, meta: dict, date: str, groups: dict) -> dict:
-    rows, tot = [], {"high": 0, "low": 0}
+    rows, tot, was = [], {"high": 0, "low": 0}, {"high": 0, "low": 0}
+    prev = max((str(x)[:10] for d in live.values() for x in d.index[-2:] if str(x)[:10] < date), default="")   # 전 거래일
     for code, d in live.items():
         r = row(d, date)
         for k in tot:
             tot[k] += bool(r and r[k])
+        p = row(d[d.index < date], prev)
+        for k in was:
+            was[k] += bool(p and p[k])
         if r and r["value"] >= NEW_MIN:
             rows.append({"code": code, "name": meta[code]["name"], "group": groups.get(code, ""), "mcap": meta[code].get("mcap_eok"), **r})
     by = lambda k: lambda r: (-(r[k] or 0), r["code"])  # noqa: E731
@@ -49,7 +53,8 @@ def build(live: dict, meta: dict, date: str, groups: dict) -> dict:
     pack = lambda rs: [[r["code"], r["name"], r["group"], round(r["close"], 2), round(r["chg"], 2), round(r["value"], 1),  # noqa: E731
                         round(r["x"], 1) if r["x"] else None, r["mcap"]] for r in rs]
     return {"date": date, "k": list(KEYS), "n": {"up": len(up), "val": len(val), "rise": len(rise), "high": len(high), "low": len(low),
-                                                   "high_all": tot["high"], "low_all": tot["low"]},
+                                                   "high_all": tot["high"], "low_all": tot["low"],
+                                                   "high_prev": was["high"], "low_prev": was["low"]},
             "up": pack(up[:UP_TOP]), "val": pack([r for r in val if r["code"] in keep]), "high": pack(high[:NEW_TOP]), "low": pack(low[:NEW_TOP])}
 
 
