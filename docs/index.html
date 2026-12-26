@@ -245,7 +245,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .sortbar .lb{font-size:12.5px;color:var(--mute);white-space:nowrap}
 .sortbar button{flex:none;border:1px solid var(--rule);background:var(--surface);color:var(--mute);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .sortbar button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.fctl .seg{flex:1 1 auto}.fctl .fwho{flex:1 0 100%;max-width:none}
+.fctl .seg{flex:1 1 auto}.fctl .seg.fwho{flex:1 0 100%;max-width:none}
 .frow{grid-template-columns:20px 40px minmax(0,1fr) auto;align-items:center}.frow .r small{display:block;font-size:12.5px;color:var(--mute)}
 .hmt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}.hmt .seg.small{margin:0;flex:1;max-width:230px}.h2{gap:8px}.h2 .seg.small{max-width:none}.h2 .seg.small button{padding:6px 2px}@media(max-width:350px){.h2 .seg.small button{font-size:12px}}
 .hm.sel{outline:2px solid #fff;outline-offset:-1px;z-index:2}.hpop{position:absolute;z-index:5;width:212px;background:var(--surface);color:var(--ink);border-radius:14px;padding:12px 14px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px}.hpop .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px}.hpop .t b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpop .t span{font-weight:700}.hpop .s{color:var(--mute);font-size:12.5px;margin-top:2px}.hpop dl{margin:9px 0 4px;display:grid;gap:5px}.hpop dl div{display:flex;justify-content:space-between}.hpop dt{color:var(--mute)}.hpop dd{margin:0;font-weight:600}.hpop .b{display:flex;border-top:1px solid var(--rule);margin-top:7px}.hpop .b>*{flex:1;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:10px 0 7px;cursor:pointer;text-align:center;text-decoration:none}.hpop .b>*+*{border-left:1px solid var(--rule)}
@@ -1188,7 +1188,7 @@ function cumView(C,d){
   const tier={};(R.picks||[]).forEach((p,i)=>tier[p.code]=`픽 ${i+1}위`);(R.watch||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='관심'});(R.near||[]).forEach(p=>{if(!tier[p.code])tier[p.code]='다음 순위'});
   const [wn,main,oname,other]=FW[fw];
   return `<p class="lead">${C.from?`${md(C.from)}~${md(C.to)}`:'최근'} ${C.days}거래일 ${wn} 순매수 금액 합계 상위 (${fm==='KOSPI'?'코스피':'코스닥'}). 일별 확정치를 더했어요.</p>
-  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${dots(x.close?f(x.close):'',x.days_in_top?`상위권 ${x.days_in_top}일`:'')}</div></div>
+  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.name,'',x.code)}<div><div class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}${tier[x.code]?`<span class="mk">${tier[x.code]}</span>`:''}</div><div class="sub">${dots(x.close?f(x.close):'',x.days_in_top&&(fw==='foreign'||fw==='inst')?`상위권 ${x.days_in_top}일`:'')}</div></div>
    <div class="r"><b class="${x[main]>0?'up':x[main]<0?'dn':''}">${eok(x[main])}</b><small>${oname} ${eok(x[other])}</small></div></div>`).join('')}</div>`:empty('이 조합의 누적 순위가 비어 있어요','')}`}
 
 /* ---------- 주도 그룹: 네이버 업종(약 80개)별 추세 강도. 매일 스캔 때 groups/DATE.json 저장 ---------- */

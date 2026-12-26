@@ -31,7 +31,7 @@ def key(who: str, side: str, market: str) -> str:
 
 CUM_DAYS = 5
 CUM_TOP = 20
-WIDE = 150
+WIDE = 200    # 12/17~24 확정치로 재 보니 상위 10위 99%, 20위 97%↑ 이 후보 안 (한투 초당 2건이라 +2분쯤)
 
 
 def wide(out: Path) -> dict:
