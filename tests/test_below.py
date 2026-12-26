@@ -61,7 +61,7 @@ def test_exit_rule_and_bear_warning_reach_telegram_and_mcp():
          "score": {"total": 80, "grade": "A"}, "exit_ma10": 10000, "bear_market": True,
          "risk": {"entry": 11000, "stop": 10400, "stop_pct": 5.4, "target_2r": 12200, "target_3r": 12800, "position_pct": 5}}
     t = telegram_text({"date": "2026-12-17", "picks": [p], "watch": [], "regime": {}}, None, "")
-    assert "청산 10일선 10,000 아래" in t and "하락장" in t and "2R 12,200" not in t
+    assert "진입 11,000 · 손절 10,400" in t and "하락장" in t and "2R 12,200" not in t
     r = ms._risk(p)
     assert "10일선(10,000)" in r["exit"] and "200일선 아래" in r["warning"] and r["target_2r"] == 12200
 

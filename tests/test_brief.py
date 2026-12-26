@@ -36,10 +36,9 @@ def test_sectors_leaders_laggards_rising():
 
 def test_telegram_text_has_three_parts():
     t = brief.telegram_text(_rep(), _sec(), "https://x")
-    assert t.startswith("🤖 <b>Claude 스크리너 · 12/17(목) 마감</b>\n\n")
-    assert "<b>돌파</b> 2 · <b>픽</b> 2" in t
-    assert "오늘 돌파 2종목" in t and "주도 업종" in t and "오늘 픽 2" in t
-    assert "S2↑5" in t and "기계·장비 주도" in t and t.endswith('<a href="https://x">x</a>')
+    assert t.startswith("🤖 <b>Claude 스크리너 · 12/17(목)</b>\n\n")
+    assert "관심 종목 돌파 1</b>" in t and "강한 업종" in t and "오늘 픽 2" in t and "\n  S1\n  S2\n  S3\n" in t   # 픽의 돌파는 픽 줄에
+    assert t.endswith('<a href="https://x">x</a>')
     assert "\n\n\n" not in t                            # 섹션 사이 빈 줄은 하나
     assert len(brief.telegram_text(_rep(), None)) < 4000
 
@@ -109,7 +108,7 @@ def test_health_in_brief_and_telegram():
                                 "items": [{"label": "지수 추세", "value": "4/4", "sub": "", "state": "양호", "hist": [1, 2]}]}}}
     rg = brief.regime(rep)
     assert rg["KOSPI"]["health"]["good"] == 4 and "hist" not in rg["KOSPI"]["health"]["items"][0]
-    assert "<b>체력</b> 코스피 양호 4·약화 1 (/6)" in brief.telegram_text(rep, None)
+    assert "코스피 <b>공격</b> · 비중 100%\n" in brief.telegram_text(rep, None)
 
 
 def test_telegram_breakout_followup():
@@ -117,7 +116,7 @@ def test_telegram_breakout_followup():
         {"name": "한국피아이엠", "status": "실패", "next_close": 91600, "level": 92000, "gap_pct": -0.43},
         {"name": "가", "status": "확인 전", "next_close": None, "level": 1, "gap_pct": None}]}}
     t = brief.telegram_text(rep, None)
-    assert "12/16 돌파 다음 날 종가 확인</b> 1종목 중 실패 1" in t and "한국피아이엠 ❌ 실패 · 종가 91,600 / 기준선 92,000 (-0.4%)" in t
+    assert "12/16 돌파 실패 1</b>\n한국피아이엠" in t and "\n가\n" not in t
 
 
 def test_telegram_html_escape_and_plain_fallback(monkeypatch):
@@ -151,7 +150,7 @@ def test_telegram_lead_groups_replace_sectors():
                        "counts": {"W": 2}},
                       {"name": "철강", "rank": 30, "of": 44, "tier": "약세", "rs_med": 20, "above50": 10, "counts": {}}]}
     t = telegram_text(rep, {"KOSPI": {}}, "", grp)
-    assert "주도 그룹" in t and "소프트웨어" in t and "↑5" in t and "관심 2" in t and "철강" not in t and "주도 업종" not in t
+    assert "강한 업종</b>\n1. 소프트웨어" in t and "철강" not in t
 
 
 def test_week_without_friday_scan_is_sent_on_next_first_scan():
@@ -170,8 +169,8 @@ def test_flow_lines():
     from kis import brief
     x = lambda n, st, new=False: {"name": n, "st": st, "new": new, "change_pct": 3.2}  # noqa: E731
     xs = [x("가", "오늘 돌파", True), x("나", "뚫기 직전"), x("다", "지지 중", True), x("라", "지지 중")]
-    assert brief.flow_lines({"wide": xs}) == ["", "<b>📈 흐름 4</b> (골라 보는 목록)", "• 오늘 돌파 1: 가 +3%", "• 뚫기 직전 1: 나 +3%", "• 새로 들어옴 1: 다 +3%"]
-    assert "외 2" in brief.flow_lines({"wide": [x("가", "오늘 돌파")] * 8})[2]
+    assert brief.flow_lines({"wide": xs}) == ["", "<b>📈 흐름 4</b>", "뚫기 직전 1 · 새로 2", "", "오늘 돌파 1", "  가 +3%"]
+    assert brief.flow_lines({"wide": [x("가", "오늘 돌파")] * 8})[-1] == "  외 3개"
     assert brief.flow_lines({}) == [] and brief.flow_lines({"wide": []}) == []
 
 
