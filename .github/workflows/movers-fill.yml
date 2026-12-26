@@ -34,3 +34,4 @@ jobs:
           sleep 15; U=https://screener-claude.pages.dev
           for d in 2026-12-15 2026-12-24; do curl -sf "$U/movers/$d.json?t=$GITHUB_RUN_ID" | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|', d['date'], d['n'])"; done
           curl -sf "$U/?t=$GITHUB_RUN_ID" | grep -c moverView | sed 's/^/LIVE|화면 /'
+# 2
