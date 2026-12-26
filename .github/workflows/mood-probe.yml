@@ -2,34 +2,8 @@ name: mood-probe
 on: {push: {branches: [mood-probe]}}
 permissions: {contents: write}
 jobs:
-  p:
-    runs-on: ubuntu-latest
-    timeout-minutes: 14
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: {ref: gh-pages, path: site}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -q -r requirements.txt
-      - uses: ./.github/actions/kis-token
-        with: { mode: open, secret: "${{ secrets.KIS_APP_SECRET }}" }
-      - env:
-          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
-          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
-          KIS_ENV: prod
-          KIS_CACHE_DIR: ${{ runner.temp }}/kis
-        run: python -u probe.py
-      - if: always()
-        uses: ./.github/actions/kis-token
-        with: { mode: seal, secret: "${{ secrets.KIS_APP_SECRET }}" }
-      - if: always()
-        run: |
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add -f out && git commit -qm "mood raw" && git push -f origin HEAD:refs/heads/mood-data
   again:
-    needs: p
-    if: always()
+    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5]}}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,9 +20,16 @@ jobs:
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: |
           python - <<'P'
+          import socket, time
           from kis.client import KisClient
-          c = KisClient(); n = []; o = c._issue
-          c._issue = lambda: n.append(1) or o()
-          p = c.price("005930")
-          print("## 다른 컴퓨터: 새 발급", len(n), "번, 시세 조회", bool(p))
+          r = []
+          for _ in range(3):
+              t = time.time()
+              try: socket.create_connection(("openapi.koreainvestment.com", 9443), 8).close(); r.append(round(time.time() - t, 2))
+              except OSError as e: r.append(type(e).__name__)
+          print("## 연결", r)
+          if any(isinstance(x, float) for x in r):
+              c = KisClient(); n = []; o = c._issue
+              c._issue = lambda: n.append(1) or o()
+              print("## 새 발급", len(n), "번, 삼성전자", c.price("005930").get("price"), "발급", len(n))
           P
