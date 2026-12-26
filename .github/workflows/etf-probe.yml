@@ -3,7 +3,7 @@ name: etf-probe
 on:
   push: { branches: [etf-probe], paths: [".github/workflows/etf-probe.yml"] }
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -14,4 +14,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -q -r requirements.txt
-      - run: python -m tools.etf_probe
+      - run: |
+          python -m tools.etf_probe
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -f probe && git commit -qm "ETF 자료" && git push -q origin HEAD:etf-probe

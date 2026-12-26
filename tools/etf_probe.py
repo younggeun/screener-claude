@@ -1,45 +1,27 @@
-"""일회용: ETF 담긴 종목·일봉·규모 변화를 네이버에서 받을 수 있는지 확인 (읽기만)."""
+"""일회용: 거래대금 10억 이상 ETF(커버드콜 제외)의 분석 자료와 일봉을 받아 probe/ 에 저장."""
 import json
-import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-import requests
+from screener import data, groups as G, heat
 
-from screener import data, heat
-
-H = {"User-Agent": "Mozilla/5.0"}
-
-
-def show(u, n=1800):
-    try:
-        r = requests.get(u, headers=H, timeout=12)
-        t = r.text
-        print("CHK|", r.status_code, len(t), u.split("//")[1], re.sub(r"\s+", " ", t)[:n])
-    except Exception as e:  # noqa: BLE001
-        print("CHK| 실패", u.split("//")[1], type(e).__name__)
-
-
-b = "https://m.stock.naver.com/api/stock/"
-for c in ("396500", "360750"):
-    for p in ("integration", "etfAnalysis", "etfComponent", "etfHoldings"):
-        show(f"{b}{c}/{p}", 2600 if p != "integration" else 1500)
-r = requests.get("https://navercomp.wisereport.co.kr/v2/ETF/index.aspx?cmp_cd=396500", headers=H, timeout=12)
-print("CHK| wise", r.status_code, len(r.text), re.findall(r"var (\w+)\s*=\s*(.{0,500})", r.text)[:14])
+o = Path("probe"); o.mkdir(exist_ok=True)
 E = [x for x in heat.etf(heat.fetch_etf(), "2026-12-24")["e"] if "커버드콜" not in x[1]]
 t = time.time()
 
 
-def bars(x):
+def one(x):
     try:
-        d = data._ohlcv_naver(x[0], 300)
-        return x[0], len(d), str(d.index[-1])[:10], float(d.close.iloc[-1]), int(d.volume.iloc[-1])
+        a = G._get(f"https://m.stock.naver.com/api/stock/{x[0]}/etfAnalysis", {})
     except Exception as e:  # noqa: BLE001
-        return x[0], 0, type(e).__name__, 0, 0
+        print("CHK| 실패", x[1], type(e).__name__); a = {}
+    a.pop("etfSummary", None)
+    d = data._ohlcv_naver(x[0], 300)
+    return {"x": x, "a": a, "b": [[str(i)[:10], r.open, r.high, r.low, r.close, r.volume] for i, r in zip(d.index, d.itertuples())]}
 
 
 with ThreadPoolExecutor(4) as ex:
-    B = list(ex.map(bars, E))
-print("CHK| 일봉", len(E), "실패", [x for x in B if not x[1]][:5], "초", round(time.time() - t), "252봉 이상", sum(x[1] >= 252 for x in B), "60봉 미만", sum(x[1] < 60 for x in B), B[:3])
-raw = heat.fetch_etf()
-print("CHK| 목록 칸", raw[0])
+    L = list(ex.map(one, E))
+(o / "etf_full.json").write_text(json.dumps(L, ensure_ascii=False))
+print("CHK|", len(L), "초", round(time.time() - t), "분석 있음", sum(bool(x["a"]) for x in L), sorted(L[0]["a"]))
