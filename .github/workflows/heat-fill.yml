@@ -1,0 +1,23 @@
+# 일회용: 업종 탭 데이터 시험 (사이트는 안 바꿈)
+name: heat-fill
+on:
+  push: { branches: [heat-fill], paths: [".github/workflows/heat-fill.yml"] }
+permissions:
+  contents: read
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
+      - run: |
+          git fetch -q --depth 1 origin gh-pages
+          git worktree add -q site FETCH_HEAD
+          python -m tools.heat_fill site cache
+          cd site && git status --short | sed 's/^/CHK|/'
