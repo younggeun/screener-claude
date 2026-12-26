@@ -1240,11 +1240,11 @@ const inw=v=>v==null?'-':v===0?'0억':(v>0?'+':'−')+big(Math.abs(v)),eRow=x=>x
 const eMini=v=>{if(!v||v.length<2)return'';const lo=Math.min(...v),sp=Math.max(...v)-lo||1,n=v.length-1;return `<svg viewBox="0 0 44 40" class="em"><polyline fill="none" stroke="${v[n]>=v[0]?'var(--up)':'var(--dn)'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${v.map((x,i)=>(3+38*i/n).toFixed(1)+','+(36-32*(x-lo)/sp).toFixed(1)).join(' ')}"/></svg>`};
 function etfView(){const d=CUR,E=EF[d];if(E===undefined){EF[d]=null;j(`etf/${d}.json`).then(x=>{EF[d]=x.k?x:false;if(x.k)x.R=x.e.map(eRow)}).catch(()=>{EF[d]=false}).then(()=>{if(tab==='group'&&CUR===d)render()})}
   if(!EF[d])return EF[d]===null?'<div class="skel"></div>':empty(`${md(d)} ETF 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
-  const A=E.R.filter(x=>x.kind===ek),up=A.filter(x=>x.ok===1),B=ea?A:up.filter(x=>x.rep===x.code),L=[...B].sort((a,b)=>(b[es]??-1e9)-(a[es]??-1e9)).slice(0,ea?30:25),fl=es.startsWith('in');
+  const all=ea||ek==='idx',A=E.R.filter(x=>x.kind===ek),up=A.filter(x=>x.ok===1),B=all?A:up.filter(x=>x.rep===x.code),L=[...B].sort((a,b)=>(b[es]??-1e9)-(a[es]??-1e9)).slice(0,all?30:25),fl=es.startsWith('in');
   const seg=(k,cur,o)=>`<div class="seg small" role="tablist">${o.map(([q,t])=>`<button role="tab" data-${k}="${q}" aria-selected="${String(q)===String(cur)}">${t}</button>`).join('')}</div>`;
-  return `<div class="hmt h2">${seg('ek',ek,Object.entries(EK))}${seg('ea',ea?1:0,[[0,'오르는 ETF'],[1,'전체']])}</div>
-  <div class="hmt"><p class="lead" style="margin:0">${ea?`${A.length}개${A.length>L.length?` 중 ${L.length}개`:''}`:`50일선↑ · ${up.length}개 → ${B.length}종류`}</p>${sSel('data-es',es,ES)}</div>
-  ${L.length?`<div class="list rows">${L.map((x,i)=>{const n=ea?0:up.filter(y=>y.rep===x.code).length-1,m=['chg','r1w'].includes(es)?es:'r1m',v=fl?x[es]:x[m];
+  return `<div class="hmt h2">${seg('ek',ek,Object.entries(EK))}${ek==='idx'?'':seg('ea',ea?1:0,[[0,'오르는 ETF'],[1,'전체']])}</div>
+  <div class="hmt"><p class="lead" style="margin:0">${all?`${A.length}개${A.length>L.length?` 중 ${L.length}개`:''}`:`50일선↑ · ${up.length}개 → ${B.length}종류`}</p>${sSel('data-es',es,ES)}</div>
+  ${L.length?`<div class="list rows">${L.map((x,i)=>{const n=all?0:up.filter(y=>y.rep===x.code).length-1,m=['chg','r1w'].includes(es)?es:'r1m',v=fl?x[es]:x[m];
     return `<div class="row frow mv etf" data-etf="${x.code}" role="button" tabindex="0"><div class="rk">${i+1}</div><div class="av mc">${eMini(x.line)}</div><div><div class="name">${esc(x.name)}</div><div class="sub">${dots(fl?'1개월 '+(x.r1m==null?'-':pct(x.r1m,1)):es==='value'?'거래 '+big(x.value):x.in1m==null?'':'순유입 '+inw(x.in1m),n?`비슷한 ${n}개`:'')}</div></div>
      <div class="r"><b class="${updn(v)}">${v==null?'-':fl?inw(v):pct(v,1)}</b><small>오늘 ${pct(x.chg,1)}</small></div></div>`}).join('')}</div>`
    :empty(`${md(d)}에는 오르는 ${EK[ek]} ETF가 없어요`,'전체를 누르면 다 볼 수 있어요.')}`}
