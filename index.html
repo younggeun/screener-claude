@@ -247,6 +247,8 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .sortbar button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .fctl .seg{flex:1 1 auto}
 .frow{grid-template-columns:20px 40px minmax(0,1fr) auto;align-items:center}.frow .r small{display:block;font-size:12.5px;color:var(--mute)}
+.mkbar{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:4px 16px}.mkbar::-webkit-scrollbar{display:none}.mkbar button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font:inherit;font-size:13px;letter-spacing:-.02em;font-weight:600;padding:8px 10px;cursor:pointer}.mkbar [aria-selected=true]{background:var(--ink);color:var(--surface)}
+.mvn{display:flex;align-items:baseline;gap:10px;margin:14px 2px 2px}.mvn b{font-size:20px;font-weight:700}.mvn span{font-size:14px;color:var(--mute)}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .frow .s{grid-column:3/-1}
 .frow .r b.up{color:var(--up)} .frow .r b.dn{color:var(--dn)}
@@ -612,7 +614,7 @@ details.gstk:first-child{border-top:0}
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
     <button role="tab" data-t="cand" aria-selected="false"><span id="t-cand">흐름</span><span class="n" id="n-cand"></span></button>
     <button role="tab" data-t="mine" aria-selected="false">★ MY<span class="n" id="n-mine"></span></button>
-    <button role="tab" data-t="flow" aria-selected="false">수급</button>
+    <button role="tab" data-t="flow" aria-selected="false">시장</button>
     <button role="tab" data-t="group" aria-selected="false">주도 그룹</button>
     <button role="tab" data-t="wr" aria-selected="false">승률</button>
   </div>
@@ -1130,6 +1132,19 @@ function drawCandle(el,c,T,L,p){
 
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (한투 가집계, 매일 스캔 때 저장) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
+/* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
+const MVK={flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
+const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${mk==='flow'?flowView():moverView()}`;
+function moverView(){const d=CUR,M=MV[d];histLoad();
+  if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
+  if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
+  const top=mk==='up'||mk==='val'?20:10,L=M[mk].slice(0,top),n=M.n[mk];
+  const why={up:'10%↑ · 거래대금 10억↑ · 많이 오른 순',val:'20일 평균 3배↑ · 50억↑ · 많이 늘어난 순',high:'52주 기준 · 거래대금 1억↑ · 시총 큰 순',low:'52주 기준 · 거래대금 1억↑ · 시총 큰 순'}[mk];
+  return `${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
+  <p class="lead">${why}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
+  ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
+    return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
+   <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
 function flowView(){const d=CUR,F=FL[d];
   if(F===undefined){j(`flows/${d}.json`).then(x=>{FL[d]=x}).catch(()=>{FL[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   const seg=(k,cur,opts,lab)=>`<div class="seg small" role="tablist" aria-label="${lab}">${opts.map(([v,t])=>`<button role="tab" data-${k}="${v}" aria-selected="${v===cur}">${t}</button>`).join('')}</div>`;
@@ -1384,10 +1399,11 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?flowView():tab==='group'?groupView():tab==='wr'?wrSub():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?marketView():tab==='group'?groupView():tab==='wr'?wrSub():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});
