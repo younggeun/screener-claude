@@ -118,20 +118,10 @@ def past_note(rep: dict, code: str) -> str:
     return f"{day} 픽은 손절 자리를 깼고, 오늘 새로 나온 픽" if h["state"] == "깨짐" else f"{day}에도 픽 · 그 뒤 {h['ret']:+.1f}%"
 
 
-def past_lines(rep: dict) -> list[str]:
-    """지난 픽 (앞선 날 픽이 손절 자리를 지키는 동안): 개수 + 많이 오른 순 이름 + 오늘 깨진 것."""
-    hs = rep.get("past") or []
-    if not hs:
-        return []
-    bad = [h for h in hs if h["state"] == "깨짐"]
-    ok = [h for h in hs if h["state"] != "깨짐"]
-    names = lambda xs: ", ".join(f"{_e(h['name'])} {h['ret']:+.1f}%" for h in xs[:8]) + (f" 외 {len(xs) - 8}" if len(xs) > 8 else "")  # noqa: E731
-    out = ["", _b(f"📌 지난 픽 {len(ok)}") + " (픽한 날 종가 대비)"]
-    if ok:
-        out.append("• " + names(ok))
-    if bad:
-        out.append(f"• 손절 자리 깨짐 {len(bad)}: " + names(bad))
-    return out
+def _r(x: float, n: int = 1) -> str:
+    """+3.2% / −1.0% (0 으로 반올림되면 부호 없이)."""
+    v = round(float(x), n)
+    return f"{'+' if v > 0 else '−' if v < 0 else ''}{abs(v):.{n}f}%"
 
 
 def _amt(v: float) -> str:
@@ -140,48 +130,67 @@ def _amt(v: float) -> str:
     return s + (f"{a / 1e4:.1f}조" if a >= 1e4 else f"{a:,.0f}억")
 
 
+# 텔레그램 요약은 폰에서 훑는 글이다: 한 줄에 하나, 한글 스무 자 안쪽, 묶음마다 다섯 줄까지. 나머지는 사이트에서.
+SHOW = 5
+
+
+def _rest(n: int, k: int = SHOW) -> list[str]:
+    return [f"외 {n - k}개"] if n > k else []
+
+
+def past_lines(rep: dict) -> list[str]:
+    """지난 픽 (앞선 날 픽이 손절 자리를 지키는 동안): 많이 오른 셋 + 오늘 깨진 것."""
+    hs = rep.get("past") or []
+    if not hs:
+        return []
+    bad = [h for h in hs if h["state"] == "깨짐"]
+    ok = sorted((h for h in hs if h["state"] != "깨짐"), key=lambda h: -h["ret"])
+    out = []
+    if ok:
+        out += ["", _b(f"📌 지난 픽 {len(ok)}")] + [f"{_e(h['name'])} {_r(h['ret'])}" for h in ok[:3]] + _rest(len(ok), 3)
+    if bad:
+        out += ["", _b(f"✂️ 손절 자리 깨짐 {len(bad)}")] + [f"{_e(h['name'])} {_r(h['ret'])}" for h in bad[:SHOW]] + _rest(len(bad))
+    return out
+
+
 def mood_lines(mood: dict | None, series: dict | None, d: str) -> list[str]:
     """시장 전체 수급과 변동성 (kis/moodsnap.py 가 저장한 값). 그날 값이 아니면 날짜를 붙인다."""
     late = lambda x: "" if x == d else f" ({int(x[5:7])}/{int(x[8:10])})"  # noqa: E731
     out = []
     for m, v in ((mood or {}).get("market") or {}).items():
         w = v["w"]
-        out.append(f"• {MKT.get(m, m)}{late(v['d'][-1])} " + " · ".join(
-            f"{t} {_amt(w[k]['v'][-1])}" + (f"({abs(w[k]['run'])}일째)" if abs(w[k]["run"]) >= 3 else "")
-            for k, t in (("foreign", "외국인"), ("inst", "기관"), ("pension", "연기금"))))
+        out += ([""] if out else []) + [MKT.get(m, m) + late(v["d"][-1])]
+        for k, t in (("foreign", "외국인"), ("inst", "기관")):
+            n = w[k]["run"]
+            out.append(f"  {t} {_amt(w[k]['v'][-1])}" + (f" · {abs(n)}일 연속" if abs(n) >= 3 else ""))
     vs = []
     for k, t in (("vkospi", "VKOSPI"), ("vix", "VIX")):
         s = (series or {}).get(k) or {}
         z = [(a, b) for a, b in zip(s.get("d") or [], s.get("v") or []) if a <= d]
         if len(z) > 1:
-            vs.append(f"{t} {z[-1][1]:.1f} ({(z[-1][1] / z[-2][1] - 1) * 100:+.1f}%)".replace("(-", "(−") + late(z[-1][0]))
+            vs.append(f"{t} {z[-1][1]:.1f} ({_r((z[-1][1] / z[-2][1] - 1) * 100)}){late(z[-1][0])}")
     if vs:
-        out.append("• " + " · ".join(vs))
-    return ["", _b("💰 수급·변동성"), *out] if out else []
+        out += ([""] if out else []) + vs
+    return ["", _b("💰 수급"), *out] if out else []
 
 
-def own_lines(rep: dict, mood: dict | None) -> list[str]:
-    """흐름 종목 중 연기금이 이어 사는 것, 외국인과 연기금이 같이 산 것."""
-    own = (mood or {}).get("own") or {}
-    xs = [(x["name"], own[x["code"]]) for x in rep.get("wide") or [] if x["code"] in own]
-    p = sorted((x for x in xs if x[1][1]), key=lambda x: -x[1][1])
-    b = [x for x in xs if x[1][3]]
-    more = lambda z: f" 외 {len(z) - 6}" if len(z) > 6 else ""  # noqa: E731
-    return ([f"• 연기금 매수 {len(p)}: " + ", ".join(f"{_e(n)} {o[1]}일째" for n, o in p[:6]) + more(p)] if p else []) + (
-        [f"• 외국인+연기금 {len(b)}: " + ", ".join(_e(n) for n, _ in b[:6]) + more(b)] if b else [])
-
-
-def flow_lines(rep: dict) -> list[str]:
-    """흐름 (screener/wide.py): 몇 종목인지 + 오늘 돌파·뚫기 직전·새로 들어온 것의 이름 (직접 골라 보는 목록)."""
+def flow_lines(rep: dict, mood: dict | None = None) -> list[str]:
+    """흐름 (screener/wide.py): 개수와 오늘 돌파한 종목. 연기금·외국인이 사는 종목을 먼저 (목록 안의 순서만, 뽑는 것과 무관)."""
     xs = rep.get("wide") or []
     if not xs:
         return []
-    out = ["", _b(f"📈 흐름 {len(xs)}") + " (골라 보는 목록)"]
-    for lab, z in (("오늘 돌파", [x for x in xs if x["st"] == "오늘 돌파"]), ("뚫기 직전", [x for x in xs if x["st"] == "뚫기 직전"]),
-                   ("새로 들어옴", [x for x in xs if x["new"] and x["st"] not in ("오늘 돌파", "뚫기 직전")])):
-        if z:
-            out.append(f"• {lab} {len(z)}: " + ", ".join(f"{_e(x['name'])} {x['change_pct']:+.0f}%" for x in z[:6])
-                       + (f" 외 {len(z) - 6}" if len(z) > 6 else ""))
+    own = (mood or {}).get("own") or {}
+    n = lambda st: sum(x["st"] == st for x in xs)  # noqa: E731
+
+    def who(x):
+        f, p, _, both = own.get(x.get("code")) or (0, 0, 0, 0)
+        return f"연기금 {p}일째" if p else "외국인+연기금" if both else f"외국인 {f}일째" if f else ""
+    out = ["", _b(f"📈 흐름 {len(xs)}"), f"뚫기 직전 {n('뚫기 직전')} · 새로 {sum(bool(x['new']) for x in xs)}"]
+    bo = sorted((x for x in xs if x["st"] == "오늘 돌파"), key=lambda x: not who(x))
+    if bo:
+        out += ["", f"오늘 돌파 {len(bo)}"]
+        out += [f"  {_e(x['name'])} {_r(x['change_pct'], 0)}" + (f" · {who(x)}" if who(x) else "") for x in bo[:SHOW]]
+        out += ["  " + r for r in _rest(len(bo))]
     return out
 
 
@@ -189,98 +198,50 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
                   mood: dict | None = None, series: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
-    wd = "월화수목금토일"
     import datetime as dt
     day = dt.date.fromisoformat(d)
-    lines = [f"🤖 {_b(f'Claude 스크리너 · {day.month}/{day.day}({wd[day.weekday()]}) 마감')}", ""]
-    rg = regime(rep)
-    if rg:
-        lines.append(_b("시장") + " " + " · ".join(f"{MKT.get(m, m)} {_e(g['state'])} {int((g['size'] or 0) * 100)}%"
-                                                 for m, g in rg.items()))
-        hh = [(m, g["health"]) for m, g in rg.items() if g.get("health")]
-        if hh:
-            ns = {h["n"] for _, h in hh}
-            tail = f" (/{ns.pop()})" if len(ns) == 1 else ""
-            lines.append(_b("체력") + " " + " · ".join(
-                f"{MKT.get(m, m)} 양호 {h['good']}·약화 {h['weak']}" + ("" if tail else f"/{h['n']}") for m, h in hh) + tail)
-
-    bo = breakouts(rep)
+    wd = "월화수목금토일"[day.weekday()]
+    lines = [f"🤖 {_b(f'Claude 스크리너 · {day.month}/{day.day}({wd})')}"]
     pk = picks(rep)
-    pw = pullback_waits(rep)
-    lines.append(f"{_b('돌파')} {len(bo) or '없음'} · {_b('픽')} {len(pk) or '없음'}"
-                 + (f" · {_b('눌림 대기')} {len(pw)}" if pw else ""))
+    rg = regime(rep)
+    lines += [""] if rg else []
+    for m, g in rg.items():
+        lines.append(f"{MKT.get(m, m)} {_b(_e(g['state']))} · 비중 {int((g['size'] or 0) * 100)}%")
+    if any(p.get("bear") for p in pk):
+        lines.append("⚠️ 하락장이라 손절은 꼭 지키기")
     lines += mood_lines(mood, series, d)
 
+    lines += ["", _b(f"⭐ 오늘 픽 {len(pk) or '없음'}")]
+    for i, p in enumerate(pk):
+        tag = "·".join(p["kinds"])
+        lines += ([""] if i else []) + [f"{p['rank']}. {_b(_e(p['name']))}" + (f" · {tag}" if tag else ""),
+                                        f"  진입 {_w(p['entry'])} · 손절 {_w(p['stop'])}"]
+    bo = [b for b in breakouts(rep) if b["tier"] != "픽"]
     if bo:
-        lines += ["", _b(f"🚀 오늘 돌파 {len(bo)}종목")]
-        for b in bo[:12]:
-            lines.append(f"• {_b(_e(b['name']))} {MKT.get(b['market'], '')} {b['tier']} {b['rank']}위 · {_e(b['setup'])}")
-            lines.append(f"   진입 {_w(b['entry'])} · 손절 {_w(b['stop'])} (−{b['stop_pct']}%)")
-        if len(bo) > 12:
-            lines.append(f"…외 {len(bo) - 12}종목")
-
-    bc = rep.get("breakout_check") or {}
-    done = [x for x in bc.get("items") or [] if x.get("status") in ("실패", "유지")]
-    if done:
-        fd = bc["from_date"]
-        lines += ["", _b(f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 다음 날 종가 확인")
-                  + f" {len(done)}종목 중 실패 {sum(x['status'] == '실패' for x in done)}"]
-        for x in done:
-            mark = "❌ 실패" if x["status"] == "실패" else "✅ 유지"
-            lines.append(f"• {_e(x['name'])} {mark} · 종가 {_w(x['next_close'])} / 기준선 {_w(x['level'])} ({x['gap_pct']:+.1f}%)")
-
-    if pk:
-        lines += ["", _b(f"⭐ 오늘 픽 {len(pk)}")]
-        if any(p.get("bear") for p in pk):
-            lines.append("⚠️ 지수 200일선 아래 (하락장): 진입은 하되 손절 엄수")
-        for p in pk:
-            tag = "·".join(p["kinds"]) or "-"
-            lines.append(f"{p['rank']}. {_b(_e(p['name']))} {p['score']}점 {_e(p['grade'])} · {tag}"
-                         + (" · ⚠️하락장" if p.get("bear") else ""))
-            lines.append(f"   진입 {_w(p['entry'])} · 손절 {_w(p['stop'])}"
-                         + (f" ({_e(p['stop_basis'])})" if "ATR" in (p.get("stop_basis") or "") else "")
-                         + (f" · 청산 10일선 {_w(p['exit_ma10'])} 아래" if p.get("exit_ma10") is not None else ""))
-            note = past_note(rep, p["code"])
-            if note:
-                lines.append("   ↪ " + _e(note))
-            extra = []
-            if p.get("sector_tier"):
-                extra.append(f"{_e(p['sector'])} {_e(p['sector_tier'])}")
-            sq = p.get("squeeze")
-            if sq:
-                extra.append(f"🎯{'수렴 후 돌파' if sq['breakout'] else '이평 수렴'} {sq['spread']}%")
-            if extra:
-                lines.append("   " + " · ".join(extra))
+        lines += ["", _b(f"🚀 관심 종목 돌파 {len(bo)}")] + [_e(b["name"]) for b in bo[:SHOW]] + _rest(len(bo))
+    pw = pullback_waits(rep)
+    if pw:
+        lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}")]
+        for w in pw[:3]:
+            lines += [_e(w["name"]), f"  눌림 진입 {_w(w['pullback']['low'])}~{_w(w['pullback']['high'])}"]
+        lines += _rest(len(pw), 3)
 
     lines += past_lines(rep)
-    fl = flow_lines(rep)
-    lines += fl + (own_lines(rep, mood) if fl else [])
-
-    if pw:
-        lines += ["", _b(f"⏳ 눌림 대기 {len(pw)}") + " (손절폭만 8% 초과 · 픽 아님)"]
-        for w in pw[:8]:
-            z = w["pullback"]
-            lines.append(f"• {_b(_e(w['name']))} {MKT.get(w['market'], '')} · {_e(z.get('setup'))} · 지금 손절 −{z['stop_pct_now']}%")
-            lines.append(f"   눌림 진입 {_w(z['low'])}~{_w(z['high'])} · 손절 {_w(z['stop'])}")
-        if len(pw) > 8:
-            lines.append(f"…외 {len(pw) - 8}종목")
+    bc = rep.get("breakout_check") or {}
+    bad = [x for x in bc.get("items") or [] if x.get("status") == "실패"]
+    if bad:
+        fd = bc["from_date"]
+        lines += ["", _b(f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 실패 {len(bad)}")] + [_e(x["name"]) for x in bad[:SHOW]] + _rest(len(bad))
+    lines += flow_lines(rep, mood)
 
     gl = lead_groups(groups)
-    if gl:
-        lines += ["", _b("🏭 주도 그룹") + f" ({gl[0]['of']}그룹 중)"]
-        for g in gl:
-            mv = (g.get("rank_prev") or g["rank"]) - g["rank"]
-            c = g.get("counts") or {}
-            mine = " · ".join(f"{k} {c[s]}" for s, k in (("P", "픽"), ("W", "관심")) if c.get(s))
-            lines.append(f"{g['rank']}. {_b(_e(g['name']))}" + (f" ↑{mv}" if mv >= 3 else "")
-                         + f" · RS 중앙 {g['rs_med']:.0f} · 50일선 위 {g['above50']:.0f}%" + (f" · {mine}" if mine else ""))
     ss = None if gl else sectors(sec)
-    if ss:
-        lines += ["", _b("🏭 주도 업종") + " (1·3개월 강도)"]
+    if gl:
+        lines += ["", _b("🏭 강한 업종")] + [f"{g['rank']}. {_e(g['name'])}" for g in gl[:3]]
+    elif ss:
+        lines += ["", _b("🏭 강한 업종")]
         for m, v in ss.items():
-            names = ", ".join(_e(r["name"]) + (f"↑{r['rank_prev'] - r['rank']}" if (r.get("rank_prev") or r["rank"]) - r["rank"] >= 3 else "")
-                              for r in v["leaders"])
-            lines.append(f"• {MKT.get(m, m)}: {names or '-'}")
+            lines += [f"{MKT.get(m, m)}"] + [f"  {_e(r['name'])}" for r in v["leaders"][:3]]
     lines += _link(site)
     return _fit(lines)
 

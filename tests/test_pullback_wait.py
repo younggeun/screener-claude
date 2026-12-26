@@ -121,7 +121,7 @@ def test_telegram_and_mcp_show_the_zone():
     rep = {"date": "2026-12-18", "picks": [], "watch": [w], "regime": {}}
     assert breakouts(rep) == [] and len(pullback_waits(rep)) == 1
     t = telegram_text(rep, None, "")
-    assert "눌림 대기 1" in t and "눌림 진입 94~96" in t and "지금 손절 −11.6%" in t
+    assert "눌림 대기 1" in t and "눌림 진입 94~96" in t
     row = ms.pick_row(rep, w, 1)
     assert row["kinds"] == ["눌림 대기"] and "94~96 눌림 진입" in row["pullback_wait"]
 

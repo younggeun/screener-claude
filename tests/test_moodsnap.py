@@ -94,12 +94,12 @@ def test_telegram_lines():
                        "KOSDAQ": {"d": ["2026-12-22", "2026-12-23"], "w": {"foreign": v(4000, 1), "inst": v(-4800, -3), "pension": v(0, 0)}}},
             "own": {"A": [0, 4, 0, 1], "B": [0, 10, 0, 0], "Z": [9, 9, 9, 1]}}
     S = {"vkospi": {"d": ["2026-12-23", DAY, "2026-12-28"], "v": [41.59, 41.0, 99.0]}, "vix": {"d": ["2026-12-22", "2026-12-23"], "v": [15.0, 16.0]}}
-    L = brief.mood_lines(mood, S, DAY)
-    assert L[2] == "• 코스피 외국인 −3,987억 · 기관 +1.6조(9일째) · 연기금 +1,189억"
-    assert L[3].startswith("• 코스닥 (12/23) ") and "기관 −48억(3일째)" in L[3] and "연기금 0억" in L[3]
-    assert L[4] == "• VKOSPI 41.0 (−1.4%) · VIX 16.0 (+6.7%) (12/23)"
-    rep = {"date": DAY, "picks": [], "regime": {}, "wide": [{"code": c, "name": n, "st": "지지 중", "new": False, "change_pct": 1.0} for c, n in (("A", "가&나"), ("B", "비"), ("C", "씨"))]}
-    assert brief.own_lines(rep, mood) == ["• 연기금 매수 2: 비 10일째, 가&amp;나 4일째", "• 외국인+연기금 1: 가&amp;나"]
+    assert brief.mood_lines(mood, S, DAY) == [
+        "", "<b>💰 수급</b>", "코스피", "  외국인 −3,987억", "  기관 +1.6조 · 9일 연속", "", "코스닥 (12/23)", "  외국인 +40억", "  기관 −48억 · 3일 연속",
+        "", "VKOSPI 41.0 (−1.4%)", "VIX 16.0 (+6.7%) (12/23)"]
+    x = lambda c, n: {"code": c, "name": n, "st": "오늘 돌파", "new": False, "change_pct": -0.2}  # noqa: E731
+    rep = {"date": DAY, "picks": [], "regime": {}, "wide": [x("C", "씨"), x("A", "가&나"), x("B", "비")]}
+    assert brief.flow_lines(rep, mood)[-3:] == ["  가&amp;나 0% · 연기금 4일째", "  비 0% · 연기금 10일째", "  씨 0%"]      # 사는 곳이 있는 종목 먼저
     t = brief.telegram_text(rep, None, "", None, mood, S)
-    assert "수급·변동성" in t and "비 10일째" in t
-    assert brief.mood_lines(None, None, DAY) == [] == brief.own_lines(rep, None) and "수급·변동성" not in brief.telegram_text(rep, None)
+    assert "💰 수급" in t and "\n\n\n" not in t and "오늘 픽 없음" in t
+    assert brief.mood_lines(None, None, DAY) == [] and "수급" not in brief.telegram_text(rep, None)

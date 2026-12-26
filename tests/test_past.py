@@ -86,7 +86,7 @@ def _h(c, st, ret):
 
 def test_telegram_and_note():
     rep = {"date": D[-1], "regime": {}, "picks": [], "watch": [], "past": [_h("a", "지킴", 6.0), _h("b", "지킴", -1.0), _h("c", "깨짐", -6.0)]}
-    assert brief.past_lines(rep) == ["", "<b>📌 지난 픽 2</b> (픽한 날 종가 대비)", "• Na +6.0%, Nb -1.0%", "• 손절 자리 깨짐 1: Nc -6.0%"]
+    assert brief.past_lines(rep) == ["", "<b>📌 지난 픽 2</b>", "Na +6.0%", "Nb −1.0%", "", "<b>✂️ 손절 자리 깨짐 1</b>", "Nc −6.0%"]
     assert "지난 픽" in brief.telegram_text(rep, None) and brief.past_lines({}) == []
     for w in ("이어지는 픽", "파는 선", "매도"):
         assert w not in "\n".join(brief.past_lines(rep))
