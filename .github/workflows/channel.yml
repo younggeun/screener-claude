@@ -20,6 +20,9 @@ jobs:
       - run: pip install -r requirements.txt
       - name: gh-pages 받기
         run: git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
+      - name: 한투 토큰 이어 쓰기
+        uses: ./.github/actions/kis-token
+        with: { mode: open, secret: "${{ secrets.KIS_APP_SECRET }}" }
       - name: 월봉·주봉 받기
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -27,6 +30,10 @@ jobs:
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -u -m tools.channel_data --out site
+      - name: 한투 토큰 보관 (암호화, 새로 발급했을 때만)
+        if: always()
+        uses: ./.github/actions/kis-token
+        with: { mode: seal, secret: "${{ secrets.KIS_APP_SECRET }}" }
       - name: 게시 (채널 데이터와 페이지만)
         run: |
           mkdir -p site/channel site/vendor
