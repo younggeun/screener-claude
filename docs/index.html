@@ -248,6 +248,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .fctl .seg{flex:1 1 auto}
 .frow{grid-template-columns:20px 40px minmax(0,1fr) auto;align-items:center}.frow .r small{display:block;font-size:12.5px;color:var(--mute)}
 .mkbar{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:4px 16px}.mkbar::-webkit-scrollbar{display:none}.mkbar button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font:inherit;font-size:13px;letter-spacing:-.02em;font-weight:600;padding:8px 10px;cursor:pointer}.mkbar [aria-selected=true]{background:var(--ink);color:var(--surface)}
+.mvn{display:flex;align-items:baseline;gap:10px;margin:14px 2px 2px}.mvn b{font-size:20px;font-weight:700}.mvn span{font-size:14px;color:var(--mute)}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .frow .s{grid-column:3/-1}
 .frow .r b.up{color:var(--up)} .frow .r b.dn{color:var(--dn)}
@@ -1140,7 +1141,8 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
   const top=mk==='up'||mk==='val'?20:10,ri=mk==='val'&&mrise,L=M[mk].filter(x=>!ri||x[4]>0).slice(0,top),n=M.n[ri?'rise':mk];
   const why={up:'하루에 10% 넘게 오른 종목, 많이 오른 순',val:'거래대금이 앞선 20일 평균의 3배를 넘고 50억 이상인 종목, 많이 늘어난 순',high:'장중에 최근 1년 최고가를 새로 쓴 종목, 시총 큰 순',low:'장중에 최근 1년 최저가를 새로 쓴 종목, 시총 큰 순'}[mk];
   return `${mk==='val'?`<div class="fctl"><div class="seg small" role="tablist" aria-label="등락">${[[0,'전체'],[1,'오른 것만']].map(([v,t])=>`<button role="tab" data-mr="${v}" aria-selected="${!!v===mrise}">${t}</button>`).join('')}</div></div>`:''}
-  <p class="lead">${why}${n>L.length?`. ${n}개 중 ${L.length}개`:''}</p>
+  ${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${mk==='high'?`신저가 ${M.n.low_all}개`:`신고가 ${M.n.high_all}개`}</span></div>
+  <p class="lead">${why}${M.n[mk+'_all']>L.length?` ${L.length}개`:''}. 거래대금 1억 미만은 목록에서 뺐어요.</p>`:`<p class="lead">${why}${n>L.length?`. ${n}개 중 ${L.length}개`:''}</p>`}
   ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
    <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
