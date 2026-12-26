@@ -248,10 +248,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .fctl .seg{flex:1 1 auto}
 .frow{grid-template-columns:20px 40px minmax(0,1fr) auto;align-items:center}.frow .r small{display:block;font-size:12.5px;color:var(--mute)}
 .hmt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}.hmt .seg.small{margin:0;flex:1;max-width:230px}.h2{gap:8px}.h2 .seg.small{max-width:none}.h2 .seg.small button{padding:6px 2px}@media(max-width:350px){.h2 .seg.small button{font-size:12px}}
-<<<<<<< HEAD
-=======
 .hm.sel{outline:2px solid #fff;outline-offset:-1px;z-index:2}.hpop{position:absolute;z-index:5;width:212px;background:var(--surface);color:var(--ink);border-radius:14px;padding:12px 14px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:13px}.hpop .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px}.hpop .t b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpop .t span{font-weight:700}.hpop .s{color:var(--mute);font-size:12.5px;margin-top:2px}.hpop dl{margin:9px 0 4px;display:grid;gap:5px}.hpop dl div{display:flex;justify-content:space-between}.hpop dt{color:var(--mute)}.hpop dd{margin:0;font-weight:600}.hpop .b{display:flex;border-top:1px solid var(--rule);margin-top:7px}.hpop .b>*{flex:1;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:10px 0 7px;cursor:pointer;text-align:center;text-decoration:none}.hpop .b>*+*{border-left:1px solid var(--rule)}
->>>>>>> origin/main
 .hmk{display:flex;align-items:center;justify-content:flex-end;gap:2px;font-size:11.5px;color:var(--mute);margin:8px 2px 0}.hmk span{margin:0 4px}.hmk i.hm{position:static;width:18px;height:9px;border-radius:2px;padding:0}
 .hmb{background:#14181F;border-radius:16px;padding:6px 4px 6px 6px;overflow:hidden}.hmi{position:relative}
 .hm{position:absolute;border:0;padding:0;border-radius:3px;background:#3B4350;color:#fff;font-family:inherit;line-height:1.22;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
@@ -1221,11 +1218,7 @@ function hStocks(L,x,y,w,h,m,max){for(let n=L.length;;n--){const V=L.slice(0,n).
 /* 등락률: 오늘은 snap/날짜.json, 1주·1개월은 60일 종가. null=받는 중, false=없음 */
 function hSnap(){const d=CUR;if(SN[d]===undefined){SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='group')render()})}
   if(hp>1)histLoad();return hp>1&&HI===null?null:SN[d]}
-<<<<<<< HEAD
-const hChg=c=>{const x=SN[CUR]&&SN[CUR].c[c];if(!x)return null;if(hp===1)return x[2];const at=HI?HI.d.indexOf(CUR):-1,h=HI&&HI.c[c],b=h&&h[at-hp];return at>=hp&&b?(h[at]/b-1)*100:null};
-=======
 const hChg=(c,n=hp)=>{const x=SN[CUR]&&SN[CUR].c[c];if(!x)return null;if(n===1)return x[2];const at=HI?HI.d.indexOf(CUR):-1,h=HI&&HI.c[c],b=h&&h[at-n];return at>=n&&b?(h[at]/b-1)*100:null};
->>>>>>> origin/main
 const hpSeg=()=>`<div class="seg small" role="tablist" aria-label="기간">${Object.entries(HP).map(([k,[t]])=>`<button role="tab" data-hp="${k}" aria-selected="${+k===hp}">${t}</button>`).join('')}</div>`;
 const sSel=(a,cur,o)=>`<label class="sortsel"><select ${a} aria-label="정렬">${Object.entries(o).map(([k,t])=>`<option value="${k}"${k===cur?' selected':''}>${t}</option>`).join('')}</select></label>`;
 /* 테마: snap/themes.json {t:[[이름,[코드…]]]} (네이버 테마 + 네이버에 없는 한투 테마). 테마 등락 = 종목 등락 단순 평균 */
@@ -1250,8 +1243,6 @@ function etfView(){const d=CUR,E=EF[d];if(E===undefined){EF[d]=null;j(`etf/${d}.
   <div class="list rows">${L.map((x,i)=>`<a class="row frow mv etf" href="https://younggeun.github.io/Chart/stock/#${x[0]}" target="_blank" rel="noopener"><div class="rk">${i+1}</div><div><div class="name">${esc(x[1])}</div><div class="sub">${dots('거래대금 '+big(x[5]),x[6]==null?'':'3개월 '+pct(x[6],1))}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></a>`).join('')}</div>`}
 /* 전 종목 업종·시총 (히트맵, 테마, 상세 창) */
 let GMP;const mapLoad=()=>GMP||(GMP=j('snap/map.json').then(x=>{GMAP=x}).catch(()=>{GMAP=false}));
-<<<<<<< HEAD
-=======
 /* 히트맵 칸을 누르면 칸 옆에 작은 말풍선. '자세히'나 같은 칸을 한 번 더 누르면 상세 창 */
 const hPopOff=()=>{document.querySelectorAll('.hpop').forEach(x=>x.remove());document.querySelectorAll('.hm.sel').forEach(x=>x.classList.remove('sel'))};
 function hPop(b){const c=b.dataset.hc,nm=b.dataset.nm,box=b.parentElement,again=b.classList.contains('sel');hPopOff();if(again)return openDet(c,nm);
@@ -1263,7 +1254,6 @@ function hPop(b){const c=b.dataset.hc,nm=b.dataset.nm,box=b.parentElement,again=
   const W=box.clientWidth,H=box.clientHeight,w=el.offsetWidth,h=el.offsetHeight,cx=b.offsetLeft+b.offsetWidth/2,dn=b.offsetTop+b.offsetHeight+7,up=b.offsetTop-h-7;
   el.style.left=Math.max(0,Math.min(W-w,cx-w/2))+'px';el.style.top=(dn+h<=H?dn:up>=0?up:Math.max(0,b.offsetTop+(b.offsetHeight-h)/2))+'px';
   if(HI===undefined||HI===null){const p=histLoad();if(p&&p.then)p.then(()=>{if(el.isConnected)fill()})}}
->>>>>>> origin/main
 function heatView(){const d=CUR;
   if(GMAP==null)mapLoad().then(()=>{if(tab==='group')render()});
   const sn=hSnap();if(GMAP===null||sn===null)return '<div class="skel" style="height:420px"></div>';
@@ -1522,12 +1512,8 @@ function render(){
   document.querySelectorAll('[data-es]').forEach(b=>b.onchange=()=>{es=b.value;render()});
   document.querySelectorAll('[data-hp]').forEach(b=>b.onclick=()=>{hp=+b.dataset.hp;render()});
   document.querySelectorAll('[data-hg]').forEach(b=>b.onclick=()=>{hg=b.dataset.hg===''?null:+b.dataset.hg;render();toTab()});
-<<<<<<< HEAD
-  document.querySelectorAll('[data-hc]').forEach(b=>b.onclick=e=>{e.stopPropagation();openDet(b.dataset.hc,b.dataset.nm)});
-=======
   document.querySelectorAll('[data-hc]').forEach(b=>b.onclick=e=>{e.stopPropagation();hPop(b)});
   if(document.querySelector('.hmi'))document.querySelector('.hmi').onclick=e=>{if(!e.target.closest('.hpop'))hPopOff()};
->>>>>>> origin/main
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
