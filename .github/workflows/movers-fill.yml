@@ -1,0 +1,36 @@
+# 일회용: 지난 날짜의 시장 탭 파일만 추가 (스캔·픽·텔레그램 없음). 다른 파일이 바뀌면 멈춘다
+name: movers-fill
+on:
+  push: { branches: [movers-fill], paths: [".github/workflows/movers-fill.yml"] }
+permissions:
+  contents: write
+concurrency: { group: nightly-scan, cancel-in-progress: false }
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - name: 스캔이 저장한 일봉 복원 (읽기만)
+        uses: actions/cache/restore@v4
+        with: { path: cache, key: ohlcv-none, restore-keys: ohlcv-, fail-on-cache-miss: true }
+      - name: 채우기
+        run: |
+          git fetch -q origin gh-pages:gh-pages && git worktree add site gh-pages
+          grep -q moverView site/index.html   # 새 화면이 먼저 올라가 있어야 함
+          python -m tools.movers_fill site cache/ohlcv-krx.pkl.gz
+          cd site && test "$(git status --short | tr -d '\n')" = "?? movers/"
+          git config user.name "claude-screener-bot"
+          git config user.email "claude-screener-bot@users.noreply.github.com"
+          git add -A && git commit -qm "시장 탭 지난 날짜 채움" && git push -q origin gh-pages
+      - uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+      - name: 실제 주소 확인
+        run: |
+          sleep 15; U=https://screener-claude.pages.dev
+          for d in 2026-12-15 2026-12-24; do curl -sf "$U/movers/$d.json?t=$GITHUB_RUN_ID" | python -c "import json,sys; d=json.load(sys.stdin); print('LIVE|', d['date'], d['n'])"; done
+          curl -sf "$U/?t=$GITHUB_RUN_ID" | grep -c moverView | sed 's/^/LIVE|화면 /'
