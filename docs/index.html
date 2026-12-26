@@ -1210,12 +1210,12 @@ let THM,ht=null,ts='up';
 function themeView(){const d=CUR;
   if(THM===undefined){THM=null;j('snap/themes.json').then(x=>{THM=x}).catch(()=>{THM=false}).then(()=>{if(tab==='group')render()})}
   const sn=hSnap();if(THM===null||sn===null)return '<div class="skel"></div>';if(!THM||!sn)return empty(`${md(d)} 테마 기록이 없어요`,'전 종목 기록이 있는 날부터 볼 수 있어요.');
-  const L=THM.t.map(([n,C],i)=>{const S=C.map(c=>({c,x:sn.c[c],g:hChg(c)})).filter(q=>q.x&&q.g!=null).sort((a,b)=>b.g-a.g);return{i,n,S,g:S.length?S.reduce((a,b)=>a+b.g,0)/S.length:null,up:S.filter(q=>q.g>0).length}}).filter(x=>x.S.length>3);
+  const L=THM.t.map(([n,C],i)=>{const S=C.map(c=>({c,x:sn.c[c],g:hChg(c)})).filter(q=>q.x&&q.g!=null).sort((a,b)=>b.g-a.g);return{i,n,S,g:S.length?S.reduce((a,b)=>a+b.g,0)/S.length:null,up:S.filter(q=>q.g>0).length}}).filter(x=>x.S.length>9);
   const one=ht!=null&&L.find(x=>x.i===ht);
   if(one)return `<div class="hmt">${hpSeg()}</div><div class="hmh"><button type="button" data-ht="">‹ 테마</button><b>${esc(one.n)}</b><span class="${updn(one.g)}">${pct(one.g,1)}</span><em>${one.S.length}종목</em></div>
    <div class="list rows">${one.S.map((q,i)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(q.x[0],'',q.c)}<div><div class="name" data-code="${q.c}" data-nm="${esc(q.x[0])}">${esc(q.x[0])}${star({code:q.c,name:q.x[0],close:q.x[1]},(inReport(q.c)||{}).st||'',d)}${whereTags(q.c,'').replace(chip('흐름 밖'),'')}</div><div class="sub">${GMAP&&GMAP.c[q.c]&&GMAP.c[q.c][1]?'시총 '+big(GMAP.c[q.c][1]):q.c}</div></div><div class="r"><b class="${updn(q.g)}">${pct(q.g,1)}</b><small>${f(q.x[1])}</small></div></div>`).join('')}</div>`;
   const Z=L.sort((a,b)=>ts==='up'?b.g-a.g:a.g-b.g).slice(0,20);
-  return `<div class="hmt">${hpSeg()}${sSel('data-ts',ts,{up:'많이 오른 순',dn:'많이 내린 순'})}</div><p class="lead">종목 평균 · 테마 ${L.length}개 중 20개</p>
+  return `<div class="hmt">${hpSeg()}${sSel('data-ts',ts,{up:'많이 오른 순',dn:'많이 내린 순'})}</div><p class="lead">종목 평균 · 10종목↑ · ${L.length}개 중 20개</p>
   <div class="list rows hml">${Z.map(x=>`<button type="button" data-ht="${x.i}"><b>${esc(x.n)}</b><span class="${updn(x.g)}">${pct(x.g,1)}</span><small>${esc((ts==='up'?x.S:[...x.S].reverse()).slice(0,3).map(q=>q.x[0]).join(', '))}</small><em>오름 ${x.up}/${x.S.length}</em></button>`).join('')}</div>`}
 /* ETF: etf/날짜.json {e:[[코드,이름,갈래,종가,등락,거래대금 억,3개월]]}. 레버리지·인버스·채권·금리형은 저장할 때 뺌. 누르면 차트 사이트로 */
 const EK={kr:'국내 업종·테마',us:'해외',idx:'지수'},EF={};let ek='kr',es='up';
@@ -1244,7 +1244,7 @@ function heatView(){const d=CUR;
   <div class="list rows hml">${Z.map(x=>`<button type="button" data-hg="${x.i}"><b>${esc(hn(x.n))}</b><small>${esc(x.L.slice(0,3).map(y=>y.n).join(', '))}</small><span class="${updn(x.g)}">${pct(x.g,1)}</span></button>`).join('')}</div>`}
 function groupView(){const d=CUR,G=GR[d];
   if(G===undefined){j(`groups/${d}.json`).then(x=>{GR[d]=x}).catch(()=>{GR[d]=null}).then(()=>{if(tab==='group'&&CUR===d)render()});return '<div class="skel"></div>'}
-  if(!G||!G.groups||!G.groups.length)return empty(`${md(d)} 주도 그룹이 없어요`,'매 거래일 스캔 때 함께 저장해요. 12월 22일 스캔부터 쌓여요.');
+  if(!G||!G.groups||!G.groups.length)return empty(`${md(d)} 강한 업종 기록이 없어요`,'매 거래일 스캔 때 함께 저장해요. 12월 22일 스캔부터 쌓여요.');
   if(HI===undefined)histLoad();
   const rows=[...G.groups].sort((a,b)=>gk==='score'?a.rank-b.rank:(b[gk]??-1e9)-(a[gk]??-1e9));
   return `${hint('그룹 안 종목들이 얼마나 강한지로 매긴 순위예요. 그룹 → 종목 → 근거 순으로 눌러 보세요.','네이버 업종으로 묶은 그룹이에요. 그룹 안 종목(20일 평균 거래대금 5억 이상) 중 <b>52주 고점 −15% 안</b> 비율, <b>50일선 위</b> 비율, <b>RS 중앙값</b>, <b>1개월 수익률 중앙값</b>을 그룹끼리 비교해 순위를 매겨요. 상위 1/3이 주도, ▲▼는 지난주(5스캔 전) 대비예요.')}
