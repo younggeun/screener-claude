@@ -1,0 +1,17 @@
+# 일회용: ETF 자료 확인 (읽기만)
+name: etf-probe
+on:
+  push: { branches: [etf-probe], paths: [".github/workflows/etf-probe.yml"] }
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env: { SCREENER_SOURCE: naver }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - run: python -m tools.etf_probe
