@@ -1,0 +1,10 @@
+name: mood-probe
+on: {push: {branches: [mood-probe]}}
+permissions: {contents: read}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests lxml && python probe.py
