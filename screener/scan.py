@@ -546,6 +546,14 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[wide] 건너뜀: {e!r}")
         report["wide"], report["strong"], report["thin"] = [], [], []
+    try:  # 시장 탭 순위 (급등주·거래대금 급증·신고가·신저가, 픽·흐름과 무관)
+        from . import groups as G1, movers
+        gm = G1.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
+        mv = movers.build(live, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()})
+        movers.write(out, mv)
+        print(f"[movers] {mv['n']}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[movers] 건너뜀: {e!r}")
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
