@@ -269,6 +269,12 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .frow .rk{color:var(--faint);font-size:13px;font-weight:600;padding-top:2px}
 .frow .s{grid-column:3/-1}
 .frow .inv{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:2px}.inv span{display:flex;justify-content:space-between;white-space:nowrap}.inv b{font-weight:500}@media(max-width:359px){.frow .inv{grid-column:1/-1}}
+.mt{font-size:16px;margin:18px 2px 8px}.mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mcd{background:var(--surface);border-radius:var(--radius);padding:14px;min-width:0}.mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.mh b{font-size:14px}.mh small{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.mv1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}.mv1 i{font-style:normal;font-size:13px;margin-left:1px}.mv1 span{font-size:12.5px;font-weight:600;margin-left:6px}
+.mln{display:block;width:100%;height:44px;margin:8px 0 10px}.mln polyline{fill:none;stroke:var(--mute);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.rg{position:relative;height:4px;border-radius:2px;background:var(--rule);margin:0 5px}.rg i{position:absolute;top:-3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--ink)}.rl{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:7px;white-space:nowrap}.rl em{font-style:normal;color:var(--faint)}@media(max-width:380px){.mcd{padding:12px}.mv1{font-size:17.5px}.mv1 span{font-size:11.5px;margin-left:4px}.rs{gap:10px;font-size:12px}}.mg .mcd:last-child:nth-child(odd){grid-column:1/-1}.mcd p{font-size:12px;color:var(--mute);line-height:1.45;margin:8px 0 0}
+.mfs{padding:4px 16px}.mf{padding:14px 0}.mf+.mf{border-top:1px solid var(--rule)}.mf.sub{padding-left:14px}.mf .mh b{font-size:15px}.mf.sub .mh b{font-weight:600;color:var(--mute)}.rn{font-size:13px;font-weight:600}.bars{display:block;width:100%;height:40px;margin:8px 0}.bars .z{stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke}.bars .up{fill:var(--up)}.bars .dn{fill:var(--dn)}
+.m3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.m3 small{font-size:12px;color:var(--faint);margin-right:5px}.m3 b{font-size:13.5px;white-space:nowrap}.rs{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--mute);margin-top:4px}.rs .bars{flex:1;height:24px;margin:0;min-width:0}.rs span{white-space:nowrap}
 .frow .r b.up{color:var(--up)} .frow .r b.dn{color:var(--dn)}
 .frow .mk{display:inline-block;width:auto;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 6px;margin-left:6px;background:var(--wash);color:var(--ink);vertical-align:2px}
 
@@ -1151,8 +1157,8 @@ function drawCandle(el,c,T,L,p){
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (종목별 확정치로 다시 매김, 못 받은 종목만 est=가집계) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
 /* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
-const MVK={flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
-const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${mk==='flow'?flowView():moverView()}`;
+const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
+const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({mood:moodView,mflow:mflowView,run:runView,flow:flowView}[mk]||moverView)()}`;
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
@@ -1164,6 +1170,32 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
    <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
 /* 주체: [칸 이름, 금액 키, 옆에 같이 보일 주체, 그 금액 키] */
+/* ---------- 분위기·시장 수급·연속 매수: mood/날짜.json. 보여 주기만 하고 고르는 데는 안 씀 ---------- */
+const MD={};let mm='KOSPI',rw='pension';
+function moodGet(d){if(MD[d]===undefined){MD[d]=null;j(`mood/${d}.json`).then(x=>{MD[d]=x}).catch(()=>{MD[d]=false}).then(()=>{if(tab==='flow'&&CUR===d)render()})}return MD[d]}
+const moodWait=(M,t)=>M===null?'<div class="skel"></div>':empty(`${md(CUR)} ${t} 자료가 없어요`,'');
+const jo=v=>{const a=Math.abs(v)/100,s=v>0?'+':v<0?'−':'';return s+(a>=1e4?f(a/1e4,1)+'조':f(a,0)+'억')};
+const runTx=n=>Math.abs(n)<2?(n>0?'하루 매수':n<0?'하루 매도':'-'):`${Math.abs(n)}일 연속 ${n>0?'매수':'매도'}`;
+const bars=v=>{const m=Math.max(...v.map(Math.abs))||1,w=100/v.length;return `<svg class="bars" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H100" class="z"/>${v.map((x,i)=>{const h=Math.max(.6,Math.abs(x)/m*19);return `<rect x="${(i*w+w*.14).toFixed(2)}" y="${(x>0?20-h:20).toFixed(2)}" width="${(w*.72).toFixed(2)}" height="${h.toFixed(2)}" class="${updn(x)}"/>`}).join('')}</svg>`};
+const mLine=v=>{const a=Math.min(...v),b=Math.max(...v),y=x=>37-(x-a)/((b-a)||1)*34;return `<svg class="mln" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${v.map((x,i)=>`${(i/(v.length-1)*100).toFixed(1)},${y(x).toFixed(1)}`).join(' ')}"/></svg>`};
+/* 이름, 뜻, 소수 자리, 단위, 변화를 %로 볼지 */
+const MS={vkospi:['VKOSPI','코스피가 크게 흔들릴 것 같으면 올라요',2,'',1],vix:['VIX','미국 증시가 크게 흔들릴 것 같으면 올라요',2,'',1],usdkrw:['원/달러','오르면 원화가 약해진 거예요',1,'원',1],us10y:['미국 10년 금리','',2,'%',0],kr3y:['국고채 3년 금리','',2,'%',0],deposit:['고객 예탁금','주식을 사려고 맡겨 둔 돈',1,'조',1],credit:['신용 잔고','빚내서 산 주식 금액',1,'조',1]};
+function moodCard(k,S){const [nm,why,n,u,p]=MS[k],v=S.v,c=v.at(-1),b=v.at(-2),lo=Math.min(...v),hi=Math.max(...v),at=hi>lo?(c-lo)/(hi-lo)*100:50,g=c-b,yr=v.length>180,x=q=>q.toLocaleString('ko-KR',{minimumFractionDigits:n,maximumFractionDigits:n});
+  return `<div class="mcd"><div class="mh"><b>${nm}</b><small>${md(S.d.at(-1))}</small></div><div class="mv1">${x(c)}<i>${u}</i><span class="${!p&&Math.abs(g)<.005?'':updn(g)}">${p?pct(g/b*100,1):Math.abs(g)<.005?'그대로':`${g>0?'+':'−'}${Math.abs(g).toFixed(2)}%p`}</span></div>${mLine(v)}
+  <div class="rg"><i style="left:${at.toFixed(1)}%"></i></div><div class="rl"><span>${x(lo)}</span><em>${yr?"1년":"5개월"} 범위</em><span>${x(hi)}</span></div>${why?`<p>${why}</p>`:''}</div>`}
+function moodView(){const M=moodGet(CUR);if(!M)return moodWait(M,'시장 분위기');const S=M.series,G=(t,L)=>{L=L.filter(k=>S[k]&&S[k].v.length>1);return L.length?`<h3 class="mt">${t}</h3><div class="mg">${L.map(k=>moodCard(k,S[k])).join('')}</div>`:''};
+  return G('변동성',['vkospi','vix'])+G('환율·금리',['usdkrw','us10y','kr3y'])+G('증시 주변 돈',['deposit','credit'])}
+function mflowView(){const M=moodGet(CUR);if(!M)return moodWait(M,'시장 수급');const D=M.market[mm],sum=(v,n)=>v.slice(-n).reduce((a,b)=>a+b,0),row=([k,t,sub])=>{const {v,run}=D.w[k];return `<div class="mf${sub?' sub':''}"><div class="mh"><b>${t}</b><span class="rn ${updn(run)}">${runTx(run)}</span></div>${bars(v)}<div class="m3">${[['오늘',1],['5일',5],['20일',20]].map(([l,n])=>{const q=sum(v,n);return `<div><small>${l}</small><b class="${updn(q)}">${jo(q)}</b></div>`}).join('')}</div></div>`};
+  return `<div class="fctl"><div class="seg small" role="tablist" aria-label="시장">${[['KOSPI','코스피'],['KOSDAQ','코스닥']].map(([k,t])=>`<button role="tab" data-mm="${k}" aria-selected="${k===mm}">${t}</button>`).join('')}</div></div><p class="lead">${md(CUR)}까지 최근 20거래일 순매수. 막대가 위면 산 날, 아래면 판 날이에요.</p>
+  <div class="panel mfs">${[['foreign','외국인'],['inst','기관 전체'],['pension','연기금',1],['invtrust','투신',1],['securities','금융투자',1],['indiv','개인']].map(row).join('')}</div>`}
+const RW={pension:'연기금',invtrust:'투신',foreign:'외국인',both:'외국인+연기금'};
+function runView(){const M=moodGet(CUR);if(!M)return moodWait(M,'연속 매수');const L=M.lists[rw]||[],bo=rw==='both';
+  return `<div class="fctl"><div class="seg small fwho" role="tablist" aria-label="주체">${Object.entries(RW).map(([k,t])=>`<button role="tab" data-rw="${k}" aria-selected="${k===rw}">${t}</button>`).join('')}</div></div>
+  <p class="lead">${bo?'최근 5거래일 합계로 외국인과 연기금이 둘 다 10억 넘게 산 종목 (합친 금액순).':`${RW[rw]}이 3일 이상 하루도 안 빠지고 산 종목 (오래 산 순, 합계 30억 이상).`}</p>
+  ${L.length?`<div class="list rows">${L.map((x,i)=>`<div class="row frow"><div class="rk">${i+1}</div>${av(x.n,'',x.c)}<div><div class="name" data-code="${x.c}" data-nm="${esc(x.n)}">${esc(x.n)}${star({code:x.c,name:x.n,close:x.px},(inReport(x.c)||{}).st||'',CUR)}</div><div class="sub">${bo?`함께 산 날 ${x.days}일`:f(x.px)+'원'}</div></div>
+   <div class="r"><b class="${bo?'up':''}">${bo?eok(x.f+x.p):x.run+'일째'}</b><small>${bo?`5일 <span class="${updn(x.chg)}">${pct(x.chg,1)}</span>`:`<span class="up">${eok(x.amt)}</span>`}</small></div>
+   <div class="s rs">${bo?`<span>외국인 <b>${eok(x.f)}</b></span><span>연기금 <b>${eok(x.p)}</b></span>`:`${bars(x.b)}<span>${x.chg==null?'':`산 동안 주가 <b class="${updn(x.chg)}">${pct(x.chg,1)}</b>`}</span>`}</div></div>`).join('')}</div>`:empty('조건에 맞는 종목이 없어요','')}`}
+
 const FW={foreign:['외국인','foreign_amt','기관','inst_amt'],inst:['기관','inst_amt','외국인','foreign_amt'],pension:['연기금','pension_fund_amt','기관 전체','inst_amt'],invtrust:['투신','invtrust_amt','기관 전체','inst_amt'],securities:['금융투자','securities_amt','기관 전체','inst_amt']};
 function flowView(){const d=CUR,F=FL[d];
   if(F===undefined){j(`flows/${d}.json`).then(x=>{FL[d]=x}).catch(()=>{FL[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
@@ -1563,6 +1595,8 @@ function render(){
   document.querySelectorAll('[data-hc]').forEach(b=>b.onclick=e=>{e.stopPropagation();hPop(b)});
   if(document.querySelector('.hmi'))document.querySelector('.hmi').onclick=e=>{if(!e.target.closest('.hpop'))hPopOff()};
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();toTab();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
+  document.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{mm=b.dataset.mm;render()});
+  document.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{rw=b.dataset.rw;render()});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
   document.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{fp=b.dataset.fp;render()});
