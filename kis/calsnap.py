@@ -28,6 +28,7 @@ from .client import KisClient, KisError
 
 SEED = Path(__file__).with_name("cal_seed.json")
 AHEAD = 100            # 앞으로 며칠까지 달력에
+LIMIT = 90             # 이 초가 지나면 더 부르지 않고 받은 것만 저장 (저녁 스캔을 붙잡지 않게)
 MIN_PCT = 1.0          # 보호예수·새 주식은 전체 주식의 1% 이상만 (우리 목록 종목은 새 주식이면 다)
 NEW_KIND = ("국내CB행사", "해외CB행사", "국내BW행사", "해외BW행사", "주식전환", "유상증자")
 D = lambda s: dt.date.fromisoformat(s)  # noqa: E731
@@ -48,6 +49,15 @@ def num(s) -> float:
         return 0.0
 
 
+def limited(f, until: float):
+    """시간이 다 되면 부르지 않고 바로 실패."""
+    def g(*a, **k):
+        if time.time() > until:
+            raise TimeoutError
+        return f(*a, **k)
+    return g
+
+
 def split(ask, a: dt.date, b: dt.date, cap: int) -> list[dict]:
     """개수 제한에 걸리면 날짜를 반으로 나눠 다시. ask(a, b) → 빈 줄을 뺀 행들."""
     r = ask(a, b)
@@ -58,10 +68,11 @@ def split(ask, a: dt.date, b: dt.date, cap: int) -> list[dict]:
 
 
 # ---------- 한투 일정 ----------
-def kis_events(c, day: dt.date, names: dict, mine: set) -> list[list]:
+def kis_events(ksd, day: dt.date, names: dict, mine: set, old: list | None = None) -> list[list]:
+    """ksd: KisClient.ksd. 못 받은 종류는 지난번 것(old)을 이어 쓴다."""
     end = day + dt.timedelta(days=AHEAD)
     back = day - dt.timedelta(days=45)                       # 기준일은 지났어도 청약은 앞으로일 수 있음
-    get = lambda k, a, b, cap=100, **x: split(lambda p, q: c.ksd(k, p, q, **x), a, b, cap)  # noqa: E731
+    get = lambda k, a, b, cap=100, **x: split(lambda p, q: ksd(k, p, q, **x), a, b, cap)  # noqa: E731
     out: dict[tuple, list] = {}
     bad = []
 
@@ -69,11 +80,14 @@ def kis_events(c, day: dt.date, names: dict, mine: set) -> list[list]:
         if code in names and day.isoformat() <= d <= end.isoformat():
             out[(d, code, kind, text)] = [d, code, kind, text, round(pct, 2)]
 
-    def part(name, f):
+    def part(f, *kinds):
         try:
             f()
         except Exception as e:  # noqa: BLE001  하나를 못 받아도 나머지는 저장
-            bad.append(f"{name} {getattr(e, 'msg_cd', '') or type(e).__name__}")
+            bad.append(f"{kinds[0]} {getattr(e, 'msg_cd', '') or type(e).__name__}")
+            for x in old or []:
+                if x[2] in kinds:
+                    add(*x)
 
     def paid():
         for x in get("paidin-capin", day, end, GB1="1") + get("paidin-capin", back, end, GB1="2"):
@@ -103,12 +117,12 @@ def kis_events(c, day: dt.date, names: dict, mine: set) -> list[list]:
             if p >= MIN_PCT or code in mine:
                 add(d, code, "새 주식 상장", share(p), p)
 
-    part("유상증자", paid)
-    part("무상증자", bonus)
-    part("감자", stop("cap-dcrs", lambda x: "감자"))
-    part("병합", stop("rev-split", lambda x: "주식 병합" if num(x["inter_af_face_amt"]) > num(x["inter_bf_face_amt"]) else "주식 분할"))
-    part("합병", stop("merger-split", lambda x: "회사 분할" if "분할" in (x.get("merge_type") or "") else "합병"))
-    part("새 주식", listed)
+    part(paid, "유상증자")
+    part(bonus, "무상증자")
+    part(stop("cap-dcrs", lambda x: "감자"), "감자")
+    part(stop("rev-split", lambda x: "주식 병합" if num(x["inter_af_face_amt"]) > num(x["inter_bf_face_amt"]) else "주식 분할"), "주식 병합", "주식 분할")
+    part(stop("merger-split", lambda x: "회사 분할" if "분할" in (x.get("merge_type") or "") else "합병"), "합병", "회사 분할")
+    part(listed, "새 주식 상장")
     if bad:
         print("[calsnap] 못 받음:", ", ".join(bad))
     return sorted(out.values())
@@ -118,10 +132,10 @@ def share(p: float) -> str:
     return "아주 적음" if p < .05 else f"전체 주식의 {p:.0f}%" if p >= 10 else f"전체 주식의 {p:.1f}%"
 
 
-def deposits(c, st: dict, day: dt.date) -> None:
+def deposits(ksd, st: dict, day: dt.date) -> None:
     """새로 맡긴 보호예수를 더하고 끝난 것은 지운다. dep: {코드: {"시작|끝|주식수": 비율%}}"""
     a = min(D(st["dep_to"]), day) - dt.timedelta(days=5)     # 늦게 올라오는 것까지 며칠 겹쳐 받음
-    for x in split(lambda p, q: c.ksd("mand-deposit", p, q), a, day, 20):
+    for x in split(lambda p, q: ksd("mand-deposit", p, q), a, day, 20):
         s, _, e = (x.get("depo_date") or "").partition("~")
         if iso(e):
             st["dep"].setdefault(x["sht_cd"], {})[f"{iso(s)}|{iso(e)}|{num(x['stk_qty']):.0f}"] = num(x["tot_issue_qty_per_rate"]) / 100
@@ -298,6 +312,24 @@ def expect(last: dict, plan: list | None, day: dt.date, hol: set) -> tuple[list 
     return None, done
 
 
+def holidays(ask, st: dict, day: dt.date) -> list[str]:
+    """평일 휴장일. 한 번에 24일쯤만 오므로 받은 데까지(hol_to) 적어 두고 모자란 뒤쪽만 더 받는다."""
+    end, rows = (day + dt.timedelta(days=AHEAD)).isoformat(), ask(day)
+    got = {r["date"]: r["open"] for r in rows}
+    to = max([st.get("hol_to", ""), *got])
+    for _ in range(6):
+        if to >= end:
+            break
+        more = {r["date"]: r["open"] for r in ask(D(to) + dt.timedelta(days=1))}
+        if not more or max(more) <= to:
+            break
+        got.update(more)
+        to = max(more)
+    keep = {h for h in st.get("hol", []) if h >= day.isoformat() and h not in got}
+    st["hol"], st["hol_to"] = sorted(keep | {d for d, o in got.items() if not o and D(d).weekday() < 5}), to
+    return st["hol"]
+
+
 # ---------- 저장 ----------
 def load(p: Path, default=None):
     try:
@@ -320,19 +352,20 @@ def run(out: Path, day: str, c, dart) -> str:
     old = load(d / "latest.json", {})
     mine = ours(load(out / "reports" / f"{day}.json", {}))
     note = []
+    until = time.time() + LIMIT
+    ksd = limited(c.ksd, until)
     try:
-        rows = c.holidays(t)
-        hol = sorted(r["date"] for r in rows if not r["open"] and D(r["date"]).weekday() < 5)
-        hol = sorted(set(hol) | {h for h in old.get("hol", []) if h >= day})
+        hol = holidays(limited(c.holidays, until), st, t)
     except Exception as e:  # noqa: BLE001
         note.append(f"휴장일 {type(e).__name__}")
-        hol = old.get("hol", [])
-    ev = kis_events(c, t, names, mine)
+        hol = st.get("hol", [])
+    ev = kis_events(ksd, t, names, mine, old.get("ev"))
     try:
-        deposits(c, st, t)
+        deposits(ksd, st, t)
     except Exception as e:  # noqa: BLE001
         note.append(f"보호예수 {type(e).__name__}")
     if dart:
+        dart.listing = limited(dart.listing, until)
         try:
             earnings(dart, st, t)
         except Exception as e:  # noqa: BLE001

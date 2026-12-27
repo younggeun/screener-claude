@@ -34,7 +34,7 @@ KisClient.get = timed
 L = S.Dart.get
 S.Dart.get = lambda self, p, **k: (print("## dart", p, k.get("page_no"), flush=True), L(self, p, **k))[1]
 site, O = Path("/tmp/site"), Path("test/out/cal2")
-for i in range(1):
+for i in range(2):
     t = time.time()
     print("##", S.run(site, "2026-12-24", KisClient(), S.Dart(os.environ["DART_API_KEY"].strip())), round(time.time() - t), "초")
 shutil.rmtree(O, ignore_errors=True)
