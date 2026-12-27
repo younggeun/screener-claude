@@ -18,6 +18,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from kis import tokenstore
+
 BASE = {
     "prod": "https://openapi.koreainvestment.com:9443",
     "paper": "https://openapivts.koreainvestment.com:29443",
@@ -123,10 +125,21 @@ class KisClient:
             j = json.loads(self._token_file().read_text())
         except (OSError, ValueError):
             return False
-        if j.get("expires_at", 0) - time.time() > 600:
+        return self._take(j)
+
+    def _take(self, j: dict | None) -> bool:
+        if j and j.get("expires_at", 0) - time.time() > 600:
             self._token, self._token_exp = j["access_token"], j["expires_at"]
             return True
         return False
+
+    def _write_token_file(self) -> None:
+        f = self._token_file()
+        tmp = f.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            json.dump({"access_token": self._token, "expires_at": self._token_exp}, fh)
+        tmp.replace(f)
 
     def _issue(self) -> requests.Response:
         """토큰 발급 POST. 서버에 연결조차 안 된 때만(발급 안 됨이 확실) 쉬었다 다시: 해외 서버에서 가끔 그렇다 (2026-12-26 두 번)."""
@@ -153,6 +166,9 @@ class KisClient:
                 fcntl.flock(lk, fcntl.LOCK_EX)
                 if not force and self._read_token_file():
                     return self._token
+                if not force and self._take(tokenstore.load(self._token_file().stem, self._secret)):    # 서버가 꺼졌다 켜졌을 때
+                    self._write_token_file()
+                    return self._token
                 # 발급은 1분 1회. 거절되면 연달아 다시 시도하지 않고 61초 뒤 한 번만 재시도 (잠금 안이라 다른 요청은 기다렸다 같은 토큰 사용)
                 for attempt in range(2):
                     wait = self._last_issue + TOKEN_GAP - time.monotonic()
@@ -169,12 +185,8 @@ class KisClient:
                         raise err
                 self._token = j["access_token"]
                 self._token_exp = time.time() + int(j.get("expires_in", 86400))
-                f = self._token_file()
-                tmp = f.with_suffix(".tmp")
-                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(fd, "w") as fh:
-                    json.dump({"access_token": self._token, "expires_at": self._token_exp}, fh)
-                tmp.replace(f)
+                self._write_token_file()
+                tokenstore.save(self._token_file().stem, self._secret, {"access_token": self._token, "expires_at": self._token_exp})
                 return self._token
 
     # ---------- 공통 GET ----------

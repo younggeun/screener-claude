@@ -1,14 +1,16 @@
 """시장 분위기·시장 수급·연속 매수를 날마다 저장 (사이트 '시장' 탭). 보여 주기만 하고 픽·관심을 고르는 데는 쓰지 않는다.
 
   mood/YYYY-MM-DD.json  그날의 시장별 투자자 순매수 20일 + 연속 매수 종목 (날마다 한 파일씩 쌓임)
+  mood/own.json         스캔 목록(픽·흐름 등) 종목의 외국인·연기금·투신 20일. 마지막 날 것만, 날마다 덮어씀 (종목 창의 막대)
   mood/series.json      VKOSPI·VIX·환율·금리·예탁금·신용 종가. 한 파일에 날짜를 이어 붙임
 
-flowsnap 이 종목별 확정치를 받은 뒤 그대로 넘겨받아 쓰므로 종목 조회는 늘지 않는다 (추가 조회는 10번 안팎).
+flowsnap 이 받은 종목별 확정치를 넘겨받아 쓰고, 스캔 목록에서 빠진 종목(12/24 는 71개, 36초)만 더 받는다.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -16,6 +18,8 @@ import requests
 WHO = {"foreign": "foreign_amt", "pension": "pension_fund_amt", "invtrust": "invtrust_amt"}
 MIN_RUN, MIN_AMT = 3, 3000        # 3일 이상, 합계 30억 이상 (백만원)
 BOTH_DAYS, BOTH_MIN = 5, 1000     # 최근 5거래일 합계가 외국인·연기금 각각 10억 이상
+OWN_AMT = 1000                    # 흐름 줄의 표시: 3일 이상, 합계 10억 이상 (작은 종목도 있어 낮게)
+LISTED = ("picks", "watch", "near", "wide", "strong", "thin", "past")
 TOP = 30
 SHOW = 20                         # 막대로 보여 주는 거래일
 KEEP = 600                        # 시계열에 남기는 날 수
@@ -58,6 +62,35 @@ def lists(frames: dict, names: dict, day: str) -> dict:
         out[w] = sorted(out[w], key=lambda x: (-x["run"], -x["amt"]))[:TOP]
     out["both"] = sorted(both, key=lambda x: -(x["f"] + x["p"]))[:TOP]
     return out
+
+
+def listed(out: Path, day: str) -> dict:
+    """그날 스캔 목록에 오른 종목 {코드: 이름}."""
+    try:
+        r = json.loads((out / "reports" / f"{day}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return {x["code"]: x.get("name") for k in LISTED for x in r.get(k) or [] if x.get("code")}
+
+
+def own(frames: dict, codes, day: str) -> tuple[dict, dict]:
+    """(흐름 줄에 붙일 표시 {코드: [외국인 연속일, 연기금, 투신, 외국인+연기금 5일]}, 종목 창 막대 {코드: 주체별 20일})."""
+    tag, bar = {}, {}
+    for code in codes:
+        df = frames.get(code)
+        if df is None or any(c not in df for c in WHO.values()):
+            continue
+        d = df[df.index <= day]
+        if not len(d) or str(d.index[-1])[:10] != day:
+            continue
+        g = [[int(x) for x in d[c].fillna(0)] for c in WHO.values()]
+        n = [run(v) for v in g]
+        t = [k if k >= MIN_RUN and sum(v[-k:]) >= OWN_AMT else 0 for k, v in zip(n, g)]
+        t.append(int(all(sum(v[-BOTH_DAYS:]) >= BOTH_MIN for v in g[:2])))
+        bar[code] = [v[-SHOW:] for v in g]
+        if any(t):
+            tag[code] = t
+    return tag, bar
 
 
 def market(df, day: str) -> dict | None:
@@ -108,7 +141,7 @@ def series(c, day: str, old: dict, fetch=naver) -> tuple[dict, list]:
     return out, bad
 
 
-def save(out: Path, c, frames: dict, names: dict, day: str) -> str:
+def save(out: Path, c, frames: dict, names: dict, day: str, tags: tuple | None = None) -> str:
     """mood/ 에 저장하고 기록용 한 줄을 돌려준다."""
     d = out / "mood"
     d.mkdir(parents=True, exist_ok=True)
@@ -125,7 +158,10 @@ def save(out: Path, c, frames: dict, names: dict, day: str) -> str:
     L = lists(frames, names, day)
     if not mk and not any(L.values()):
         return f"[moodsnap] {day} 받은 자료가 없음 → 저장 안 함 {bad}"
-    (d / f"{day}.json").write_text(json.dumps({"date": day, "market": mk, "lists": L}, ensure_ascii=False, separators=(",", ":")))
+    tag, bar = tags or ({}, {})
+    (d / f"{day}.json").write_text(json.dumps({"date": day, "market": mk, "lists": L, "own": tag}, ensure_ascii=False, separators=(",", ":")))
+    if bar:
+        (d / "own.json").write_text(json.dumps({"date": day, "c": bar}, separators=(",", ":")))
     f = d / "series.json"
     try:
         old = json.loads(f.read_text())
@@ -135,5 +171,19 @@ def save(out: Path, c, frames: dict, names: dict, day: str) -> str:
     if S:
         f.write_text(json.dumps(S, separators=(",", ":")))
     return (f"[moodsnap] {day} 저장: 시장 {[(k, v['d'][-1], v['w']['foreign']['run']) for k, v in mk.items()]}, "
-            + ", ".join(f"{k} {len(v)}" for k, v in L.items()) + ", 마지막 날 " + " ".join(f"{k} {v['d'][-1][5:]}" for k, v in S.items())
+            + ", ".join(f"{k} {len(v)}" for k, v in L.items()) + f", 흐름 표시 {len(tag)}/{len(bar)}종목" + ", 마지막 날 " + " ".join(f"{k} {v['d'][-1][5:]}" for k, v in S.items())
             + (f", 못 받음 {bad + b}" if bad + b else ""))
+
+
+def daily(out: Path, once, names: dict, day: str) -> str:
+    """저녁 스캔용: 스캔 목록에서 아직 안 받은 종목만 더 받고 저장."""
+    codes = listed(out, day)
+
+    def one(k):
+        try:
+            once.investor(k)
+        except Exception:  # noqa: BLE001  한 종목이 실패해도 나머지는 저장
+            pass
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, [k for k in codes if k not in once.got]))
+    return save(out, once.c, once.got, {**names, **codes}, day, own(once.got, codes, day))
