@@ -1,0 +1,20 @@
+// 떠 있는 Worker(wrangler dev)에 실제로 붙어 보는 확인. node test/smoke.mjs http://127.0.0.1:8787 열쇠
+const [base, key] = process.argv.slice(2), origin = "https://screener-claude.pages.dev";
+const call = async (method, path, body, auth, from = origin) => {
+  const r = await fetch(base + path, { method, headers: { origin: from, "content-type": "application/json", ...(auth ? { authorization: "Bearer " + auth } : {}) }, body: body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+const must = (name, ok) => { console.log(`${ok ? "ok" : "실패"} - ${name}`); if (!ok) process.exitCode = 1; };
+const link = async (name) => { const r = await call("POST", "/v1/devices", { key, name }); return r.body.id + "." + r.body.key; };
+
+for (let i = 0; ; i++) { try { await fetch(base); break; } catch (e) { if (i > 60) throw e; await new Promise((r) => setTimeout(r, 1000)); } }
+must("다른 사이트는 거절", (await call("POST", "/v1/stars", { rows: [] }, null, "https://evil.example")).status === 403);
+must("틀린 열쇠는 거절", (await call("POST", "/v1/devices", { key: "wrong", name: "x" })).status === 401);
+const a = await link("하나"), b = await link("둘"), row = { code: "005930", name: "삼성전자", added: "2026-12-24", px: 71000.5, st: "P", t: 1000 };
+must("담기", JSON.stringify((await call("POST", "/v1/stars", { rows: [row] }, a)).body.rows) === JSON.stringify([{ code: row.code, name: row.name, added: row.added, px: row.px, st: row.st, t: row.t }]));
+must("다른 기기에서 보임", (await call("POST", "/v1/stars", { rows: [] }, b)).body.rows.length === 1);
+await call("POST", "/v1/stars", { rows: [{ ...row, t: 2000, rm: "2026-12-28" }] }, b);
+must("빼면 옛 줄이 와도 안 살아남", (await call("POST", "/v1/stars", { rows: [row] }, a)).body.rows[0].rm === "2026-12-28");
+const devs = (await call("GET", "/v1/devices", null, a)).body.devices;
+must("기기 목록", devs.length === 2);
+must("끊기", (await call("DELETE", "/v1/devices/" + b.split(".")[0], null, a)).status === 200 && (await call("GET", "/v1/devices", null, b)).status === 401);

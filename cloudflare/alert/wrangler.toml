@@ -1,0 +1,17 @@
+# MY 보관 (나중에 알림·가격 감시도 여기). 규격 docs/specs/alerts.md, 배포는 .github/workflows/cf-alert.yml
+name = "screener-alert"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# 이 Worker 를 부를 수 있는 사이트. 쉼표로 더한다
+SITES = "https://screener-claude.pages.dev"
+# 비밀값 ALERT_KEY (새 기기를 연동할 때만 쓰는 열쇠, 20자 이상) 는 wrangler secret 으로만
+
+[[d1_databases]]
+binding = "DB"
+database_name = "screener-alert"
+database_id = "00000000-0000-0000-0000-000000000000"   # 배포할 때 진짜 번호로 바꿔 넣음
+migrations_dir = "migrations"

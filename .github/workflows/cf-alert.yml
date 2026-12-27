@@ -1,0 +1,75 @@
+# Cloudflare Worker(screener-alert) 시험과 배포. 규격 docs/specs/alerts.md
+#   어느 브랜치든: 시험만 (진짜 Cloudflare 는 안 건드림)
+#   main: 시험을 통과하면 D1(screener-alert)을 처음 한 번 만들고, 표를 맞추고, Worker 를 올리고, ALERT_KEY 를 넣음 (값은 로그에 안 나옴)
+name: cf-alert
+on:
+  push:
+    branches: ["**"]
+    paths: ["cloudflare/alert/**", "docs/my-sync.js", ".github/workflows/cf-alert.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: "cf-alert-${{ github.ref }}", cancel-in-progress: false }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: cloudflare/alert } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - name: 진짜 Worker 실행기와 D1 로 확인 (이 컴퓨터 안에서만)
+        run: |
+          key=$(openssl rand -hex 16)
+          npx -y wrangler@3 d1 migrations apply screener-alert --local
+          npx -y wrangler@3 dev --local --port 8787 --var "ALERT_KEY:$key" > "$RUNNER_TEMP/dev.log" 2>&1 &
+          timeout 120 node test/smoke.mjs http://127.0.0.1:8787 "$key" || { tail -40 "$RUNNER_TEMP/dev.log"; exit 1; }
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: cloudflare/alert } }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ALERT_KEY: ${{ secrets.ALERT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 준비 확인 (ALERT_KEY)
+        run: |
+          [ -n "$ALERT_KEY" ] || { echo "::error::ALERT_KEY 시크릿이 없음 (저장소 Settings > Secrets and variables > Actions)"; exit 1; }
+          [ "${#ALERT_KEY}" -ge 20 ] || { echo "::error::ALERT_KEY 가 20자보다 짧음"; exit 1; }
+      - name: D1 찾기 (없으면 처음 한 번 만듦)
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database"
+          get() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api?name=screener-alert"; }
+          out=$(get)
+          [ "$(jq -r .success <<<"$out")" = true ] || { jq -c .errors <<<"$out"; echo "::error::D1 을 볼 수 없음. Cloudflare API 토큰에 D1 편집(Account > D1 > Edit) 권한을 더해야 함"; exit 1; }
+          id=$(jq -r '[.result[] | select(.name == "screener-alert")][0].uuid // empty' <<<"$out")
+          if [ -z "$id" ]; then
+            out=$(curl -s -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d '{"name":"screener-alert","primary_location_hint":"apac"}' "$api")
+            id=$(jq -r '.result.uuid // empty' <<<"$out"); [ -n "$id" ] || { jq -c .errors <<<"$out"; echo "::error::D1 을 만들지 못함. 토큰의 D1 권한이 읽기가 아니라 편집인지 확인"; exit 1; }
+            echo "새로 만듦"
+          else echo "있음"; fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.toml
+      - name: 표 맞추기
+        run: npx -y wrangler@3 d1 migrations apply screener-alert --remote
+      - name: Worker 배포
+        run: npx -y wrangler@3 deploy
+      - name: 연동 열쇠 넣기
+        run: printf '%s' "$ALERT_KEY" | npx -y wrangler@3 secret put ALERT_KEY
+      - name: 열려 있는지 확인
+        run: |
+          sub=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+          url="https://screener-alert.$sub.workers.dev"
+          grep -qF "$url" ../../docs/index.html || echo "::warning::화면에 적힌 서버 주소가 $url 과 다름"
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: https://screener-claude.pages.dev" "$url/v1/devices")
+            [ "$code" = 401 ] && { echo "정상 (연동 안 된 요청은 거절)"; exit 0; }; sleep 10
+          done
+          echo "::error::Worker 답이 이상함: HTTP $code"; exit 1

@@ -1,0 +1,63 @@
+// 화면(docs/index.html)의 MY 부분만 떼어, 가짜 문서 위에서 돌려 본다. 화면과 my-sync.js 가 맞물리는지 확인.
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../../../docs/index.html", import.meta.url), "utf8");
+const sync = readFileSync(new URL("../../../docs/my-sync.js", import.meta.url), "utf8");
+const part = html.slice(html.indexOf("const MYNAME="), html.indexOf("function snapNeed()"));
+
+function page({ store = {}, fetch = async () => { throw new TypeError("offline"); }, ua = "iPhone Safari", blocked = false } = {}) {
+  const m = new Map(Object.entries(store)), on = {}, stars = [];
+  const localStorage = blocked ? new Proxy({}, { get() { throw new Error("SecurityError"); } })
+    : { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  const ctx = vm.createContext({
+    localStorage, fetch, setTimeout: () => 1, clearTimeout() {}, Date, confirm: () => true, console,
+    navigator: { userAgent: ua, maxTouchPoints: 5 }, matchMedia: () => ({ matches: false }), addEventListener: (k, f) => { on[k] = f; },
+    document: { visibilityState: "visible", addEventListener: (k, f) => { on[k] = f; }, querySelectorAll: () => stars },
+  });
+  vm.runInContext(`var R={date:'2026-12-28'},tab='picks',DATES=['2026-12-28'],$=()=>null,render=()=>{};
+    var esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),md=d=>d;`, ctx);
+  vm.runInContext(sync, ctx);
+  vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v}})", ctx);
+  return { ctx, m, on, stars };
+}
+const button = (code) => ({ dataset: { star: code, nm: "종목" + code, px: "1200", st: "P" } });
+
+test("☆ 를 누르면 예전과 같은 칸에 때(t)만 더해 저장하고, 다시 누르면 뺀 기록이 남는다", () => {
+  const p = page();
+  p.ctx.toggleStar(button("005930"));
+  const w = JSON.parse(p.m.get("mywl"))[0];
+  assert.deepEqual(Object.keys(w).sort(), ["added", "code", "name", "px", "st", "t"]);
+  assert.deepEqual([w.code, w.added, w.px, w.st], ["005930", "2026-12-28", 1200, "P"]);
+  p.ctx.toggleStar(button("005930"));
+  assert.deepEqual(JSON.parse(p.m.get("mywl")), []);
+  assert.equal(JSON.parse(p.m.get("myold"))[0].rm, "2026-12-28");
+});
+
+test("예전에 저장한 MY 가 그대로 보인다", () => {
+  const old = [{ code: "005930", name: "삼성전자", added: "2026-12-21", px: 1, st: "" }, { code: "000660", name: "하이닉스", added: "2026-12-24", px: 2, st: "W" }];
+  assert.deepEqual(Array.from(page({ store: { mywl: JSON.stringify(old) } }).ctx.wl(), (w) => w.name), ["삼성전자", "하이닉스"]);
+});
+
+test("저장 공간이 막혀 있어도 화면이 멈추지 않는다", () => {
+  const p = page({ blocked: true });
+  p.ctx.toggleStar(button("005930"));
+  assert.equal(p.ctx.wl().length, 1);
+  assert.match(p.ctx.myBox(), /기기 연동/);
+});
+
+test("연동 전에는 열쇠 칸, 연동 뒤에는 기기 목록과 끊기", () => {
+  assert.match(page().ctx.myBox(), /<form.*type="password"/s);
+  const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } });
+  p.ctx.devs([{ id: "a1", name: "<b>폰", me: true, seen: Date.now() }, { id: "b2", name: "PC 크롬", me: false, seen: Date.now() }]);
+  const h = p.ctx.myBox();
+  assert.ok(!h.includes("<form") && !h.includes("<b>폰"));
+  assert.equal(h.match(/data-cut=/g).length, 2);
+});
+
+test("기기 이름", () => {
+  assert.equal(page().ctx.MYNAME, "아이폰 사파리");
+  assert.equal(page({ ua: "Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537" }).ctx.MYNAME, "PC 크롬");
+});
