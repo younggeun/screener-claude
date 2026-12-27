@@ -75,10 +75,9 @@ def test_weekly_text_sections():
     flows = {"cum5": {"from": "2026-12-15", "to": "2026-12-19",
                       "lists": {"foreign_KOSPI": [{"name": "삼성전기", "foreign_amt": 103000.0}]}}}
     t = brief.weekly_text(["2026-12-15", "2026-12-16", "2026-12-18", "2026-12-19"], track, _sec(), flows, "https://x")
-    assert t.startswith("🤖 <b>Claude 스크리너 · 주간 12/15~12/19</b> (4일)\n\n<b>실제 승률</b> 25%")
-    assert "<b>이번 주 픽</b> 3 · 2R 1 · 손절 1 · 보유 1" in t
-    assert "• 12/17 에이" in t and "• 12/18 비" in t and "디" not in t
-    assert "• 코스피 ▲ S2 7→2" in t and "삼성전기 1,030억" in t and "표본 적음" in t
+    assert t.startswith("🤖 <b>Claude 스크리너 · 주간 12/15~12/19</b>\n\n<b>⭐ 이번 주 픽</b>\n새 픽 3 · 진행 중 1\n목표 도달 1 · 손절 1\n지금까지 승률 25% (4건)\n")
+    assert "\n에이 · 12/17\n" in t and "\n비 · 12/18\n" in t and "디" not in t
+    assert "\n코스피 S2 7→2위\n" in t and "\n삼성전기 +1,030억\n" in t and "\n\n\n" not in t
     assert "주도:" not in t                              # 주간 글엔 주도 업종 목록 없음
 
 
@@ -163,6 +162,43 @@ def test_week_without_friday_scan_is_sent_on_next_first_scan():
     assert w(["2026-12-18", "2026-12-17"], date(2026, 12, 18)) == ["2026-12-17", "2026-12-18"]
     assert w(["2026-12-21", "2026-12-18"], date(2026, 12, 21)) == []           # 금요일에 이미 보냄
     assert w(wk, date(2026, 12, 25)) == [] and w([], date(2026, 12, 25)) == []
+
+
+def test_week_sent_on_last_trading_day():
+    from datetime import date
+    from screener.telegram import week_to_send as w
+    wk = ["2026-12-24", "2026-12-23", "2026-12-22", "2026-12-21"]
+    op = {"2026-12-28", "2026-12-29", "2026-12-30", "2027-01-04"}
+    assert w(wk, date(2026, 12, 24), opens=op) == sorted(wk)                                  # 금요일 휴장 → 목요일
+    nx = ["2026-12-28"] + wk
+    assert w(nx, date(2026, 12, 28), opens=op, sent="2026-12-24") == []                       # 이미 보낸 주
+    assert w(nx, date(2026, 12, 28), opens=op) == sorted(wk) == w(nx, date(2026, 12, 28), opens=op, sent="2026-12-18")   # 못 보냈으면 월요일
+    nx = ["2026-12-30", "2026-12-29"] + nx
+    assert w(nx, date(2026, 12, 30), opens=op, sent="2026-12-24") == sorted(nx[:3])           # 목·금 휴장 → 수요일
+    assert w(nx, date(2026, 12, 30), opens=op, sent="2026-12-30") == []                       # 같은 날 다시 돌아도 한 번
+    assert w(nx, date(2026, 12, 30), opens=op | {"2026-12-31"}, sent="2026-12-24") == []
+    assert w(nx, date(2026, 12, 30), sent="2026-12-24") == []                                 # 달력을 못 받으면 다음 주 첫 스캔 때
+    assert w(["2027-01-04"] + nx, date(2027, 1, 4), sent="2026-12-24") == sorted(nx[:3])
+
+
+def test_weekly_mark_only_after_real_send(tmp_path, monkeypatch):
+    from datetime import datetime
+    from screener import telegram as tg
+    (tmp_path / "dates.json").write_text(json.dumps(["2026-12-24", "2026-12-23"]))
+    monkeypatch.setattr(tg, "_kst", lambda: datetime(2026, 12, 24, 19))
+    monkeypatch.setattr(tg, "open_days", lambda d: {"2026-12-28"})
+    monkeypatch.setattr(tg, "token", lambda: "x")
+    out = []
+    monkeypatch.setattr(tg, "send", lambda t, **k: out.append(t) or len(out) > 1)
+    tg.weekly(tmp_path, True, True)
+    tg.weekly(tmp_path, True, True)
+    assert not (tmp_path / "weekly.json").exists()                                            # 테스트는 기록 안 함
+    out.clear()
+    tg.weekly(tmp_path)
+    assert not (tmp_path / "weekly.json").exists()                                            # 보내기 실패
+    tg.weekly(tmp_path)
+    tg.weekly(tmp_path)
+    assert json.loads((tmp_path / "weekly.json").read_text()) == {"to": "2026-12-24"} and len(out) == 2
 
 
 def test_flow_lines():
@@ -255,3 +291,19 @@ def test_sub_investor_rankings_and_wide(tmp_path):
     assert [r["code"] for r in new["securities_sell_KOSDAQ"]] == ["Q"] and new["invtrust_buy_KOSPI"] == []
     cum = flowsnap.cumulative(c, w, "2026-12-24")
     assert cum["to"] == "2026-12-24" and cum["lists"]["pension_KOSPI"][0]["pension_fund_amt"] == 250.0
+
+
+def test_open_days_from_kis_calendar(monkeypatch):
+    from datetime import date
+    from kis import client
+    from screener import telegram as tg
+    monkeypatch.setenv("KIS_APP_KEY", "k")
+    monkeypatch.setenv("KIS_APP_SECRET", "s")
+    asked = []
+    row = lambda d, o: {"bass_dt": d, "wday_dvsn_cd": "4", "opnd_yn": o}  # noqa: E731
+    monkeypatch.setattr(client.KisClient, "get", lambda self, p, q, *a, **k: (asked.append(q["BASS_DT"]) or
+                        {"output": [row("20261230", "Y"), row("20261231", "N"), row("20270104", "Y")]}, {}))
+    assert tg.open_days(date(2026, 12, 30)) == {"2026-12-30", "2027-01-04"} and asked == ["20261230"]
+    assert tg.open_days(date(2027, 1, 8)) is None and len(asked) == 1        # 금요일엔 안 물어봄
+    monkeypatch.setattr(client.KisClient, "get", lambda *a, **k: ({"output": []}, {}))
+    assert tg.open_days(date(2026, 12, 30)) is None
