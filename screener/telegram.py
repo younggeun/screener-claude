@@ -156,21 +156,40 @@ def _kst():
     return datetime.now(timezone(timedelta(hours=9)))
 
 
-def week_to_send(dates: list[str], today, force: bool = False) -> list[str]:
+def week_to_send(dates: list[str], today, force: bool = False, opens: set[str] | None = None, sent: str | None = None) -> list[str]:
     """오늘 보낼 주간 요약의 스캔 날짜들(오름차순), 없으면 [].
-    금요일 스캔이면 이번 주. 금요일 스캔이 없던 주(금요일 휴장 등)는 다음에 열린 주의 첫 스캔 때 보낸다."""
+    그 주 마지막 거래일 스캔이면 이번 주 (금요일이 휴장이면 목요일, 목·금 휴장이면 수요일). opens: 앞으로 열리는 날들(한투 달력), 모르면 None → 금요일만.
+    그날 못 보낸 주는 다음 주 첫 스캔 때 보낸다. sent: 마지막으로 보낸 주의 마지막 날 (같은 주를 두 번 보내지 않게)."""
     from datetime import date, timedelta
     mon = lambda d: date.fromisoformat(d) - timedelta(days=date.fromisoformat(d).weekday())  # noqa: E731
     ds = sorted(dates, reverse=True)
     if not ds or (ds[0] != today.isoformat() and not force):
         return []
-    if today.weekday() == 4 or force:
+    left = [(today + timedelta(days=i)).isoformat() for i in range(1, 5 - today.weekday())]     # 이번 주 남은 평일
+    last = not left or (opens is not None and not any(d in opens for d in left))
+    done = lambda d: bool(sent) and mon(d) <= mon(sent)  # noqa: E731
+    if force or (last and not done(ds[0])):
         end = ds[0]
-    elif len(ds) > 1 and mon(ds[1]) != mon(ds[0]) and date.fromisoformat(ds[1]).weekday() != 4:
+    elif len(ds) > 1 and mon(ds[1]) != mon(ds[0]) and (not done(ds[1]) if sent else date.fromisoformat(ds[1]).weekday() != 4):
         end = ds[1]
     else:
         return []
     return sorted(d for d in ds if mon(d) == mon(end))
+
+
+def open_days(today) -> set[str] | None:
+    """앞으로 열리는 날들 (한투 휴장일 달력, 하루 한 번). 금요일이거나 못 받으면 None."""
+    if today.weekday() >= 4:
+        return None
+    try:
+        from kis.client import KisClient
+        rows = KisClient().holidays(today)
+        if not any(r["date"] > today.isoformat() for r in rows):
+            raise ValueError("빈 달력")
+        return {r["date"] for r in rows if r["open"]}
+    except Exception as e:  # noqa: BLE001
+        print(f"[telegram] 휴장일 달력 못 받음: {type(e).__name__} (금요일이나 다음 주 첫 스캔 때 보냄)")
+        return None
 
 
 def weekly(site: Path, force: bool = False, test: bool = False) -> int:
@@ -180,7 +199,13 @@ def weekly(site: Path, force: bool = False, test: bool = False) -> int:
         dates = json.loads((site / "dates.json").read_text())
     except (OSError, ValueError):
         dates = []
-    week = week_to_send(dates, now.date(), force)
+    mark = site / "weekly.json"
+    try:
+        sent = json.loads(mark.read_text())["to"]
+    except (OSError, ValueError, KeyError):
+        sent = None
+    fresh = bool(dates) and max(dates) == now.date().isoformat()
+    week = week_to_send(dates, now.date(), force, open_days(now.date()) if fresh and not force else None, sent)
     if not week:
         print(f"[telegram] 주간 요약 보낼 날 아님 (최신 스캔 {dates[0] if dates else '없음'}) → 안 보냄")
         return 0
@@ -198,7 +223,10 @@ def weekly(site: Path, force: bool = False, test: bool = False) -> int:
     if not token():
         print("[telegram] 토큰 없음 → 안 보냄")
         return 0
-    print(f"[telegram] 주간 요약 {'보냄' if send(text, html=True) else '실패'}")
+    ok = send(text, html=True)
+    if ok and not test:
+        mark.write_text(json.dumps({"to": last}))
+    print(f"[telegram] 주간 요약 {week[0]}~{last} {'보냄' if ok else '실패'}")
     return 0
 
 
