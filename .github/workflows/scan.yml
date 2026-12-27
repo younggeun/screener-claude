@@ -61,15 +61,17 @@ jobs:
         run: |
           rm -f cache/ohlcv.pkl.gz   # 예전 네이버 캐시 (시간외 섞인 종가). 새 캐시 ohlcv-krx는 첫날 전부 다시 받음
           python -u -m screener.scan --out site --cache cache/ohlcv-krx.pkl.gz ${{ inputs.force && '--force' || '' }}
-      - name: 외국인·기관 순위·업종 순위 저장 (한투 키 있을 때, 실패해도 계속)
+      - name: 외국인·기관 순위·업종 순위·종목 일정 저장 (한투 키 있을 때, 실패해도 계속)
         if: steps.done.outputs.skip != 'true'
         env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}   # 실적 발표일 (kis/calsnap.py)
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: |
           python -m kis.flowsnap --out site || echo "flowsnap 실패 (스캔 게시는 계속)"
+          timeout 240 python -m kis.calsnap --out site || echo "calsnap 실패 (스캔 게시는 계속)"
           python -m kis.sectorsnap --out site || echo "sectorsnap 실패 (스캔 게시는 계속)"
           python -m kis.histsnap --out site || echo "histsnap 실패 (스캔 게시는 계속)"
           python -m tools.bo_stats --src site --json site/breakouts.json > /dev/null || echo "돌파 장부 집계 실패 (스캔 게시는 계속)"
