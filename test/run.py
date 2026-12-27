@@ -1,4 +1,4 @@
-"""지난 석 달 일정 한 번 받기 (9/1~12/23). 보호예수는 전에 받아 둔 것을 쓴다."""
+"""지난 석 달 일정 한 번 받기 (6/1~12/23). 보호예수는 전에 받아 둔 것을 쓴다."""
 import json
 import subprocess
 from datetime import date
@@ -9,10 +9,10 @@ from kis.client import KisClient
 
 subprocess.run("git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:snap/2026-12-24.json > /tmp/snap.json && git show FETCH_HEAD:reports/2026-12-24.json > /tmp/rep.json", shell=True, check=True)
 names = {k: v[0] for k, v in json.load(open("/tmp/snap.json"))["c"].items()}
-c, a, b = KisClient(), date(2026, 9, 1), date(2026, 12, 23)
+c, a, b = KisClient(), date(2026, 6, 1), date(2026, 12, 23)
 ev = S.kis_events(c.ksd, a, names, S.ours(json.load(open("/tmp/rep.json"))), end=b)
 hol, d = set(), a
-for _ in range(8):
+for _ in range(12):
     r = c.holidays(d)
     hol |= {x["date"] for x in r if not x["open"] and S.D(x["date"]).weekday() < 5}
     d = max(S.D(x["date"]) for x in r) + S.dt.timedelta(1)
