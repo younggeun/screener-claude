@@ -19,6 +19,7 @@ jobs:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           KIS_ENV: prod
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
           PYTHONPATH: .
         run: python -u test/run.py
