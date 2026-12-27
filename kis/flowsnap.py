@@ -256,6 +256,11 @@ def main(argv=None) -> int:
         print(moodsnap.daily(out, c, names, today))
     except Exception as e:  # noqa: BLE001  실패해도 수급 순위는 이미 저장됨
         print(f"[moodsnap] 실패: {type(e).__name__}: {e}")
+    try:                                                    # 종목별 하루 수급 쌓기 (받아 둔 것만)
+        from . import invsnap
+        print(invsnap.save(out, c.got, today))
+    except Exception as e:  # noqa: BLE001
+        print(f"[invsnap] 실패: {type(e).__name__}: {e}")
     return 0
 
 
