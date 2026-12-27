@@ -515,7 +515,7 @@ h1{font-size:21px}
 .tabs .seg button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
 .tabs .seg button .n{color:inherit;font-weight:600;font-size:13px;margin-left:3px}
 .tabs .seg button[aria-selected=true] .n{color:var(--accent)}
-@media(max-width:520px){.tabs .seg{gap:18px}.tabs .seg button{font-size:15.5px;padding:10px 0 11px}}
+@media(max-width:520px){.tabs .seg{gap:clamp(10px,3.2vw,18px)}.tabs .seg button{font-size:15px;letter-spacing:-.03em;padding:10px 0 11px}}
 #view{padding-top:12px}
 .row{border-radius:16px;padding:14px 16px}
 /* 시장 요약 */
@@ -649,6 +649,7 @@ details.gstk:first-child{border-top:0}
     <button role="tab" data-t="picks" aria-selected="true">오늘 픽<span class="n" id="n-picks"></span></button>
     <button role="tab" data-t="cand" aria-selected="false"><span id="t-cand">흐름</span><span class="n" id="n-cand"></span></button>
     <button role="tab" data-t="mine" aria-selected="false">★ MY<span class="n" id="n-mine"></span></button>
+    <button role="tab" data-t="cal" aria-selected="false">일정</button>
     <button role="tab" data-t="flow" aria-selected="false">시장</button>
     <button role="tab" data-t="group" aria-selected="false">업종</button>
     <button role="tab" data-t="wr" aria-selected="false">승률</button>
@@ -1176,8 +1177,8 @@ function drawCandle(el,c,T,L,p){
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (종목별 확정치로 다시 매김, 못 받은 종목만 est=가집계) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
 /* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
-const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',cal:'일정',flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
-const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({mood:moodView,mflow:mflowView,run:runView,cal:calView,flow:flowView}[mk]||moverView)()}`;
+const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow';
+const marketView=()=>`<div class="mkbar" role="tablist" aria-label="시장 보기">${Object.entries(MVK).map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({mood:moodView,mflow:mflowView,run:runView,flow:flowView}[mk]||moverView)()}`;
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
@@ -1229,7 +1230,7 @@ const cLast=d=>`${d.slice(0,4)===CL.date.slice(0,4)?'올해':'작년'} ${md(d)} 
 const calEarn=x=>x[1]===1?'실적 발표':'실적 예상';
 function calRow(e,I,when){const t=I[e.c]||{};return `<div class="er"><div><b class="name" data-code="${e.c}" data-nm="${esc(e.n)}">${esc(e.n)}</b>${CTG.filter(([k])=>t[k]&&!(k==='o'&&t.p)).map(([k,l])=>`<em class="c-${k}">${l}</em>`).join('')}<span>${dots(when?md(e.d)+(e.k==='실적 예상'?'쯤':''):'',e.x)}</span></div><q class="${e.e?'e':e.k==='무상증자'?'':'w'}">${e.k}</q></div>`}
 const calMore=(L,k,I,when)=>{const n=cmore[k]?L.length:8;return `<div class="panel ebx">${L.slice(0,n).map(e=>calRow(e,I,when)).join('')}${L.length>n?`<button type="button" class="emo" data-cm="${k}">${L.length-n}건 더 보기</button>`:''}</div>`};
-function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='flow'&&mk==='cal')render()})}
+function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render()})}
   if(!CL)return CL===null?'<div class="skel"></div>':empty('일정 자료가 없어요','평일 저녁 스캔 때 함께 저장해요.');
   const I=calIn(),mine=c=>!!I[c],hit=c=>cf==='all'||(I[c]||{})[cf],rk=e=>{const t=I[e.c]||{};return t.p?0:t.w?1:t.m?2:t.f?3:t.o?4:5};
   const E=CL.ev.filter(x=>hit(x[1])).map(([d,c,k,x,p])=>({d,c,k,x,p,n:CL.n[c]||c}));
@@ -1637,7 +1638,7 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='flow'?marketView():tab==='group'?sectorView():tab==='wr'?wrSub():guide();
+  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?mineView():tab==='cal'?calView():tab==='flow'?marketView():tab==='group'?sectorView():tab==='wr'?wrSub():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
