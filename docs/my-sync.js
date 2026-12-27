@@ -113,7 +113,7 @@
       try { await call('DELETE', '/v1/devices/' + id); } catch (e) { if (!me && e.status !== 404) throw e; }
       if (me) { forget(); state.msg = ''; }
     }
-    return { rows, save, sync, link, unlink, devices, state, away, linked: () => !!auth() };
+    return { rows, save, sync, link, unlink, devices, state, away, call, linked: () => !!auth() };
   }
 
   const api = { merge, view, add, remove, client };

@@ -41,8 +41,8 @@ export async function whoIs(env, header, now) {
 }
 
 export async function listDevices(env, me) {
-  const { results } = await env.DB.prepare("SELECT id, name, made, seen FROM devices ORDER BY made, id").all();
-  return results.map((d) => ({ ...d, me: d.id === me }));
+  const { results } = await env.DB.prepare("SELECT id, name, made, seen, push IS NOT NULL AS push, last FROM devices ORDER BY made, id").all();
+  return results.map((d) => ({ ...d, push: !!d.push, me: d.id === me }));
 }
 
 export async function dropDevice(env, id) {

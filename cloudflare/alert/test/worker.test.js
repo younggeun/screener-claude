@@ -135,7 +135,7 @@ test("기기 목록: 이름과 지금 기기 표시만, 해시는 안 준다. �
   const env = setup(), a = await link(env, "  아이폰 홈 화면\u0007  "), b = await link(env, "PC");
   const r = await call(env, "GET", "/v1/devices", { auth: a.auth });
   assert.deepEqual(r.body.devices.map((d) => [d.name, d.me]), [["아이폰 홈 화면", true], ["PC", false]]);
-  assert.deepEqual(Object.keys(r.body.devices[0]).sort(), ["id", "made", "me", "name", "seen"]);
+  assert.deepEqual(Object.keys(r.body.devices[0]).sort(), ["id", "last", "made", "me", "name", "push", "seen"]);
   assert.equal((await call(env, "DELETE", "/v1/devices/zzz", { auth: a.auth })).status, 404);
   assert.equal((await call(env, "DELETE", "/v1/devices/" + a.id, { auth: a.auth })).status, 200);
   assert.equal((await call(env, "GET", "/v1/devices", { auth: a.auth })).status, 401);

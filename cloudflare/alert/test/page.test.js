@@ -6,20 +6,21 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../../../docs/index.html", import.meta.url), "utf8");
 const sync = readFileSync(new URL("../../../docs/my-sync.js", import.meta.url), "utf8");
+const push = readFileSync(new URL("../../../docs/my-push.js", import.meta.url), "utf8");
 const part = html.slice(html.indexOf("const MYNAME="), html.indexOf("function snapNeed()"));
 
-function page({ store = {}, fetch = async () => { throw new TypeError("offline"); }, ua = "iPhone Safari", blocked = false, origin = "https://screener-claude.pages.dev" } = {}) {
+function page({ store = {}, fetch = async () => { throw new TypeError("offline"); }, ua = "iPhone Safari", blocked = false, origin = "https://screener-claude.pages.dev", push: perm } = {}) {
   const m = new Map(Object.entries(store)), on = {}, stars = [];
   const localStorage = blocked ? new Proxy({}, { get() { throw new Error("SecurityError"); } })
     : { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
   const ctx = vm.createContext({
     location: { origin }, localStorage, fetch, setTimeout: () => 1, clearTimeout() {}, Date, confirm: () => true, console,
-    navigator: { userAgent: ua, maxTouchPoints: 5 }, matchMedia: () => ({ matches: false }), addEventListener: (k, f) => { on[k] = f; },
+    navigator: { userAgent: ua, maxTouchPoints: 5, ...(perm ? { serviceWorker: {} } : {}) }, ...(perm ? { PushManager() {}, Notification: { permission: perm } } : {}), btoa, atob, matchMedia: () => ({ matches: false }), addEventListener: (k, f) => { on[k] = f; },
     document: { visibilityState: "visible", addEventListener: (k, f) => { on[k] = f; }, querySelectorAll: () => stars },
   });
   vm.runInContext(`var R={date:'2026-12-28'},tab='picks',DATES=['2026-12-28'],$=()=>null,render=()=>{};
     var esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),md=d=>d;`, ctx);
-  vm.runInContext(sync, ctx);
+  vm.runInContext(sync, ctx); vm.runInContext("var window=globalThis;" + push, ctx);
   vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v}})", ctx);
   return { ctx, m, on, stars };
 }
@@ -51,10 +52,21 @@ test("저장 공간이 막혀 있어도 화면이 멈추지 않는다", () => {
 test("연동 전에는 열쇠 칸, 연동 뒤에는 기기 목록과 끊기", () => {
   assert.match(page().ctx.myBox(), /<form.*type="password"/s);
   const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } });
-  p.ctx.devs([{ id: "a1", name: "<b>폰", me: true, seen: Date.now() }, { id: "b2", name: "PC 크롬", me: false, seen: Date.now() }]);
+  p.ctx.devs([{ id: "a1", name: "<i>폰", me: true, seen: Date.now() }, { id: "b2", name: "PC 크롬", me: false, seen: Date.now() }]);
   const h = p.ctx.myBox();
-  assert.ok(!h.includes("<form") && !h.includes("<b>폰"));
+  assert.ok(!h.includes("<form") && !h.includes("<i>폰"));
   assert.equal(h.match(/data-cut=/g).length, 2);
+});
+
+test("연동한 아이폰 사파리에는 홈 화면에 추가하라고, 켤 수 있는 앱에는 켜기 버튼을 보여 준다", () => {
+  const store = { mylink: '{"id":"a1","key":"k"}' };
+  const h = page({ store }).ctx.myBox();
+  assert.match(h, /홈 화면에 추가/);
+  assert.ok(!h.includes('id="puon"'));
+  assert.ok(!page().ctx.myBox().includes("폰 알림"));
+  const p = page({ store: { ...store, mypush: "1" }, push: "granted" }).ctx;
+  assert.match(p.myBox(), /id="putest"/);
+  assert.match(page({ store, push: "default" }).ctx.myBox(), /id="puon"/);
 });
 
 test("옛 주소에서는 열쇠 칸 대신 새 주소로 가는 길과 옮기는 법을 보여 준다", () => {

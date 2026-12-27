@@ -15,6 +15,11 @@ must("담기", JSON.stringify((await call("POST", "/v1/stars", { rows: [row] }, 
 must("다른 기기에서 보임", (await call("POST", "/v1/stars", { rows: [] }, b)).body.rows.length === 1);
 await call("POST", "/v1/stars", { rows: [{ ...row, t: 2000, rm: "2026-12-28" }] }, b);
 must("빼면 옛 줄이 와도 안 살아남", (await call("POST", "/v1/stars", { rows: [row] }, a)).body.rows[0].rm === "2026-12-28");
+must("알림 열쇠", /^B[\w-]{86}$/.test((await call("GET", "/v1/push", null, a)).body.key));
+const push = (endpoint) => call("PUT", "/v1/push", { endpoint, keys: { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }, a);
+must("폰 주소 등록", (await push("https://web.push.apple.com/test-only")).status === 200 && (await push("https://evil.example/x")).status === 400);
+must("등록 표시", (await call("GET", "/v1/devices", null, a)).body.devices.some((d) => d.me && d.push));
+must("알림 끄기", (await call("DELETE", "/v1/push", null, a)).status === 200 && (await call("POST", "/v1/push/test", { wait: 0 }, a)).status === 409);
 const devs = (await call("GET", "/v1/devices", null, a)).body.devices;
 must("기기 목록", devs.length === 2);
 must("끊기", (await call("DELETE", "/v1/devices/" + b.split(".")[0], null, a)).status === 200 && (await call("GET", "/v1/devices", null, b)).status === 401);
