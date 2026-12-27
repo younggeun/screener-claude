@@ -54,7 +54,7 @@ def weeks(a, b):
         a += timedelta(days=7)
 
 
-jobs = [(x, y, c) for s, e in ((date(2025, 12, 15), date(2026, 3, 31)), (date(2026, 10, 1), date(2026, 12, 27))) for x, y in weeks(s, e) for c in "YK"]
+jobs = [(x, y, c) for x, y in weeks(date(2025, 1, 1), date(2025, 3, 31)) for c in "YK"]
 with ThreadPoolExecutor(4) as ex:
     rows = [r for z in ex.map(lambda q: listing(*q), jobs) for r in z]
 print("## 거래소 공시", len(rows), "조회", CALLS[0], "초", round(time.time() - T0))
@@ -62,7 +62,7 @@ name = lambda r: re.sub(r"\s+", " ", r["report_nm"]).strip()  # noqa: E731
 cnt = collections.Counter(re.sub(r"\[.*?\]", "", name(r)) for r in rows)
 print("## 이름에 실적·예고·설명회·손익", [x for x in cnt.most_common() if re.search("실적|예고|설명회|손익|매출액", x[0])][:40])
 keep = [{k: r[k] for k in ("stock_code", "corp_name", "rcept_no", "rcept_dt")} | {"nm": name(r)} for r in rows if re.search("실적|예고|설명회|손익구조", r["report_nm"])]
-(O / "list.json").write_text(json.dumps(keep, ensure_ascii=False, indent=0))
+(O / "list-2025.json").write_text(json.dumps(keep, ensure_ascii=False, indent=0))
 
 
 def doc(r):
@@ -81,13 +81,11 @@ def doc(r):
         return f"실패 {type(e).__name__}"
 
 
-pre = [r for r in keep if "예고" in r["nm"] and "실적" in r["nm"]]
-ir = [r for r in keep if "설명회" in r["nm"]]
-pick = pre[:: max(1, len(pre) // 150)][:150] + ir[:: max(1, len(ir) // 60)][:60]
+old = json.loads((O / "list.json").read_text())
+have = json.loads((O / "docs.json").read_text())
+want = [r for r in old if ("예고" in r["nm"] and "실적" in r["nm"]) or ("설명회" in r["nm"] and r["rcept_dt"] >= "20261201")]
+want = [r for r in want if r["rcept_no"] not in have]
 with ThreadPoolExecutor(4) as ex:
-    docs = dict(zip([r["rcept_no"] for r in pick], ex.map(doc, pick)))
-(O / "docs.json").write_text(json.dumps(docs, ensure_ascii=False, indent=0))
-print("## 예고", len(pre), "설명회", len(ir), "본문", len(docs), "실패", sum(v.startswith("실패") for v in docs.values()))
-for r in pick[:3] + pick[-3:]:
-    print("  ", r["corp_name"], r["rcept_dt"], r["nm"], "|", docs[r["rcept_no"]][:600])
-print("## 조회", CALLS[0], "초", round(time.time() - T0))
+    have.update(zip([r["rcept_no"] for r in want], ex.map(doc, want)))
+(O / "docs.json").write_text(json.dumps(have, ensure_ascii=False, indent=0))
+print("## 본문", len(have), "실패", sum(v.startswith("실패") for v in have.values()), "조회", CALLS[0], "초", round(time.time() - T0))
