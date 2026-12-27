@@ -1,13 +1,22 @@
-"""배포된 사이트가 저장소와 같은지."""
-import hashlib
+"""지난 석 달 일정 한 번 받기 (9/1~12/23). 보호예수는 전에 받아 둔 것을 쓴다."""
+import json
+import subprocess
+from datetime import date
 from pathlib import Path
 
-import requests
+from kis import calsnap as S
+from kis.client import KisClient
 
-O = Path("test/out/site")
-O.mkdir(parents=True, exist_ok=True)
-for p in ("", "cal/latest.json"):
-    r = requests.get("https://screener-claude.pages.dev/" + p, timeout=20, headers={"Cache-Control": "no-cache"})
-    (O / (Path(p).name or "index.html")).write_bytes(r.content)
-    print("##", p or "/", r.status_code, len(r.content), hashlib.sha256(r.content).hexdigest()[:12], flush=True)
-# 다시 확인 eb09641b342bc8c34f739ac789215a381ac3f4b5
+subprocess.run("git fetch -q --depth 1 origin gh-pages && git show FETCH_HEAD:snap/2026-12-24.json > /tmp/snap.json && git show FETCH_HEAD:reports/2026-12-24.json > /tmp/rep.json", shell=True, check=True)
+names = {k: v[0] for k, v in json.load(open("/tmp/snap.json"))["c"].items()}
+c, a, b = KisClient(), date(2026, 9, 1), date(2026, 12, 23)
+ev = S.kis_events(c.ksd, a, names, S.ours(json.load(open("/tmp/rep.json"))), end=b)
+hol, d = set(), a
+for _ in range(8):
+    r = c.holidays(d)
+    hol |= {x["date"] for x in r if not x["open"] and S.D(x["date"]).weekday() < 5}
+    d = max(S.D(x["date"]) for x in r) + S.dt.timedelta(1)
+    if d > b:
+        break
+Path("test/out/past.json").write_text(json.dumps({"ev": ev, "hol": sorted(hol)}, ensure_ascii=False))
+print("##", len(ev), S.Counter(e[2] for e in ev), S.Counter(e[0][:7] for e in ev), sorted(hol), "조회", c.calls)
