@@ -7,20 +7,24 @@
 //   PUT    /v1/push         {endpoint, keys}                      이 기기에 알림 켜기. 409 면 만료된 주소
 //   DELETE /v1/push                                               이 기기에 알림 끄기
 //   POST   /v1/push/test    {wait: 초}                            이 기기에 시험 알림
-//   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록
+//   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록, 켠 묶음
+//   PUT    /v1/groups       {pick: true, …}          → {groups}    묶음 켜고 끄기
 // 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
 // 연동 말고는 모두 "Authorization: Bearer 기기id.기기열쇠". 열쇠·종목은 로그에 남기지 않는다.
 import { Refuse } from "./refuse.js";
 import { dropDevice, linkDevice, listDevices, whoIs } from "./auth.js";
 import { dropPush, listening, pushKey, putPush, sendAll, testPush } from "./push.js";
+import { groups, putGroups } from "./groups.js";
 import { quote } from "./quotes/naver.js";
+import * as flow from "./sources/flow.js";
 import * as my from "./sources/my.js";
 import * as pick from "./sources/pick.js";
 import { syncStars } from "./stars.js";
 import { run, today } from "./watcher.js";
 
 const parts = (env) => ({
-  sources: [pick, my],   // 앞이 먼저
+  sources: [pick, my, flow],   // 앞이 먼저
+  groups: () => groups(env),
   quote,
   send: (notes) => sendAll(env, notes),
   listening: () => listening(env),
@@ -53,7 +57,8 @@ async function route(req, env, ctx) {
   if (at === "PUT /v1/push") { await putPush(env, me, await read(req)); return [200, { ok: true }]; }
   if (at === "DELETE /v1/push") { await dropPush(env, me); return [200, { ok: true }]; }
   if (at === "POST /v1/push/test") { await testPush(env, me, await read(req), ctx); return [200, { ok: true }]; }
-  if (at === "GET /v1/watch") return [200, await today(env)];
+  if (at === "GET /v1/watch") return [200, { ...(await today(env)), groups: await groups(env) }];
+  if (at === "PUT /v1/groups") return [200, { groups: await putGroups(env, await read(req)) }];
   const gone = /^DELETE \/v1\/devices\/([0-9a-z]{1,20})$/.exec(at);
   if (gone) { await dropDevice(env, gone[1]); return [200, { ok: true }]; }
   throw new Refuse(404, "없는 주소");

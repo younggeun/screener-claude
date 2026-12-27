@@ -1,7 +1,7 @@
-// 네이버 현재가 (키 없음). quote(코드들) → Map(코드 → {day, open(장이 열렸나), o, h, l, c, prev(전일 종가)})
+// 네이버 현재가 (키 없음). quote(코드들, 차례, 앞의 몇 개가 급한가) → Map(코드 → {day, open(장이 열렸나), o, h, l, c, prev(전일 종가)})
 // 여러 종목을 쉼표로 한 번에 묻고, 답에 없는 종목만 하나씩 다시 묻는다. 모양이 이상한 답은 버린다 (틀린 값으로 울리지 않게).
 const URL_ = "https://polling.finance.naver.com/api/realtime/domestic/stock/";
-const BATCH = 20, ONES = 12;   // 하나씩은 한 번에 12개까지: 무료 요금제는 한 번 돌 때 바깥 요청 50번
+const BATCH = 20, ONES = 10, SLOW = 4;   // 하나씩은 한 번에 10개까지(급하지 않은 종목이 그중 4개): 무료 요금제는 한 번 돌 때 바깥 요청 50번
 
 const num = (s) => (s === null || s === undefined || s === "" ? NaN : Number(String(s).replace(/,/g, "")));
 
@@ -15,7 +15,13 @@ export function parse(x) {
   return { day, open: x.marketStatus === "OPEN", o, h, l, c, prev };
 }
 
-export async function quote(codes, turn = 0, go = fetch) {
+// 많이 남으면 n 개씩 돌아가며
+function some(list, n, turn) {
+  const at = list.length ? (turn * n) % list.length : 0;
+  return [...list.slice(at), ...list.slice(0, at)].slice(0, n);
+}
+
+export async function quote(codes, turn = 0, first = codes.length, go = fetch) {
   const got = new Map();
   const ask = async (list) => {
     try {
@@ -27,7 +33,10 @@ export async function quote(codes, turn = 0, go = fetch) {
   const parts = [];
   for (let i = 0; i < codes.length; i += BATCH) parts.push(codes.slice(i, i + BATCH));
   await Promise.all(parts.map(ask));
-  const left = codes.filter((c) => !got.has(c)), at = left.length ? (turn * ONES) % left.length : 0;   // 많이 남으면 돌아가며
-  if (codes.length > 1) await Promise.all([...left.slice(at), ...left.slice(0, at)].slice(0, ONES).map((c) => ask([c])));
+  if (codes.length > 1) {
+    const left = (a, b) => codes.slice(a, b).filter((c) => !got.has(c)), fast = left(0, first), slow = left(first);
+    const n = Math.min(slow.length, Math.max(SLOW, ONES - fast.length));
+    await Promise.all([...some(fast, ONES - n, turn), ...some(slow, n, turn)].map((c) => ask([c])));
+  }
   return got;
 }

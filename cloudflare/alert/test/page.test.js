@@ -21,7 +21,7 @@ function page({ store = {}, fetch = async () => { throw new TypeError("offline")
   vm.runInContext(`var R={date:'2026-12-28'},tab='picks',DATES=['2026-12-28'],$=()=>null,render=()=>{};
     var esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),md=d=>d,f=n=>Number(n).toLocaleString('ko-KR');`, ctx);
   vm.runInContext(sync, ctx); vm.runInContext("var window=globalThis;" + push, ctx);
-  vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v},watch:v=>{myW=v},waPaint})", ctx);
+  vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v},watch:v=>{myW=v},waPaint,waSet,grp:()=>myW.groups})", ctx);
   return { ctx, m, on, stars };
 }
 const button = (code) => ({ dataset: { star: code, nm: "종목" + code, px: "1200", st: "P" } });
@@ -79,8 +79,19 @@ test("가격 알림: 오늘 보는 자리와 닿은 기록, 쉬는 까닭, 가�
   assert.match(h, /2종목, 3자리 · 현재가 09:12/); assert.match(h, /닿은 자리 2개/); assert.match(h, /09:12 · 그때 361,500원</); assert.match(h, /안 울림/);
   assert.ok(!h.includes("<b>코스맥스") && !h.includes("안내"));
   p.stars.push(...["000001", "000002", "192820"].map((al) => ({ dataset: { al } }))); p.ctx.waPaint();
-  assert.deepEqual(p.stars.map((x) => x.textContent), [" · 알림 가격 없음", " · 40종목이 넘어 알림은 안 봐요", ""]);
+  assert.deepEqual(p.stars.map((x) => x.textContent), [" · 알림 가격 없음", " · 종목이 너무 많아 알림은 안 봐요", ""]);
   p.ctx.watch({ day: "2026-12-28", state: "old", more: {}, watch: [], sent: [] }); assert.match(p.ctx.myBox(), /쉼: 어제 스캔이 없어요/);
+});
+
+test("묶음 스위치: 종목 수와 켜짐이 보이고, 누르면 서버에 적고, 못 적으면 되돌린다", async () => {
+  let ok = true; const asked = [];
+  const p = page({ store: { mylink: '{"id":"a1","key":"k"}' }, fetch: async (u, o) => { asked.push([o.method, u.split(".dev")[1], o.body]); if (!ok) throw new TypeError("offline"); return Response.json({ groups: JSON.parse(o.body) }); } });
+  vm.runInContext("R.picks=[1,2];R.wide=[{st:'지지 중'},{st:'지지 중'},{st:'오늘 돌파'}];R.strong=[]", p.ctx);
+  p.ctx.watch({ day: null, groups: { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false } });
+  const row = (k) => p.ctx.myBox().match(new RegExp(`<li><span>([^]*?)</span><button[^>]*aria-checked="(\\w+)"[^>]*data-grp="${k}"`)), see = (k) => { const h = p.ctx.myBox(), end = h.indexOf(`data-grp="${k}"`), li = h.slice(h.lastIndexOf("<li>", end), end); return [li.replace(/<button.*/s, "").replace(/<[^>]+>/g, ""), /aria-checked="true"/.test(li)]; };
+  assert.ok(row("pick")); assert.deepEqual([see("pick"), see("my"), see("hold"), see("break")], [["오늘 픽 2종목", true], ["MY 0종목", true], ["지지 중 2종목", false], ["오늘 돌파 1종목", false]]);
+  await p.ctx.waSet("hold"); assert.deepEqual(asked, [["PUT", "/v1/groups", '{"hold":true}']]); assert.equal(see("hold")[1], true);
+  ok = false; await p.ctx.waSet("pick"); assert.equal(see("pick")[1], true); assert.match(p.ctx.myBox(), /바꾸지 못했어요/);
 });
 
 test("옛 주소에서는 열쇠 칸 대신 새 주소로 가는 길과 옮기는 법을 보여 준다", () => {

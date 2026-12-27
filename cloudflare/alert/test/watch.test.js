@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { d1 } from "./d1.js";
 import { run, today } from "../src/watcher.js";
+import * as flow from "../src/sources/flow.js";
+import { groups, putGroups } from "../src/groups.js";
 import * as my from "../src/sources/my.js";
 import * as pick from "../src/sources/pick.js";
 
@@ -18,8 +20,8 @@ const PICKS = {
 
 function setup(file, more = {}) {
   const env = { DB: d1() }, sent = [], s = { env, sent, file, quotes: {}, asked: [], on: true };
-  s.parts = { sources: [pick, my], listening: async () => s.on, send: async (n) => { sent.push(...n); }, file: async () => { if (s.file instanceof Error) throw s.file; return s.file; },
-    quote: async (codes) => { s.asked.push(codes); return new Map(codes.filter((c) => s.quotes[c]).map((c) => [c, s.quotes[c]])); }, ...more };
+  s.parts = { sources: [pick, my, flow], groups: () => groups(env), listening: async () => s.on, send: async (n) => { sent.push(...n); }, file: async () => { if (s.file instanceof Error) throw s.file; return s.file; },
+    quote: async (codes, turn, first) => { s.asked.push(codes); s.first = first; return new Map(codes.filter((c) => s.quotes[c]).map((c) => [c, s.quotes[c]])); }, ...more };
   s.go = (hm, day) => run(env, at(hm, day), s.parts);
   s.star = (code, more = {}) => env.DB.raw.prepare("INSERT OR REPLACE INTO stars (code, added, name, px, st, rm, t) VALUES (?, ?, ?, 100, '', ?, ?)").run(code, more.added || "2026-12-24", code, more.rm || null, more.t || 1000);
   s.titles = () => sent.map((n) => n.title);
@@ -163,17 +165,17 @@ test("하루 20개까지, 그 뒤에는 한 번 말하고 적기만", async () =
   }
   assert.equal(s.sent.filter((n) => n.title.includes("넘음")).length, 20);
   assert.equal(s.sent.length, 21);
-  assert.equal(s.sent[20].title, "오늘 알림 20개를 다 썼어요");
+  assert.equal(s.sent[20].title, "바로 울리는 알림 20개를 다 썼어요");
   assert.equal((await today(s.env)).sent.filter((x) => x.code !== "-").length, 25);
 });
 
-test("40종목까지만 보고, 넘친 종목을 알려 준다. 픽이 먼저, MY 는 최근에 담은 것부터", async () => {
-  const f = { flow: { state: "지지 중", top: 1200 } }, mine = Object.fromEntries(Array.from({ length: 41 }, (_, i) => [String(300000 + i), stock("내" + i, 1000, f)]));
+test("160종목까지만 보고, 넘친 종목을 알려 준다. 픽이 먼저, MY 는 최근에 담은 것부터", async () => {
+  const f = { flow: { state: "지지 중", top: 1200 } }, mine = Object.fromEntries(Array.from({ length: 161 }, (_, i) => [String(300000 + i), stock("내" + i, 1000, f)]));
   const s = setup(doc({ ...mine, "192820": PICKS["192820"] }));
   Object.keys(mine).forEach((c, i) => s.star(c, { t: 1000 + i }));
   await s.go("09:00");
   const t = await today(s.env);
-  assert.equal(new Set(t.watch.map((w) => w.code)).size, 40);
+  assert.equal(new Set(t.watch.map((w) => w.code)).size, 160);
   assert.ok(t.watch.some((w) => w.code === "192820"));
   assert.deepEqual(t.more.over.sort(), ["300000", "300001"]);
 });
@@ -261,4 +263,75 @@ test("지어낸 출처와 보내기를 끼워도 watcher 는 그대로 돈다", 
 test("알림 글에 매수·매도가 없다", async () => {
   const { readFileSync, readdirSync } = await import("node:fs"), dir = new URL("../src/", import.meta.url);
   for (const f of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".js"))) assert.ok(!/매수|매도/.test(readFileSync(new URL(f, dir), "utf8")), f);
+});
+
+// ---- 묶음 켜고 끄기, 흐름은 모아서 ----
+const FLOW = (st, more = {}) => stock(st, 8000, { flow: { state: st, top: 8220, sup: 7500, ...more } });
+const FIVE = { "000011": stock("돌파", 8000, { flow: { state: "오늘 돌파", top: 7800 } }), "000012": FLOW("뚫기 직전"), "000013": FLOW("지지 중"), "000014": FLOW("뚫었다 밀림"), "000015": FLOW("강한 종목") };
+const watched = async (s) => [...new Set((await today(s.env)).watch.map((w) => w.code))].sort();
+
+test("처음에는 픽과 MY 만. 묶음을 켜고 끄면 그 묶음만 더해지고 빠진다", async () => {
+  const s = setup(doc({ ...FIVE, "192820": PICKS["192820"] })); s.star("000015");
+  await s.go("09:00"); assert.deepEqual(await watched(s), ["000015", "192820"]);
+  await putGroups(s.env, { break: true, hold: true }); await s.go("09:01"); assert.deepEqual(await watched(s), ["000011", "000013", "000015", "192820"]);
+  await putGroups(s.env, { pick: false, my: false, hold: false }); await s.go("09:02"); assert.deepEqual(await watched(s), ["000011"]);
+  await putGroups(s.env, { break: false }); assert.equal(await s.go("09:03"), "볼 가격 없음");
+  await assert.rejects(putGroups(s.env, { all: true })); await assert.rejects(putGroups(s.env, { pick: 1 })); await assert.rejects(putGroups(s.env, {}));
+});
+
+test("묶음은 새 스캔을 저절로 따라간다", async () => {
+  const s = setup(doc({ "000013": FLOW("지지 중"), "000014": FLOW("뚫었다 밀림") })); await putGroups(s.env, { hold: true });
+  await s.go("09:00"); assert.deepEqual(await watched(s), ["000013"]);
+  s.file = doc({ "000013": FLOW("뚫었다 밀림"), "000014": FLOW("지지 중") }, { next_open: "2026-12-29" });
+  await s.go("09:00", "2026-12-29"); assert.deepEqual(await watched(s), ["000014"]);
+});
+
+test("흐름은 처음 닿으면 바로, 그 뒤로는 30분씩 모아서, 장 끝에 남은 것까지", async () => {
+  const s = setup(doc(many(0))); s.file.stocks = Object.fromEntries(Array.from({ length: 6 }, (_, i) => ["00002" + i, stock("흐" + i, 8000, { flow: { state: "지지 중", top: 8220 } })]));
+  await putGroups(s.env, { hold: true });
+  const up = (n) => { s.quotes = Object.fromEntries(Object.keys(s.file.stocks).map((c, i) => [c, q(i < n ? 8300 : 8000, { prev: 8000, o: 8000, l: 8000 })])); };
+  up(0); await s.go("09:00"); up(1); await s.go("09:01");
+  assert.deepEqual([s.titles(), s.sent[0].body], [["흐0 뚫을 자리 8,220 넘음"], "지금 8,300 (+3.8%) · 흐름"]);
+  up(2); await s.go("09:02"); up(4); await s.go("09:20"); await s.go("09:30"); assert.equal(s.sent.length, 1);
+  assert.equal((await today(s.env)).sent.filter((x) => x.wait).length, 3);
+  await s.go("09:31"); assert.equal(s.sent.length, 2); assert.equal(s.sent[1].title, "흐름 3종목이 자리에 닿음");
+  await s.go("10:30"); assert.equal(s.sent.length, 2);
+  up(5); await s.go("15:20"); up(6); await s.go("15:21"); assert.equal(s.sent.length, 3); await s.go("15:29"); assert.equal(s.titles()[3], "흐5 뚫을 자리 8,220 넘음");
+});
+
+test("흐름이 아무리 많이 울려도 픽과 MY 의 하루 20번은 그대로다", async () => {
+  const s = setup(doc({ ...many(9), ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [String(400000 + i), stock("흐" + i, 8000, { flow: { state: "지지 중", top: 8220 } })])) }));
+  await putGroups(s.env, { hold: true });
+  const flows = Object.keys(s.file.stocks).filter((c) => c[0] === "4");
+  for (let i = 0; i < 60; i++) { s.quotes = Object.fromEntries(flows.map((c, k) => [c, q(k <= i ? 8300 : 8000, { prev: 8000 })])); await s.go(`${9 + Math.floor((i * 6) / 60)}:${String((i * 6) % 60).padStart(2, "0")}`.padStart(5, "0")); }
+  assert.ok(s.sent.length <= 14, String(s.sent.length)); const n = s.sent.length;
+  for (let k = 1; k <= 9; k++) { s.quotes = Object.fromEntries(Object.keys(many(9)).map((c, i) => [c, q(i < k ? 1110 : 1000, { prev: 1000 })])); await s.go(`15:0${k}`); }
+  assert.equal(s.sent.slice(n).filter((x) => x.body.endsWith("오늘 픽")).length, 9);
+});
+
+test("모으는 사이에 끄면 안 울리고, 실행이 겹쳐도 한 번만 보낸다", async () => {
+  const f = (n) => stock(n, 8000, { flow: { state: "지지 중", top: 8220 } }), hit = q(8300, { prev: 8000, o: 8000, l: 8000 });
+  const s = setup(doc({ "000021": f("가"), "000022": f("나") })); await putGroups(s.env, { hold: true });
+  s.quotes = { "000021": hit, "000022": q(8000) }; await s.go("09:00"); s.quotes["000022"] = hit; await s.go("09:05");
+  await putGroups(s.env, { hold: false, break: true }); s.file.stocks["000011"] = FIVE["000011"]; s.quotes["000011"] = q(8000); await s.go("09:06"); await s.go("09:40");
+  assert.equal(s.sent.length, 1);
+  const t = setup(doc({ "000021": f("가"), "000022": f("나") })); await putGroups(t.env, { hold: true });
+  t.quotes = { "000021": q(8000), "000022": q(8000) }; await t.go("09:00"); t.quotes = { "000021": hit, "000022": hit };
+  await Promise.all([t.go("09:01"), t.go("09:01")]); assert.deepEqual(t.titles(), ["흐름 2종목이 자리에 닿음"]);
+});
+
+test("MY 에 담은 흐름 종목은 모으지 않고 바로. 시세는 픽과 MY 를 앞에 둔다", async () => {
+  const s = setup(doc({ "000013": FLOW("지지 중"), "000012": FLOW("뚫기 직전"), "192820": PICKS["192820"] })); await putGroups(s.env, { hold: true, near: true }); s.star("000013");
+  s.quotes = { "000013": q(8000) }; await s.go("09:00");
+  assert.deepEqual([s.first, s.asked[0].slice(0, 2).sort(), s.asked[0].length], [2, ["000013", "192820"], 3]);
+  s.quotes = { "000013": q(8300, { prev: 8000, o: 8000, l: 8000 }) }; await s.go("09:01"); assert.ok(s.sent[0].body.endsWith(" · MY"));
+  assert.deepEqual([(await today(s.env)).got, (await today(s.env)).asked], [1, 3]);
+});
+
+test("흐름으로 보던 종목을 장중에 MY 에 담으면 그때부터는 바로 울린다", async () => {
+  const f = (n) => stock(n, 8000, { flow: { state: "지지 중", top: 8220 } }), hit = q(8300, { prev: 8000, o: 8000, l: 8000 });
+  const s = setup(doc({ "000021": f("가"), "000022": f("나") })); await putGroups(s.env, { hold: true });
+  s.quotes = { "000021": hit, "000022": q(8000) }; await s.go("09:00"); s.star("000022"); await s.go("09:10");
+  s.quotes["000022"] = hit; await s.go("09:11");
+  assert.deepEqual(s.sent.map((n) => n.body.split(" · ").at(-1)), ["흐름", "MY"]);
 });

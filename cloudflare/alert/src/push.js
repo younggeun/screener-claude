@@ -45,8 +45,8 @@ async function mark(env, id, push, last) {
   else await env.DB.prepare("UPDATE devices SET last = ?2 WHERE id = ?1").bind(id, last).run();
 }
 
-// 알림을 켠 기기 모두에. 한 번 돌 때 바깥 요청이 50번까지라 최근에 쓴 8대까지만 보낸다.
-const MAX_PUSH = 8;
+// 알림을 켠 기기 모두에. 한 번 돌 때 바깥 요청이 50번까지라 최근에 쓴 6대까지만 보낸다.
+const MAX_PUSH = 6;
 export const listening = async (env) => !!(await env.DB.prepare("SELECT 1 AS n FROM devices WHERE push IS NOT NULL LIMIT 1").first());
 export async function sendAll(env, notes) {
   if (!env.VAPID_JWK) return;
