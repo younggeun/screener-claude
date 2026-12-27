@@ -8,12 +8,12 @@ const html = readFileSync(new URL("../../../docs/index.html", import.meta.url), 
 const sync = readFileSync(new URL("../../../docs/my-sync.js", import.meta.url), "utf8");
 const part = html.slice(html.indexOf("const MYNAME="), html.indexOf("function snapNeed()"));
 
-function page({ store = {}, fetch = async () => { throw new TypeError("offline"); }, ua = "iPhone Safari", blocked = false } = {}) {
+function page({ store = {}, fetch = async () => { throw new TypeError("offline"); }, ua = "iPhone Safari", blocked = false, origin = "https://screener-claude.pages.dev" } = {}) {
   const m = new Map(Object.entries(store)), on = {}, stars = [];
   const localStorage = blocked ? new Proxy({}, { get() { throw new Error("SecurityError"); } })
     : { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
   const ctx = vm.createContext({
-    localStorage, fetch, setTimeout: () => 1, clearTimeout() {}, Date, confirm: () => true, console,
+    location: { origin }, localStorage, fetch, setTimeout: () => 1, clearTimeout() {}, Date, confirm: () => true, console,
     navigator: { userAgent: ua, maxTouchPoints: 5 }, matchMedia: () => ({ matches: false }), addEventListener: (k, f) => { on[k] = f; },
     document: { visibilityState: "visible", addEventListener: (k, f) => { on[k] = f; }, querySelectorAll: () => stars },
   });
@@ -55,6 +55,15 @@ test("연동 전에는 열쇠 칸, 연동 뒤에는 기기 목록과 끊기", ()
   const h = p.ctx.myBox();
   assert.ok(!h.includes("<form") && !h.includes("<b>폰"));
   assert.equal(h.match(/data-cut=/g).length, 2);
+});
+
+test("옛 주소에서는 열쇠 칸 대신 새 주소로 가는 길과 옮기는 법을 보여 준다", () => {
+  const old = JSON.stringify([{ code: "005930", name: "삼성전자", added: "2026-12-21", px: 1, st: "" }]);
+  const h = page({ origin: "https://younggeun.github.io", store: { mywl: old } }).ctx.myBox();
+  assert.ok(!h.includes("<form") && !h.includes("password"));
+  assert.match(h, /href="https:\/\/screener-claude\.pages\.dev\/"/);
+  assert.match(h, /1종목.*내보내기.*가져오기/s);
+  assert.ok(!page({ origin: "https://younggeun.github.io" }).ctx.myBox().includes("내보내기"));
 });
 
 test("기기 이름", () => {

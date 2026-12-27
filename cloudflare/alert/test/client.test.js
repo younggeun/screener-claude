@@ -10,11 +10,11 @@ const T = Date.parse("2026-12-28T10:00:00+09:00");
 const env = () => ({ DB: d1(), ALERT_KEY: KEY, SITES: SITE });
 const s = (code, added = "2026-12-24") => ({ code, name: "종목" + code, added, px: 1000, st: "P" });
 
-function device(e, mywl = []) {
+function device(e, mywl = [], here = SITE) {
   const m = new Map([["mywl", JSON.stringify(mywl)]]), net = { up: true, before: null, calls: 0 };
   const store = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
   const c = MySync.client({
-    url: "https://alert.test", store, name: "기기",
+    url: "https://alert.test", site: SITE, here, store, name: "기기",
     fetch: async (url, opt) => {
       net.calls++;
       if (!net.up) throw new TypeError("offline");
@@ -114,6 +114,20 @@ test("틀린 열쇠·막힘·못 닿음을 구분해 알려 준다", async () =>
   a.net.up = false;
   assert.equal(await a.c.link(KEY), "net");
   assert.equal(a.c.linked(), false);
+});
+
+test("다른 주소에서 열면 서버를 부르지 않고 주소가 다르다고 알려 준다", async () => {
+  // 브라우저는 허용 안 된 주소의 요청을 막고 이유를 안 알려 줘서, 부르기 전에 스스로 확인해야 한다
+  for (const here of ["https://younggeun.github.io", "https://claude-x.screener-claude.pages.dev"]) {
+    const a = device(env(), [s("000001")], here);
+    assert.equal(a.c.away, true);
+    assert.equal(await a.c.link(KEY), "site");
+    a.m.set("mylink", '{"id":"a1","key":"k"}');
+    await a.c.sync();
+    assert.equal(a.net.calls, 0);
+    assert.deepEqual(a.my(), ["000001"]);
+  }
+  assert.equal(device(env()).c.away, false);
 });
 
 test("저장 칸이 깨져 있어도 멈추지 않는다", async () => {
