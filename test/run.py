@@ -1,32 +1,44 @@
-"""invsnap 을 진짜 자료 40종목으로 + 한투가 오래된 날짜 수급도 주는지."""
-import json
-import subprocess
+"""한투 옛 날짜 수급이 시험에 쓸 만큼 온전한지 표본 확인 (저장은 안 함)."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from pathlib import Path
 
-from kis import flowsnap as F
-from kis import invsnap as I
+import pandas as pd
+
 from kis.client import KisClient
+from kis.invsnap import COLS
 
-subprocess.run("git fetch -q --depth 1 origin gh-pages && git worktree add -q /tmp/site FETCH_HEAD", shell=True, check=True)
-c, t0, out = KisClient(), time.time(), Path("/tmp/inv")
-rep = json.load(open("/tmp/site/reports/2026-12-24.json"))
-once = F.Once(c, "2026-12-24")
-codes = [x["code"] for x in rep["wide"][:40]]
-with ThreadPoolExecutor(4) as ex:
-    list(ex.map(once.investor, codes))
-print("##", I.save(out, once.got, "2026-12-24"), f"{time.time() - t0:.0f}초")
-fs = sorted((out / "investor").glob("*.json"))
-print("##", len(fs), fs[0].name, fs[-1].name, [len(json.loads(f.read_text())["c"]) for f in fs], fs[-1].stat().st_size, "바이트")
-fl = {r["code"]: r for L in json.load(open("/tmp/site/flows/2026-12-24.json"))["lists"].values() for r in L}
-x = json.loads(fs[-1].read_text())["c"]
-same = [(k, v[1:4], [fl[k].get(z) for z in ("foreign_amt", "inst_amt", "pension_fund_amt")]) for k, v in x.items() if k in fl and not fl[k].get("est")]
-print("## 사이트 순위와 대조", len(same), "다른 것", [s for s in same if [float(z) for z in s[1]] != s[2]][:5])
-for d in (date(2026, 6, 30), date(2025, 12, 30), date(2024, 12, 30), date(2022, 12, 29)):
+CODES = ["005930", "000150", "010120", "247540", "196170", "086520", "041460", "039980", "024950", "058650", "023410", "099440"]
+DATES = [date(2016, 2, 26), date(2018, 6, 29), date(2020, 3, 31), date(2021, 6, 30), date(2022, 10, 31), date(2024, 6, 28), date(2026, 6, 30)]
+PART = ["pension_fund_amt", "invtrust_amt", "securities_amt", "pe_fund_amt", "insurance_amt", "bank_amt"]
+c, t0 = KisClient(), time.time()
+
+
+def one(a):
+    k, d = a
     try:
-        y = c.investor_detail("005930", d)
-        print("## 옛 날짜", d, len(y), str(y.index[0])[:10], str(y.index[-1])[:10], y.iloc[-1][["foreign_amt", "inst_amt", "pension_fund_amt"]].tolist())
-    except Exception as e:
-        print("## 옛 날짜", d, repr(e)[:150])
+        return a, c.investor_detail(k, d)
+    except Exception as e:  # noqa: BLE001
+        return a, type(e).__name__ + str(e)[:80]
+
+
+jobs = [(k, d) for d in DATES for k in CODES]
+with ThreadPoolExecutor(4) as ex:
+    got = list(ex.map(one, jobs))
+sec = time.time() - t0
+print("##", len(jobs), "번", f"{sec:.0f}초, 초당 {len(jobs) / sec:.2f}번, 한도 거절 {c.rate_hits}")
+for d in DATES:
+    x = [(k, v) for (k, dd), v in got if dd == d]
+    err = [(k, v) for k, v in x if isinstance(v, str)]
+    fr = [(k, v) for k, v in x if not isinstance(v, str) and len(v)]
+    if not fr:
+        print("##", d, "없음", err[:2]); continue
+    a = pd.concat([v for _, v in fr])
+    nz = a[(a.foreign_amt.fillna(0) != 0) | (a.inst_amt.fillna(0) != 0)]
+    gap = (nz[[p for p in PART if p in nz]].sum(axis=1) - nz.inst_amt).abs()
+    print("##", d, "종목", len(fr), "줄", len(a), "값 있는 줄", len(nz), "세부 빈칸", int(nz[list(COLS.values())].isna().sum().sum()),
+          "연기금 0 아닌 줄", int((nz.pension_fund_amt != 0).sum()), "| 세부 합-기관 차 중앙", gap.median(), "최대", gap.max(),
+          "| 첫날", str(a.index.min())[:10], "끝날", str(a.index.max())[:10], "| 없는 종목", [k for k, v in x if isinstance(v, str) or not len(v)], err[:1])
+for d in (date(2015, 6, 30), date(2012, 6, 29), date(2008, 6, 30)):
+    k, v = one(("005930", d))
+    print("## 더 옛날", d, v if isinstance(v, str) else (len(v), v.tail(1)[list(COLS.values())].values.tolist()))
