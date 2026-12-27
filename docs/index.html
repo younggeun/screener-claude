@@ -265,9 +265,11 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .dst{display:grid;grid-template-columns:repeat(4,1fr);background:var(--wash);border-radius:12px;padding:10px 4px;margin:12px 0 4px}.dst div{text-align:center;min-width:0}.dst div+div{border-left:1px solid var(--rule)}.dst small{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}.dst b{font-size:14.5px;font-weight:600;white-space:nowrap}.dh .r{text-align:right}
 .hmh{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}.hmh button{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;padding:6px 6px 6px 0;cursor:pointer;white-space:nowrap}.hmh b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmh span{font-weight:600;white-space:nowrap}.hmh em{font-style:normal;font-size:12.5px;color:var(--mute);margin-left:auto;white-space:nowrap}
 .cfs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px}.cfs button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font-size:13.5px;font-weight:600;padding:7px 13px}.cfs button[aria-selected=true]{background:var(--ink);color:var(--surface)}
-.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surface);border-radius:20px;padding:12px 8px;row-gap:4px}.cg>div{text-align:center;font-size:12px;color:var(--faint);padding-bottom:4px}
+@keyframes csl{from{transform:translateX(var(--dx));opacity:0}}@media(prefers-reduced-motion:no-preference){.cg.sl,.cg.sr{animation:csl .22s ease-out}}.cg.sl{--dx:45%}.cg.sr{--dx:-45%}
+.cgb{overflow:hidden;background:var(--surface);border-radius:20px;padding:8px 8px 12px;touch-action:pan-y}.cmh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.cmh b{font-size:17px}.cmh button{border:0;background:none;color:var(--ink);font-size:24px;line-height:1;width:48px;height:44px}.cmh button:disabled{opacity:.2}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}.cg>div{text-align:center;font-size:12px;color:var(--faint);padding-bottom:4px}
 .cg button{display:block;border:0;background:none;padding:6px 0 7px;border-radius:12px;min-height:52px;line-height:1.35;vertical-align:top}.cg button>*{display:block;margin:0 auto;font-style:normal;text-decoration:none;white-space:nowrap}.cg button b{font-size:15px;font-weight:600}.cg .h b{color:var(--up)}.cg .o{opacity:.35}.cg button[aria-pressed=true]{background:var(--wash)}
-.cg i{font-size:11px;color:var(--faint)}.cg u{width:fit-content;min-width:20px;padding:0 5px;border-radius:9px;font-size:11.5px;font-weight:700;background:var(--wash);color:var(--warn)}.cg [aria-pressed=true] u{background:var(--surface)}.cg u.m,.cg [aria-pressed=true] u.m{background:var(--warn);color:var(--surface)}.cg s{font-size:11px;font-weight:600;color:var(--accent);margin-top:3px!important;letter-spacing:-.04em}.cg .cmw{grid-column:1/-1;min-height:0;font-size:13.5px;color:var(--mute);padding:9px 0}
+.cg i{font-size:11px;color:var(--faint)}.cg u{width:fit-content;min-width:20px;padding:0 5px;border-radius:9px;font-size:11.5px;font-weight:700;background:var(--wash);color:var(--warn)}.cg [aria-pressed=true] u{background:var(--surface)}.cg u.m,.cg [aria-pressed=true] u.m{background:var(--warn);color:var(--surface)}.cg s{font-size:11px;font-weight:600;color:var(--accent);margin-top:3px!important;letter-spacing:-.04em}
 .clg{font-size:12.5px;color:var(--mute);margin:10px 4px 0}.clg i{display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--warn);margin-right:5px}.clg b{color:var(--accent);margin-left:10px}h3.mt small{font-weight:500;font-size:13px;color:var(--faint)}
 .ebx{padding:4px 16px}.er{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0}.er+.er,.emo{border-top:1px solid var(--rule)!important}.er .name{font-size:15.5px;font-weight:700;display:inline}.er div>span{display:block;font-size:13px;color:var(--mute)}
 .er em{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;line-height:1.6;margin-left:5px;padding:0 6px;border-radius:6px;background:var(--wash);color:var(--mute);vertical-align:1px}.er .c-m{color:var(--warn)}.er .c-p{background:var(--up-wash);color:var(--up)}.er .c-w{background:var(--r-atk-wash);color:var(--r-atk)}.er .c-f{background:var(--dn-wash);color:var(--dn)}
@@ -1220,7 +1222,7 @@ function runView(){const M=moodGet(CUR);if(!M)return moodWait(M,'연속 매수')
    <div class="s rs">${bo?`<span>외국인 <b>${eok(x.f)}</b></span><span>연기금 <b>${eok(x.p)}</b></span>`:`${bars(x.b)}<span>${x.chg==null?'':`산 동안 주가 <b class="${updn(x.chg)}">${pct(x.chg,1)}</b>`}</span>`}</div></div>`).join('')}</div>`:empty('조건에 맞는 종목이 없어요','')}`}
 
 /* ---------- 일정 달력: cal/latest.json (증자·감자·병합·보호예수·새 주식 + 실적 발표일). 늘 마지막 스캔 날 것. 보여 주기만 하고 고르는 데는 안 씀 ---------- */
-let CL,cf='all',cday='',cwk=6,cmore={};
+let CL,cf='all',cday='',cmo=null,cmn=0,cmx=0,cdir=0,cmore={};
 const calLoad=()=>CL!==undefined?Promise.resolve():(CL=null,j('cal/latest.json').then(x=>{CL=x}).catch(()=>{CL=false}));
 const CFK={all:'전체',m:'★ MY',p:'픽',w:'관심',f:'흐름'},CTG=[['m','★'],['p','픽'],['w','관심'],['f','흐름'],['o','지난 픽']];
 /* 그 종목이 어느 목록에 있는지: m MY, p 오늘 픽, w 관심, f 흐름, o 지난 픽 */
@@ -1236,18 +1238,25 @@ function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render(
   const E=CL.ev.filter(x=>hit(x[1])).map(([d,c,k,x,p])=>({d,c,k,x,p,n:CL.n[c]||c}));
   const Q=Object.entries(CL.earn).filter(([c,x])=>x[1]<2&&mine(c)&&hit(c)).map(([c,x])=>({d:x[0],c,k:calEarn(x),x:x[1]===1?'회사가 알린 날':cLast(x[2]),p:0,e:1,n:CL.n[c]||c}));
   const by={};[...Q,...E].forEach(e=>(by[e.d]=by[e.d]||[]).push(e));Object.values(by).forEach(L=>L.sort((a,b)=>rk(a)-rk(b)||b.p-a.p));
-  const T=Date.parse(CL.date),st=T-new Date(T).getUTCDay()*864e5,days=[...Array(cwk*7)].map((_,i)=>cIso(st+i*864e5)),hol=new Set(CL.hol);
-  /* 처음에는 다음 거래일 */
-  const sel=cday&&days.includes(cday)?cday:days.find(d=>d>CL.date&&!hol.has(d)&&!'토일'.includes(cWd(d)));
-  const cell=d=>{const L=by[d]||[],ev=L.filter(e=>!e.e),q=L.length-ev.length,dd=+d.slice(8);return `<button type="button" data-cd="${d}" aria-pressed="${d===sel}" class="${d<CL.date?'o ':''}${hol.has(d)||cWd(d)==='일'?'h':''}" aria-label="${md(d)} 일정 ${ev.length}건, 실적 ${q}건"><b>${dd===1?`${+d.slice(5,7)}/1`:dd}</b>${hol.has(d)?'<i>휴장</i>':''}${ev.length?`<u class="${ev.some(e=>mine(e.c))?'m':''}">${ev.length}</u>`:''}${q?`<s>실적 ${q}</s>`:''}</button>`};
+  /* 달마다 한 장. 자료가 끝까지 있는 달(앞으로 100일 안)까지만 넘김 */
+  const T=Date.parse(CL.date),hol=new Set(CL.hol),y0=+CL.date.slice(0,4),m0=+CL.date.slice(5,7)-1,mo=(k,d)=>Date.UTC(y0,m0+k,d);
+  let nx=1;while(hol.has(cIso(T+nx*864e5))||'토일'.includes(cWd(cIso(T+nx*864e5))))nx++;nx=cIso(T+nx*864e5);   /* 다음 거래일 */
+  const lo=+nx.slice(5,7)-1===m0?0:1;cmx=lo;while(mo(cmx+2,0)<=T+100*864e5)cmx++;
+  cmn=lo;if(cmo===null||cmo<lo||cmo>cmx)cmo=lo;
+  const M1=mo(cmo,1),ym=cIso(M1).slice(0,7),days=[...Array(new Date(M1).getUTCDay()).fill(''),...Array.from({length:new Date(mo(cmo+1,0)).getUTCDate()},(_,i)=>cIso(M1+i*864e5))];
+  const sel=cday.startsWith(ym)?cday:cmo===lo?nx:days.find(d=>(by[d]||[]).some(e=>mine(e.c)))||days.find(d=>by[d])||ym+'-01';
+  const cell=d=>{if(!d)return '<span></span>';const L=by[d]||[],ev=L.filter(e=>!e.e),q=L.length-ev.length,dd=+d.slice(8);return `<button type="button" data-cd="${d}" aria-pressed="${d===sel}" class="${d<CL.date?'o ':''}${hol.has(d)||cWd(d)==='일'?'h':''}" aria-label="${md(d)} 일정 ${ev.length}건, 실적 ${q}건"><b>${dd}</b>${hol.has(d)?'<i>휴장</i>':''}${ev.length?`<u class="${ev.some(e=>mine(e.c))?'m':''}">${ev.length}</u>`:''}${q?`<s>실적 ${q}</s>`:''}</button>`};
   const L=by[sel]||[],own=E.filter(e=>mine(e.c)&&e.d>CL.date).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:rk(a)-rk(b)),ern=Q.filter(e=>e.d>CL.date).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:rk(a)-rk(b));
   return `<div class="cfs" role="tablist" aria-label="어느 목록 종목을 볼지">${Object.entries(CFK).map(([k,t])=>`<button type="button" role="tab" data-cq="${k}" aria-selected="${k===cf}">${t}</button>`).join('')}</div>
-  <div class="cg">${[...'일월화수목금토'].map(x=>`<div>${x}</div>`).join('')}${days.map(cell).join('')}${cwk<14?'<button type="button" class="cmw" data-cw>뒤 날짜 더 보기</button>':''}</div>
+  <div class="cgb"><div class="cmh"><button type="button" data-cn="-1" aria-label="이전 달"${cmo<=cmn?' disabled':''}>‹</button><b>${+ym.slice(0,4)}년 ${+ym.slice(5)}월</b><button type="button" data-cn="1" aria-label="다음 달"${cmo>=cmx?' disabled':''}>›</button></div>
+  <div class="cg${cdir?cdir>0?' sl':' sr':''}">${[...'일월화수목금토'].map(x=>`<div>${x}</div>`).join('')}${days.map(cell).join('')}</div></div>
   <p class="clg"><i></i>내 목록 종목이 있는 날 <b>실적</b> 내 목록 종목의 실적</p>
   <h3 class="mt">${md(sel)} (${cWd(sel)}) <small>${L.length}건</small></h3>${L.length?calMore(L,sel,I):`<p class="lead">${hol.has(sel)?'휴장일이에요.':'일정이 없어요.'}</p>`}
   ${own.length?`<h3 class="mt">${cf==='all'?'내 목록':CFK[cf]} 종목 일정 <small>${own.length}건</small></h3>${calMore(own,'own',I,1)}`:''}
   ${ern.length?`<h3 class="mt">${cf==='all'?'내 목록':CFK[cf]} 실적 <small>${ern.length}종목</small></h3>${calMore(ern,'ern',I,1)}`:''}
   <p class="lead" style="margin-top:14px">내 목록은 MY·픽·관심·흐름·지난 픽이에요. 실적 예상은 1년 전 발표일로 짐작한 날이라, 열에 여덟이 앞뒤 일주일 안이에요. 보호예수 끝은 묶였던 주식을 팔 수 있게 되는 날이에요. ${md(CL.date)} 저녁 기준.</p>`}
+/* 달 넘기기. 끝이면 그대로 */
+function cTurn(n){const k=cmo+n;if(k<cmn||k>cmx)return false;cmo=k;cday='';cdir=n;setTimeout(()=>{cdir=0});return true}
 /* 종목 창: 앞으로의 일정과 실적 */
 function calBox(c){if(!CL)return'';const L=CL.ev.filter(x=>x[1]===c&&x[0]>=CL.date).slice(0,3).map(x=>[md(x[0]),x[2],x[3]]),e=CL.earn[c],d=CL.done[c];
   if(d)L.unshift([md(d[0]),'실적 나옴',`<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${d[1]}" target="_blank" rel="noopener">공시 보기</a>`]);
@@ -1659,7 +1668,8 @@ function render(){
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;const x=b.parentNode.scrollLeft;render();toTab();const n=$('.mkbar');n.scrollLeft=x;$('.mkbar [aria-selected=true]').scrollIntoView({block:'nearest',inline:'nearest'})});
   document.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{mm=b.dataset.mm;render()});
   const cst=(a,f)=>document.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{f(b.getAttribute('data-'+a));const y=scrollY;render();scrollTo(0,y)});
-  cst('cq',v=>{cf=v;cday='';cmore={}});cst('cd',v=>{cday=v});cst('cw',()=>{cwk=14});cst('cm',v=>{cmore[v]=1});
+  const cb=$('.cgb');if(cb){let x=0,y=0;cb.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY};cb.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-x;if(Math.abs(dx)<50||Math.abs(dx)<1.5*Math.abs(t.clientY-y))return;e.preventDefault();if(cTurn(dx<0?1:-1)){const y=scrollY;render();scrollTo(0,y)}}}
+  cst('cq',v=>{cf=v;cday='';cmore={}});cst('cd',v=>{cday=v});cst('cn',v=>cTurn(+v));cst('cm',v=>{cmore[v]=1});
   document.querySelectorAll('[data-rw]').forEach(b=>b.onclick=()=>{rw=b.dataset.rw;render()});
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{fw=b.dataset.fw;render()});
   document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{fs=b.dataset.fs;render()});
