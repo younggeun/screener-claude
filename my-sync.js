@@ -45,8 +45,10 @@
       : { ...w, t, rm: seen && key(seen) === key(w) && day(w.t) !== day(now) ? on : w.added }));
   }
 
-  /* 기기 저장과 서버 맞추기. o = {url, store, fetch, name, changed(목록이 바뀌었나)} */
+  /* 기기 저장과 서버 맞추기. o = {url, site, here, store, fetch, name, changed(목록이 바뀌었나)}
+     서버는 site 한 곳만 받는다. 다른 주소(옛 GitHub 주소, 미리보기)의 요청은 브라우저가 이유 없이 막으므로 부르기 전에 here 로 확인한다 */
   function client(o) {
+    const away = !!o.site && o.here !== o.site;
     const list = (k) => { try { const v = JSON.parse(o.store.getItem(k) || '[]'); return Array.isArray(v) ? v.filter((w) => w && w.code && w.added) : []; } catch (e) { return []; } };
     const put = (k, v) => { try { o.store.setItem(k, v); } catch (e) { /* 저장 공간이 막힌 창 */ } };
     const auth = () => { try { const v = JSON.parse(o.store.getItem('mylink')); return v && v.id && v.key ? v : null; } catch (e) { return null; } };
@@ -78,7 +80,7 @@
 
     /* 여러 번 불려도 한 번에 하나만 돌고, 도는 중에 바뀐 것은 이어서 한 번 더 보낸다 */
     function sync(keep) {
-      if (!auth()) return Promise.resolve();
+      if (away || !auth()) return Promise.resolve();
       if (run) { again = true; return run; }
       run = (async () => {
         let diff = false;
@@ -95,6 +97,7 @@
 
     /* 답: ok / key(열쇠가 다름) / wait(잠시 막힘) / full(기기가 꽉 참) / off(서버 준비 안 됨) / site(다른 주소) / net */
     async function link(secret) {
+      if (away) return 'site';
       try {
         forget();
         const r = await call('POST', '/v1/devices', { key: secret, name: o.name });
@@ -110,7 +113,7 @@
       try { await call('DELETE', '/v1/devices/' + id); } catch (e) { if (!me && e.status !== 404) throw e; }
       if (me) { forget(); state.msg = ''; }
     }
-    return { rows, save, sync, link, unlink, devices, state, linked: () => !!auth() };
+    return { rows, save, sync, link, unlink, devices, state, away, call, linked: () => !!auth() };
   }
 
   const api = { merge, view, add, remove, client };
