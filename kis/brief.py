@@ -194,8 +194,25 @@ def flow_lines(rep: dict, mood: dict | None = None) -> list[str]:
     return out
 
 
+def cal_lines(rep: dict, cal: dict | None) -> list[str]:
+    """우리 목록 종목의 다음 거래일까지 일정 (kis/calsnap.py). 없으면 안 보인다."""
+    import datetime as dt
+    if not cal or cal.get("date") != rep["date"]:
+        return []
+    nx = dt.date.fromisoformat(rep["date"]) + dt.timedelta(days=1)
+    while nx.weekday() >= 5 or nx.isoformat() in cal["hol"]:
+        nx += dt.timedelta(days=1)
+    kind = {}
+    for k in ("wide", "past", "watch", "picks"):
+        kind.update({x["code"]: k for x in rep.get(k) or []})
+    on = lambda d, c: c in kind and rep["date"] < d <= nx.isoformat()  # noqa: E731
+    out = [(c, k) for d, c, k, *_ in cal["ev"] if on(d, c)] + [(c, "실적 발표" if st == 1 else "실적 예상") for c, (d, st, _) in cal["earn"].items() if st < 2 and on(d, c)]
+    out = sorted(dict.fromkeys(out), key=lambda x: ("picks", "watch", "past", "wide").index(kind[x[0]]))
+    return ["", _b(f"📅 {nx.month}/{nx.day} 일정 {len(out)}")] + [f"{_e(cal['n'][c])} · {k}" for c, k in out[:SHOW]] + _rest(len(out)) if out else []
+
+
 def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | None = None,
-                  mood: dict | None = None, series: dict | None = None) -> str:
+                  mood: dict | None = None, series: dict | None = None, cal: dict | None = None) -> str:
     """저녁 스캔 요약 (텔레그램 한 통, HTML, 4096자 안)."""
     d = rep["date"]
     import datetime as dt
@@ -233,6 +250,7 @@ def telegram_text(rep: dict, sec: dict | None, site: str = "", groups: dict | No
         fd = bc["from_date"]
         lines += ["", _b(f"🧯 {int(fd[5:7])}/{int(fd[8:10])} 돌파 실패 {len(bad)}")] + [_e(x["name"]) for x in bad[:SHOW]] + _rest(len(bad))
     lines += flow_lines(rep, mood)
+    lines += cal_lines(rep, cal)
 
     gl = lead_groups(groups)
     ss = None if gl else sectors(sec)

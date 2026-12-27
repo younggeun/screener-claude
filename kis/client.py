@@ -46,6 +46,13 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/invest-opinion": "FHKST663300C0",
     "/uapi/domestic-stock/v1/quotations/news-title": "FHKST01011800",
     "/uapi/domestic-stock/v1/quotations/chk-holiday": "CTCA0903R",
+    "/uapi/domestic-stock/v1/ksdinfo/paidin-capin": "HHKDB669100C0",
+    "/uapi/domestic-stock/v1/ksdinfo/bonus-issue": "HHKDB669101C0",
+    "/uapi/domestic-stock/v1/ksdinfo/merger-split": "HHKDB669104C0",
+    "/uapi/domestic-stock/v1/ksdinfo/rev-split": "HHKDB669105C0",
+    "/uapi/domestic-stock/v1/ksdinfo/cap-dcrs": "HHKDB669106C0",
+    "/uapi/domestic-stock/v1/ksdinfo/list-info": "HHKDB669107C0",
+    "/uapi/domestic-stock/v1/ksdinfo/mand-deposit": "HHKDB669110C0",
     "/uapi/domestic-stock/v1/quotations/inquire-index-category-price": "FHPUP02140000",
     "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice": "FHKST03030100",
     "/uapi/overseas-price/v1/quotations/price": "HHDFS00000300",
@@ -448,6 +455,14 @@ class KisClient:
         return [{"date": f"{r['bass_dt'][:4]}-{r['bass_dt'][4:6]}-{r['bass_dt'][6:]}",
                  "weekday": wd[int(r.get("wday_dvsn_cd", "1")) - 1], "open": r.get("opnd_yn") == "Y",
                  "settle": r.get("sttl_day_yn") == "Y"} for r in (j.get("output") or []) if r.get("bass_dt")]
+
+    def ksd(self, kind: str, start: dt.date, end: dt.date, **extra) -> list[dict]:
+        """예탁원 일정 (유상증자 paidin-capin, 보호예수 mand-deposit 등). 한 번에 20~100개까지만 오고 다음 쪽이 없다 → 날짜를 나눠 부른다 (kis/calsnap.py)."""
+        more = {"paidin-capin": {"GB1": "1"}, "rev-split": {"MARKET_GB": "0"}}.get(kind, {})
+        j, _ = self.get(f"/uapi/domestic-stock/v1/ksdinfo/{kind}", {
+            "CTS": "", "F_DT": f"{start:%Y%m%d}", "T_DT": f"{end:%Y%m%d}", "SHT_CD": "", **more, **extra})
+        r = j.get("output1") or []
+        return [x for x in (r if isinstance(r, list) else [r]) if (x.get("sht_cd") or "").strip()]    # 새 주식 상장은 빈 줄로 100개를 채워 옴
 
     # ---------- 업종 ----------
     def sector_quotes(self, market: str = "KOSPI") -> list[dict]:

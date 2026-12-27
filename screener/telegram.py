@@ -136,7 +136,7 @@ def scan_summary(site: Path, force: bool = False, test: bool = False) -> int:
     except (OSError, ValueError):
         grp = None
     extra = {}
-    for k, p in (("mood", f"mood/{d}.json"), ("series", "mood/series.json")):   # 시장 수급·변동성. 없으면 그 줄만 빠진다
+    for k, p in (("mood", f"mood/{d}.json"), ("series", "mood/series.json"), ("cal", "cal/latest.json")):   # 시장 수급·변동성·일정. 없으면 그 줄만 빠진다
         try:
             extra[k] = json.loads((site / p).read_text())
         except (OSError, ValueError):
