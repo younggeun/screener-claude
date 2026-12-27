@@ -103,6 +103,21 @@ def test_run_twice(tmp_path, capsys):
     assert x["n"] == {"A": "에이", "B": "비"} and "합병 RuntimeError" in capsys.readouterr().out and "확정 1 예상 1" in msg
 
 
+def test_past_months(tmp_path):
+    site(tmp_path)
+    w = lambda n, x: (tmp_path / "cal" / n).write_text(json.dumps(x))  # noqa: E731
+    w("latest.json", {"hol": ["2026-12-25"], "n": {"Z": "없어진곳"}, "ev": [["2026-12-24", "Z", "감자", "t", 1], ["2026-12-28", "A", "감자", "t", 1]]})
+    w("past.json", {"hol": ["2026-10-09", "2026-05-05"], "n": {"B": "옛이름"}, "ev": [["2026-05-31", "B", "감자", "t", 1], ["2026-09-01", "B", "감자", "t", 1], ["2026-12-24", "Z", "감자", "t", 1]]})
+    st = json.loads((tmp_path / "cal/state.json").read_text())
+    st["last"]["A"] = {"2026-3Q": ["2026-11-10", "77"], "2026-1Q": ["2026-05-10", "5"]}
+    w("state.json", st)
+    S.run(tmp_path, "2026-12-28", C(), Dart())
+    p = json.loads((tmp_path / "cal/past.json").read_text())
+    assert p == {"from": "2026-06-01", "hol": ["2026-10-09", "2026-12-25"], "n": {"A": "에이", "B": "비", "Z": "없어진곳"},
+                 "ev": [["2026-09-01", "B", "감자", "t", 1], ["2026-12-24", "Z", "감자", "t", 1]], "rel": [["2026-11-10", "A", "77"]]}
+    assert S.past({"last": {}}, D("2027-02-01"), {}, {}, {}, [])["from"] == "2026-08-01"
+
+
 def test_slow_or_failed_kis_keeps_old(tmp_path, monkeypatch):
     site(tmp_path)
     (tmp_path / "cal/latest.json").write_text(json.dumps({"ev": [["2027-01-08", "A", "감자", "거래정지 시작", 100], ["2026-12-01", "A", "감자", "", 0]]}))

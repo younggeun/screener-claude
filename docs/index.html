@@ -268,7 +268,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 @keyframes csl{from{transform:translateX(var(--dx));opacity:0}}@media(prefers-reduced-motion:no-preference){.cg.sl,.cg.sr{animation:csl .22s ease-out}}.cg.sl{--dx:45%}.cg.sr{--dx:-45%}
 .cgb{overflow:hidden;background:var(--surface);border-radius:20px;padding:8px 8px 12px;touch-action:pan-y}.cmh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.cmh b{font-size:17px}.cmh button{border:0;background:none;color:var(--ink);font-size:24px;line-height:1;width:48px;height:44px}.cmh button:disabled{opacity:.2}
 .cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}.cg>div{text-align:center;font-size:12px;color:var(--faint);padding-bottom:4px}
-.cg button{display:block;border:0;background:none;padding:6px 0 7px;border-radius:12px;min-height:52px;line-height:1.35;vertical-align:top}.cg button>*{display:block;margin:0 auto;font-style:normal;text-decoration:none;white-space:nowrap}.cg button b{font-size:15px;font-weight:600}.cg .h b{color:var(--up)}.cg .o{opacity:.35}.cg button[aria-pressed=true]{background:var(--wash)}
+.cg button{display:block;border:0;background:none;padding:6px 0 7px;border-radius:12px;min-height:52px;line-height:1.35;vertical-align:top}.cg button>*{display:block;margin:0 auto;font-style:normal;text-decoration:none;white-space:nowrap}.cg button b{font-size:15px;font-weight:600}.cg .h b{color:var(--up)}.cg .o b{opacity:.4}.cg button[aria-pressed=true]{background:var(--wash)}
 .cg i{font-size:11px;color:var(--faint)}.cg u{width:fit-content;min-width:20px;padding:0 5px;border-radius:9px;font-size:11.5px;font-weight:700;background:var(--wash);color:var(--warn)}.cg [aria-pressed=true] u{background:var(--surface)}.cg u.m,.cg [aria-pressed=true] u.m{background:var(--warn);color:var(--surface)}.cg s{font-size:11px;font-weight:600;color:var(--accent);margin-top:3px!important;letter-spacing:-.04em}
 .clg{font-size:12.5px;color:var(--mute);margin:10px 4px 0}.clg i{display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--warn);margin-right:5px}.clg b{color:var(--accent);margin-left:10px}h3.mt small{font-weight:500;font-size:13px;color:var(--faint)}
 .ebx{padding:4px 16px}.er{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0}.er+.er,.emo{border-top:1px solid var(--rule)!important}.er .name{font-size:15.5px;font-weight:700;display:inline}.er div>span{display:block;font-size:13px;color:var(--mute)}
@@ -1222,8 +1222,10 @@ function runView(){const M=moodGet(CUR);if(!M)return moodWait(M,'연속 매수')
    <div class="s rs">${bo?`<span>외국인 <b>${eok(x.f)}</b></span><span>연기금 <b>${eok(x.p)}</b></span>`:`${bars(x.b)}<span>${x.chg==null?'':`산 동안 주가 <b class="${updn(x.chg)}">${pct(x.chg,1)}</b>`}</span>`}</div></div>`).join('')}</div>`:empty('조건에 맞는 종목이 없어요','')}`}
 
 /* ---------- 일정 달력: cal/latest.json (증자·감자·병합·보호예수·새 주식 + 실적 발표일). 늘 마지막 스캔 날 것. 보여 주기만 하고 고르는 데는 안 씀 ---------- */
-let CL,cf='all',cday='',cmo=null,cmn=0,cmx=0,cdir=0,cmore={};
+let CL,CP,cf='all',cday='',cmo=null,cmn=0,cmx=0,cdir=0,cmore={};
 const calLoad=()=>CL!==undefined?Promise.resolve():(CL=null,j('cal/latest.json').then(x=>{CL=x}).catch(()=>{CL=false}));
+/* 지난 여섯 달 (cal/past.json). 달력 탭에서만 받음 */
+const cpLoad=()=>{if(CP===undefined){CP=null;j('cal/past.json').then(x=>{CP=x}).catch(()=>{CP=false}).then(()=>{if(tab==='cal')render()})}};
 const CFK={all:'전체',m:'★ MY',p:'픽',w:'관심',f:'흐름'},CTG=[['m','★'],['p','픽'],['w','관심'],['f','흐름'],['o','지난 픽']];
 /* 그 종목이 어느 목록에 있는지: m MY, p 오늘 픽, w 관심, f 흐름, o 지난 픽 */
 function calIn(){const M={},on=(L,k)=>(L||[]).forEach(x=>{(M[x.code]=M[x.code]||{})[k]=1});on(WL,'m');on(R.picks,'p');on(R.watch,'w');on(R.wide,'f');on((R.past||[]).filter(x=>x.state!=='깨짐'),'o');return M}
@@ -1232,17 +1234,18 @@ const cLast=d=>`${d.slice(0,4)===CL.date.slice(0,4)?'올해':'작년'} ${md(d)} 
 const calEarn=x=>x[1]===1?'실적 발표':'실적 예상';
 function calRow(e,I,when){const t=I[e.c]||{};return `<div class="er"><div><b class="name" data-code="${e.c}" data-nm="${esc(e.n)}">${esc(e.n)}</b>${CTG.filter(([k])=>t[k]&&!(k==='o'&&t.p)).map(([k,l])=>`<em class="c-${k}">${l}</em>`).join('')}<span>${dots(when?md(e.d)+(e.k==='실적 예상'?'쯤':''):'',e.x)}</span></div><q class="${e.e?'e':e.k==='무상증자'?'':'w'}">${e.k}</q></div>`}
 const calMore=(L,k,I,when)=>{const n=cmore[k]?L.length:8;return `<div class="panel ebx">${L.slice(0,n).map(e=>calRow(e,I,when)).join('')}${L.length>n?`<button type="button" class="emo" data-cm="${k}">${L.length-n}건 더 보기</button>`:''}</div>`};
-function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render()})}
+function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render()})}cpLoad();
   if(!CL)return CL===null?'<div class="skel"></div>':empty('일정 자료가 없어요','평일 저녁 스캔 때 함께 저장해요.');
   const I=calIn(),mine=c=>!!I[c],hit=c=>cf==='all'||(I[c]||{})[cf],rk=e=>{const t=I[e.c]||{};return t.p?0:t.w?1:t.m?2:t.f?3:t.o?4:5};
-  const E=CL.ev.filter(x=>hit(x[1])).map(([d,c,k,x,p])=>({d,c,k,x,p,n:CL.n[c]||c}));
-  const Q=Object.entries(CL.earn).filter(([c,x])=>x[1]<2&&mine(c)&&hit(c)).map(([c,x])=>({d:x[0],c,k:calEarn(x),x:x[1]===1?'회사가 알린 날':cLast(x[2]),p:0,e:1,n:CL.n[c]||c}));
+  const P=CP||{ev:[],rel:[],hol:[],n:{}},nm=c=>CL.n[c]||P.n[c]||c,E=[...P.ev.filter(x=>x[0]<CL.date),...CL.ev].filter(x=>hit(x[1])).map(([d,c,k,x,p])=>({d,c,k,x,p,n:nm(c)}));
+  const Q=Object.entries(CL.earn).filter(([c,x])=>x[1]<2&&mine(c)&&hit(c)).map(([c,x])=>({d:x[0],c,k:calEarn(x),x:x[1]===1?'회사가 알린 날':cLast(x[2]),p:0,e:1,n:nm(c)}));
+  P.rel.forEach(([d,c,no])=>{if(mine(c)&&hit(c))Q.push({d,c,k:'실적 나옴',x:`<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${no}" target="_blank" rel="noopener">공시 보기</a>`,p:0,e:1,n:nm(c)})});
   const by={};[...Q,...E].forEach(e=>(by[e.d]=by[e.d]||[]).push(e));Object.values(by).forEach(L=>L.sort((a,b)=>rk(a)-rk(b)||b.p-a.p));
   /* 달마다 한 장. 자료가 끝까지 있는 달(앞으로 100일 안)까지만 넘김 */
-  const T=Date.parse(CL.date),hol=new Set(CL.hol),y0=+CL.date.slice(0,4),m0=+CL.date.slice(5,7)-1,mo=(k,d)=>Date.UTC(y0,m0+k,d);
+  const T=Date.parse(CL.date),hol=new Set([...CL.hol,...P.hol]),y0=+CL.date.slice(0,4),m0=+CL.date.slice(5,7)-1,mo=(k,d)=>Date.UTC(y0,m0+k,d);
   let nx=1;while(hol.has(cIso(T+nx*864e5))||'토일'.includes(cWd(cIso(T+nx*864e5))))nx++;nx=cIso(T+nx*864e5);   /* 다음 거래일 */
   const lo=+nx.slice(5,7)-1===m0?0:1;cmx=lo;while(mo(cmx+2,0)<=T+100*864e5)cmx++;
-  cmn=lo;if(cmo===null||cmo<lo||cmo>cmx)cmo=lo;
+  cmn=CP?(+CP.from.slice(0,4)-y0)*12+ +CP.from.slice(5,7)-1-m0:lo;if(cmo===null||cmo<cmn||cmo>cmx)cmo=lo;
   const M1=mo(cmo,1),ym=cIso(M1).slice(0,7),days=[...Array(new Date(M1).getUTCDay()).fill(''),...Array.from({length:new Date(mo(cmo+1,0)).getUTCDate()},(_,i)=>cIso(M1+i*864e5))];
   const sel=cday.startsWith(ym)?cday:cmo===lo?nx:days.find(d=>(by[d]||[]).some(e=>mine(e.c)))||days.find(d=>by[d])||ym+'-01';
   const cell=d=>{if(!d)return '<span></span>';const L=by[d]||[],ev=L.filter(e=>!e.e),q=L.length-ev.length,dd=+d.slice(8);return `<button type="button" data-cd="${d}" aria-pressed="${d===sel}" class="${d<CL.date?'o ':''}${hol.has(d)||cWd(d)==='일'?'h':''}" aria-label="${md(d)} 일정 ${ev.length}건, 실적 ${q}건"><b>${dd}</b>${hol.has(d)?'<i>휴장</i>':''}${ev.length?`<u class="${ev.some(e=>mine(e.c))?'m':''}">${ev.length}</u>`:''}${q?`<s>실적 ${q}</s>`:''}</button>`};
@@ -1252,8 +1255,8 @@ function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render(
   <div class="cg${cdir?cdir>0?' sl':' sr':''}">${[...'일월화수목금토'].map(x=>`<div>${x}</div>`).join('')}${days.map(cell).join('')}</div></div>
   <p class="clg"><i></i>내 목록 종목이 있는 날 <b>실적</b> 내 목록 종목의 실적</p>
   <h3 class="mt">${md(sel)} (${cWd(sel)}) <small>${L.length}건</small></h3>${L.length?calMore(L,sel,I):`<p class="lead">${hol.has(sel)?'휴장일이에요.':'일정이 없어요.'}</p>`}
-  ${own.length?`<h3 class="mt">${cf==='all'?'내 목록':CFK[cf]} 종목 일정 <small>${own.length}건</small></h3>${calMore(own,'own',I,1)}`:''}
-  ${ern.length?`<h3 class="mt">${cf==='all'?'내 목록':CFK[cf]} 실적 <small>${ern.length}종목</small></h3>${calMore(ern,'ern',I,1)}`:''}
+  ${own.length?`<h3 class="mt">앞으로 ${cf==='all'?'내 목록':CFK[cf]} 일정 <small>${own.length}건</small></h3>${calMore(own,'own',I,1)}`:''}
+  ${ern.length?`<h3 class="mt">앞으로 ${cf==='all'?'내 목록':CFK[cf]} 실적 <small>${ern.length}종목</small></h3>${calMore(ern,'ern',I,1)}`:''}
   <p class="lead" style="margin-top:14px">내 목록은 MY·픽·관심·흐름·지난 픽이에요. 실적 예상은 1년 전 발표일로 짐작한 날이라, 열에 여덟이 앞뒤 일주일 안이에요. 보호예수 끝은 묶였던 주식을 팔 수 있게 되는 날이에요. ${md(CL.date)} 저녁 기준.</p>`}
 /* 달 넘기기. 끝이면 그대로 */
 function cTurn(n){const k=cmo+n;if(k<cmn||k>cmx)return false;cmo=k;cday='';cdir=n;setTimeout(()=>{cdir=0});return true}
