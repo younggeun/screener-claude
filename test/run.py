@@ -54,7 +54,7 @@ def weeks(a, b):
         a += timedelta(days=7)
 
 
-jobs = [(x, y, c) for x, y in weeks(date(2025, 1, 1), date(2025, 3, 31)) for c in "YK"]
+jobs = [(x, y, c) for x, y in weeks(date(2026, 4, 1), date(2026, 9, 30)) for c in "YK"]
 with ThreadPoolExecutor(4) as ex:
     rows = [r for z in ex.map(lambda q: listing(*q), jobs) for r in z]
 print("## 거래소 공시", len(rows), "조회", CALLS[0], "초", round(time.time() - T0))
@@ -62,7 +62,7 @@ name = lambda r: re.sub(r"\s+", " ", r["report_nm"]).strip()  # noqa: E731
 cnt = collections.Counter(re.sub(r"\[.*?\]", "", name(r)) for r in rows)
 print("## 이름에 실적·예고·설명회·손익", [x for x in cnt.most_common() if re.search("실적|예고|설명회|손익|매출액", x[0])][:40])
 keep = [{k: r[k] for k in ("stock_code", "corp_name", "rcept_no", "rcept_dt")} | {"nm": name(r)} for r in rows if re.search("실적|예고|설명회|손익구조", r["report_nm"])]
-(O / "list-2025.json").write_text(json.dumps(keep, ensure_ascii=False, indent=0))
+(O / "list-mid.json").write_text(json.dumps(keep, ensure_ascii=False, indent=0))
 
 
 def doc(r):
@@ -83,7 +83,7 @@ def doc(r):
 
 old = json.loads((O / "list.json").read_text())
 have = json.loads((O / "docs.json").read_text())
-want = [r for r in old if ("예고" in r["nm"] and "실적" in r["nm"]) or ("설명회" in r["nm"] and r["rcept_dt"] >= "20261201")]
+want = [r for r in old if ("예고" in r["nm"] and "실적" in r["nm"]) or ("설명회" in r["nm"] and (r["rcept_dt"] >= "20261201" or "20260101" <= r["rcept_dt"] <= "20260228"))]
 want = [r for r in want if r["rcept_no"] not in have]
 with ThreadPoolExecutor(4) as ex:
     have.update(zip([r["rcept_no"] for r in want], ex.map(doc, want)))
