@@ -4,7 +4,7 @@ python -m kis.calsnap --out site
   cal/latest.json  사이트·텔레그램용. 날마다 덮어씀
     {date, hol:[휴장일], n:{코드:이름}, ev:[[날짜, 코드, 종류, 설명, 비율]], earn:{코드:[날짜, 상태, 지난 발표일]}, done:{코드:[날짜, 접수번호]}}
     상태: 1 회사가 알린 날 · 0 작년 발표일로 본 예상 · 2 예상일이 지났는데 아직
-  cal/past.json    지난 석 달. {from, hol, n, ev:[위와 같음], rel:[[실적이 나온 날, 코드, 접수번호]]}
+  cal/past.json    지난 여섯 달. {from, hol, n, ev:[위와 같음], rel:[[실적이 나온 날, 코드, 접수번호]]}
   cal/state.json   쌓아 두는 것 (앞으로 끝날 보호예수, 종목별 지난 발표일, 예고). 처음엔 kis/cal_seed.json 에서 시작
 한투 일정은 한 번에 20~100개까지만 오고 다음 쪽이 없어서 날짜를 반씩 나눠 받는다. 보호예수는 맡긴 날로만 찾아져서 새로 맡긴 것만 날마다 더한다.
 DART 키는 주소에 들어가므로 예외는 종류만 찍는다.
@@ -29,6 +29,7 @@ from .client import KisClient, KisError
 
 SEED = Path(__file__).with_name("cal_seed.json")
 AHEAD = 100            # 앞으로 며칠까지 달력에
+BACK = 6               # 지난 몇 달까지 남길지
 LIMIT = 90             # 이 초가 지나면 더 부르지 않고 받은 것만 저장 (저녁 스캔을 붙잡지 않게)
 MIN_PCT = 1.0          # 보호예수·새 주식은 전체 주식의 1% 이상만 (우리 목록 종목은 새 주식이면 다)
 NEW_KIND = ("국내CB행사", "해외CB행사", "국내BW행사", "해외BW행사", "주식전환", "유상증자")
@@ -73,7 +74,7 @@ def kis_events(ksd, day: dt.date, names: dict, mine: set, old: list | None = Non
     """ksd: KisClient.ksd. 못 받은 종류는 지난번 것(old)을 이어 쓴다."""
     new_end = end or day + dt.timedelta(days=30)             # 새 주식은 2~3일 앞까지만 나온다
     end = end or day + dt.timedelta(days=AHEAD)
-    back = day - dt.timedelta(days=45)                       # 기준일은 지났어도 청약은 앞으로일 수 있음
+    back = day - dt.timedelta(days=60)                       # 기준일은 지났어도 청약·다시 거래 시작은 앞으로일 수 있음
     get = lambda k, a, b, cap=100, **x: split(lambda p, q: ksd(k, p, q, **x), a, b, cap)  # noqa: E731
     out: dict[tuple, list] = {}
     bad = []
@@ -92,19 +93,19 @@ def kis_events(ksd, day: dt.date, names: dict, mine: set, old: list | None = Non
                     add(*x)
 
     def paid():
-        for x in get("paidin-capin", day, end, GB1="1") + get("paidin-capin", back, end, GB1="2"):
+        for x in get("paidin-capin", back, end, GB1="1") + get("paidin-capin", back, end, GB1="2"):
             r = num(x["fix_rate"])
             add(iso(x["right_dt"]), x["sht_cd"], "유상증자", f"권리락 · 1주당 {r / 100:.2f}주", r)
             add(iso(x["sub_term_ft"]), x["sht_cd"], "유상증자", "청약 시작", r)
 
     def bonus():
-        for x in get("bonus-issue", day, end):
+        for x in get("bonus-issue", back, end):
             r = num(x["fix_rate"])
             add(iso(x["right_dt"]), x["sht_cd"], "무상증자", f"권리락 · 1주당 {round(r / 100, 2):g}주", r)
 
     def stop(k, kind):
         def f():
-            for x in get(k, day, end):
+            for x in get(k, back, end):
                 t = kind(x)
                 add(iso(x["td_stop_dt"]), x["sht_cd"], t, "거래정지 시작", 100)
                 add(iso(x["list_dt"]), x["sht_cd"], t, "다시 거래 시작", 0)
@@ -341,8 +342,8 @@ def load(p: Path, default=None):
 
 
 def past(st: dict, day: dt.date, names: dict, was: dict, old: dict, hol: list) -> dict:
-    """지난 석 달 달력. 지난번 앞으로의 일정(old) 가운데 날짜가 지난 것을 옮겨 담고, 실적은 실제로 나온 날."""
-    m = day.year * 12 + day.month - 4
+    """지난 여섯 달 달력. 지난번 앞으로의 일정(old) 가운데 날짜가 지난 것을 옮겨 담고, 실적은 실제로 나온 날."""
+    m = day.year * 12 + day.month - 1 - BACK
     a, t = f"{m // 12}-{m % 12 + 1:02d}-01", day.isoformat()
     ev = {tuple(e[:4]): e for e in was.get("ev", []) + old.get("ev", []) if a <= e[0] < t}
     rel = sorted([d, code, no] for code, q in st["last"].items() for d, no in q.values() if a <= d <= t)
