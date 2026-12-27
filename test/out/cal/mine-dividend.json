@@ -1,0 +1,1886 @@
+{
+"002990": [
+{
+"record_date": "20261231",
+"sht_cd": "002990",
+"isin_name": "금호건설",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "002990",
+"isin_name": "금호건설",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "200",
+"divi_rate": "4.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/14",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"003490": [
+{
+"record_date": "20261231",
+"sht_cd": "003490",
+"isin_name": "대한항공",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "003490",
+"isin_name": "대한항공",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "750",
+"divi_rate": "15.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"004020": [
+{
+"record_date": "20261231",
+"sht_cd": "004020",
+"isin_name": "현대제철",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "004020",
+"isin_name": "현대제철",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "500",
+"divi_rate": "10.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"008930": [
+{
+"record_date": "20261231",
+"sht_cd": "008930",
+"isin_name": "한미사이언스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "008930",
+"isin_name": "한미사이언스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "300",
+"divi_rate": "60.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/17",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"012330": [
+{
+"record_date": "20261231",
+"sht_cd": "012330",
+"isin_name": "현대모비스",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260810",
+"sht_cd": "012330",
+"isin_name": "현대모비스",
+"divi_kind": "분기",
+"face_val": "5000",
+"per_sto_divi_amt": "1500",
+"divi_rate": "30.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/08/31",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260320",
+"sht_cd": "012330",
+"isin_name": "현대모비스",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "5000",
+"divi_rate": "100.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/16",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"012860": [
+{
+"record_date": "20261231",
+"sht_cd": "012860",
+"isin_name": "모베이스전자",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"018260": [
+{
+"record_date": "20261231",
+"sht_cd": "018260",
+"isin_name": "삼성에스디에스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"022100": [
+{
+"record_date": "20261231",
+"sht_cd": "022100",
+"isin_name": "포스코디엑스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260731",
+"sht_cd": "022100",
+"isin_name": "포스코디엑스",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "60",
+"divi_rate": "12.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/08/21",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "022100",
+"isin_name": "포스코디엑스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "125",
+"divi_rate": "25.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/10",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"027360": [
+{
+"record_date": "20261231",
+"sht_cd": "027360",
+"isin_name": "아주아이비투자",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"028050": [
+{
+"record_date": "20261231",
+"sht_cd": "028050",
+"isin_name": "삼성이앤에이",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"030520": [
+{
+"record_date": "20261231",
+"sht_cd": "030520",
+"isin_name": "한컴",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "600",
+"divi_rate": "120.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"032190": [
+{
+"record_date": "20261231",
+"sht_cd": "032190",
+"isin_name": "다우데이타",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"032500": [
+{
+"record_date": "20261231",
+"sht_cd": "032500",
+"isin_name": "케이엠더블유",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"032620": [
+{
+"record_date": "20261231",
+"sht_cd": "032620",
+"isin_name": "지씨메디아이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "032620",
+"isin_name": "지씨메디아이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "50",
+"divi_rate": "10.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/22",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"034730": [
+{
+"record_date": "20261231",
+"sht_cd": "034730",
+"isin_name": "SK",
+"divi_kind": "결산",
+"face_val": "200",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260818",
+"sht_cd": "034730",
+"isin_name": "SK",
+"divi_kind": "분기",
+"face_val": "200",
+"per_sto_divi_amt": "1500",
+"divi_rate": "750.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/08/31",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+},
+{
+"record_date": "20260401",
+"sht_cd": "034730",
+"isin_name": "SK",
+"divi_kind": "결산",
+"face_val": "200",
+"per_sto_divi_amt": "6500",
+"divi_rate": "3250.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"036710": [
+{
+"record_date": "20261231",
+"sht_cd": "036710",
+"isin_name": "심텍홀딩스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"038680": [
+{
+"record_date": "20261231",
+"sht_cd": "038680",
+"isin_name": "에스넷시스템",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "200",
+"divi_rate": "40.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"042000": [
+{
+"record_date": "20261231",
+"sht_cd": "042000",
+"isin_name": "카페24",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"042370": [
+{
+"record_date": "20261231",
+"sht_cd": "042370",
+"isin_name": "비츠로테크",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"042510": [
+{
+"record_date": "20261231",
+"sht_cd": "042510",
+"isin_name": "라온시큐어",
+"divi_kind": "결산",
+"face_val": "2500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"048410": [
+{
+"record_date": "20261231",
+"sht_cd": "048410",
+"isin_name": "현대바이오사이언스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"049070": [
+{
+"record_date": "20261231",
+"sht_cd": "049070",
+"isin_name": "인탑스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260630",
+"sht_cd": "049070",
+"isin_name": "인탑스",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "70",
+"divi_rate": "14.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/08/26",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"050890": [
+{
+"record_date": "20261231",
+"sht_cd": "050890",
+"isin_name": "쏠리드",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "050890",
+"isin_name": "쏠리드",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "50",
+"divi_rate": "10.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/23",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"053800": [
+{
+"record_date": "20261231",
+"sht_cd": "053800",
+"isin_name": "안랩",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"058610": [
+{
+"record_date": "20261231",
+"sht_cd": "058610",
+"isin_name": "에스피지",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "150",
+"divi_rate": "30.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260922",
+"sht_cd": "058610",
+"isin_name": "에스피지",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "100",
+"divi_rate": "20.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/10/22",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"059120": [
+{
+"record_date": "20261231",
+"sht_cd": "059120",
+"isin_name": "아진엑스텍",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"060720": [
+{
+"record_date": "20261231",
+"sht_cd": "060720",
+"isin_name": "KH바텍",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260930",
+"sht_cd": "060720",
+"isin_name": "KH바텍",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "50",
+"divi_rate": "10.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/10/30",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"064400": [
+{
+"record_date": "20261231",
+"sht_cd": "064400",
+"isin_name": "엘지씨엔에스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260820",
+"sht_cd": "064400",
+"isin_name": "엘지씨엔에스",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "750",
+"divi_rate": "150.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/09/04",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+},
+{
+"record_date": "20260331",
+"sht_cd": "064400",
+"isin_name": "엘지씨엔에스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "1100",
+"divi_rate": "220.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/23",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"067290": [
+{
+"record_date": "20261231",
+"sht_cd": "067290",
+"isin_name": "제이더블유신약",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"067920": [
+{
+"record_date": "20261231",
+"sht_cd": "067920",
+"isin_name": "이글루코퍼레이션",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"068270": [
+{
+"record_date": "20261231",
+"sht_cd": "068270",
+"isin_name": "셀트리온",
+"divi_kind": "결산",
+"face_val": "1000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"072950": [
+{
+"record_date": "20261231",
+"sht_cd": "072950",
+"isin_name": "빛샘전자",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "100",
+"divi_rate": "20.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"073490": [
+{
+"record_date": "20261231",
+"sht_cd": "073490",
+"isin_name": "엘아이지아큐버",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"083450": [
+{
+"record_date": "20261231",
+"sht_cd": "083450",
+"isin_name": "글로벌스탠다드테크놀로지",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"086280": [
+{
+"record_date": "20261231",
+"sht_cd": "086280",
+"isin_name": "현대글로비스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "086280",
+"isin_name": "현대글로비스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "5800",
+"divi_rate": "1160.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"092870": [
+{
+"record_date": "20261231",
+"sht_cd": "092870",
+"isin_name": "엑시콘",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260228",
+"sht_cd": "092870",
+"isin_name": "엑시콘",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "100",
+"divi_rate": "20.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/16",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"099320": [
+{
+"record_date": "20261231",
+"sht_cd": "099320",
+"isin_name": "쎄트렉아이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"100790": [
+{
+"record_date": "20261231",
+"sht_cd": "100790",
+"isin_name": "미래에셋벤처투자",
+"divi_kind": "결산",
+"face_val": "1000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"108860": [
+{
+"record_date": "20261231",
+"sht_cd": "108860",
+"isin_name": "셀바스에이아이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"117730": [
+{
+"record_date": "20261231",
+"sht_cd": "117730",
+"isin_name": "티로보틱스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"121600": [
+{
+"record_date": "20261231",
+"sht_cd": "121600",
+"isin_name": "나노신소재",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"122350": [
+{
+"record_date": "20261231",
+"sht_cd": "122350",
+"isin_name": "삼기",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"125490": [
+{
+"record_date": "20261231",
+"sht_cd": "125490",
+"isin_name": "한라캐스트",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"126340": [
+{
+"record_date": "20261231",
+"sht_cd": "126340",
+"isin_name": "비나텍",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"126640": [
+{
+"record_date": "20261231",
+"sht_cd": "126640",
+"isin_name": "화신정공",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"129920": [
+{
+"record_date": "20261231",
+"sht_cd": "129920",
+"isin_name": "대성하이텍",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"136540": [
+{
+"record_date": "20261231",
+"sht_cd": "136540",
+"isin_name": "윈스테크넷",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"141000": [
+{
+"record_date": "20261231",
+"sht_cd": "141000",
+"isin_name": "비아트론",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"150900": [
+{
+"record_date": "20261231",
+"sht_cd": "150900",
+"isin_name": "파수에이아이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"170790": [
+{
+"record_date": "20261231",
+"sht_cd": "170790",
+"isin_name": "파이오링크",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"190510": [
+{
+"record_date": "20261231",
+"sht_cd": "190510",
+"isin_name": "나무가",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"192820": [
+{
+"record_date": "20261231",
+"sht_cd": "192820",
+"isin_name": "코스맥스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "192820",
+"isin_name": "코스맥스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "3300",
+"divi_rate": "660.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/17",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"199430": [
+{
+"record_date": "20261231",
+"sht_cd": "199430",
+"isin_name": "케이엔알시스템",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"204320": [
+{
+"record_date": "20261231",
+"sht_cd": "204320",
+"isin_name": "에이치엘만도",
+"divi_kind": "결산",
+"face_val": "1000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "204320",
+"isin_name": "에이치엘만도",
+"divi_kind": "결산",
+"face_val": "1000",
+"per_sto_divi_amt": "750",
+"divi_rate": "75.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"204620": [
+{
+"record_date": "20261231",
+"sht_cd": "204620",
+"isin_name": "글로벌텍스프리",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"211270": [
+{
+"record_date": "20261231",
+"sht_cd": "211270",
+"isin_name": "에이피위성",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"212560": [
+{
+"record_date": "20261231",
+"sht_cd": "212560",
+"isin_name": "네오오토",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"218410": [
+{
+"record_date": "20261231",
+"sht_cd": "218410",
+"isin_name": "알에프에이치아이씨",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"230240": [
+{
+"record_date": "20261231",
+"sht_cd": "230240",
+"isin_name": "에치에프알",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"232680": [
+{
+"record_date": "20261231",
+"sht_cd": "232680",
+"isin_name": "라온로보틱스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"236200": [
+{
+"record_date": "20261231",
+"sht_cd": "236200",
+"isin_name": "슈프리마",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260630",
+"sht_cd": "236200",
+"isin_name": "슈프리마",
+"divi_kind": "분기",
+"face_val": "500",
+"per_sto_divi_amt": "200",
+"divi_rate": "40.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/07/23",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"263860": [
+{
+"record_date": "20261231",
+"sht_cd": "263860",
+"isin_name": "지니언스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260325",
+"sht_cd": "263860",
+"isin_name": "지니언스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "300",
+"divi_rate": "60.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/15",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"264850": [
+{
+"record_date": "20261231",
+"sht_cd": "264850",
+"isin_name": "이랜시스",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"272210": [
+{
+"record_date": "20261231",
+"sht_cd": "272210",
+"isin_name": "한화시스템",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260327",
+"sht_cd": "272210",
+"isin_name": "한화시스템",
+"divi_kind": "결산",
+"face_val": "5000",
+"per_sto_divi_amt": "500",
+"divi_rate": "10.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/10",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"277810": [
+{
+"record_date": "20261231",
+"sht_cd": "277810",
+"isin_name": "레인보우로보틱스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"289080": [
+{
+"record_date": "20260331",
+"sht_cd": "289080",
+"isin_name": "에스브이인베스트먼트",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "20",
+"divi_rate": "4.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/07/16",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"290270": [
+{
+"record_date": "20261231",
+"sht_cd": "290270",
+"isin_name": "휴네시온",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"295310": [
+{
+"record_date": "20261231",
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"298830": [
+{
+"record_date": "20261231",
+"sht_cd": "298830",
+"isin_name": "슈어소프트테크",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"307950": [
+{
+"record_date": "20261231",
+"sht_cd": "307950",
+"isin_name": "현대오토에버",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260331",
+"sht_cd": "307950",
+"isin_name": "현대오토에버",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "1900",
+"divi_rate": "380.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/24",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"310210": [
+{
+"record_date": "20261231",
+"sht_cd": "310210",
+"isin_name": "보로노이",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"340450": [
+{
+"record_date": "20261231",
+"sht_cd": "340450",
+"isin_name": "지씨지놈",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"347700": [
+{
+"record_date": "20261231",
+"sht_cd": "347700",
+"isin_name": "스피어코퍼레이션",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"352820": [
+{
+"record_date": "20261231",
+"sht_cd": "352820",
+"isin_name": "하이브",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260313",
+"sht_cd": "352820",
+"isin_name": "하이브",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "500",
+"divi_rate": "100.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/04/16",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": "Y"
+}
+],
+"358570": [
+{
+"record_date": "20261231",
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"389500": [
+{
+"record_date": "20261231",
+"sht_cd": "389500",
+"isin_name": "에스비비테크",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"437730": [
+{
+"record_date": "20261231",
+"sht_cd": "437730",
+"isin_name": "삼현",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"451250": [
+{
+"record_date": "20261231",
+"sht_cd": "451250",
+"isin_name": "삐아",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"457190": [
+{
+"record_date": "20261231",
+"sht_cd": "457190",
+"isin_name": "이수스페셜티케미컬",
+"divi_kind": "결산",
+"face_val": "1000",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"460940": [
+{
+"record_date": "20261231",
+"sht_cd": "460940",
+"isin_name": "피앤에스로보틱스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"462860": [
+{
+"record_date": "20261231",
+"sht_cd": "462860",
+"isin_name": "더즌",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+},
+{
+"record_date": "20260630",
+"sht_cd": "462860",
+"isin_name": "더즌",
+"divi_kind": "분기",
+"face_val": "100",
+"per_sto_divi_amt": "15",
+"divi_rate": "15.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "2026/07/22",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"466100": [
+{
+"record_date": "20261231",
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"468530": [
+{
+"record_date": "20261231",
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"475400": [
+{
+"record_date": "20261231",
+"sht_cd": "475400",
+"isin_name": "씨메스로보틱스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"475960": [
+{
+"record_date": "20261231",
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"486990": [
+{
+"record_date": "20261231",
+"sht_cd": "486990",
+"isin_name": "노타",
+"divi_kind": "결산",
+"face_val": "100",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+],
+"494120": [
+{
+"record_date": "20261231",
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"divi_kind": "결산",
+"face_val": "500",
+"per_sto_divi_amt": "0",
+"divi_rate": "0.00",
+"stk_divi_rate": "0.00",
+"divi_pay_dt": "",
+"stk_div_pay_dt": "",
+"odd_pay_dt": "",
+"stk_kind": "보통",
+"high_divi_gb": ""
+}
+]
+}

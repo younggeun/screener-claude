@@ -1,0 +1,869 @@
+{
+"002990": [],
+"003490": [],
+"004020": [],
+"008930": [],
+"012330": [],
+"012860": [],
+"018260": [],
+"022100": [],
+"027360": [],
+"028050": [],
+"030520": [],
+"032190": [],
+"032500": [],
+"032620": [],
+"034730": [],
+"036710": [],
+"038680": [],
+"042000": [
+{
+"sht_cd": "042000",
+"isin_name": "카페24",
+"stk_qty": "     1755856",
+"depo_date": "2024/02/02 ~ 2025/02/02",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "723.9"
+}
+],
+"042370": [],
+"042510": [
+{
+"sht_cd": "042510",
+"isin_name": "라온시큐어",
+"stk_qty": "    15440404",
+"depo_date": "2023/12/18 ~ 2024/06/18",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "2755."
+}
+],
+"048410": [],
+"049070": [],
+"050890": [],
+"053800": [
+{
+"sht_cd": "053800",
+"isin_name": "안랩",
+"stk_qty": "     1112651",
+"depo_date": "2024/10/18 ~ 2025/10/18",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "1000."
+}
+],
+"058610": [],
+"059120": [],
+"060720": [],
+"064400": [
+{
+"sht_cd": "064400",
+"isin_name": "엘지씨엔에스",
+"stk_qty": "    20831479",
+"depo_date": "2025/02/05 ~ 2025/08/05",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "2150."
+},
+{
+"sht_cd": "064400",
+"isin_name": "엘지씨엔에스",
+"stk_qty": "    44578487",
+"depo_date": "2025/02/05 ~ 2025/08/05",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "4601."
+}
+],
+"067290": [],
+"067920": [],
+"068270": [],
+"072950": [],
+"073490": [
+{
+"sht_cd": "073490",
+"isin_name": "이노와이어리스",
+"stk_qty": "      866302",
+"depo_date": "2023/01/27 ~ 2024/01/27",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "1139."
+}
+],
+"083450": [],
+"086280": [],
+"092870": [],
+"099320": [],
+"100790": [
+{
+"sht_cd": "100790",
+"isin_name": "미래에셋벤처투자",
+"stk_qty": "     5686989",
+"depo_date": "2023/02/15 ~ 2024/02/15",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "1049."
+}
+],
+"108860": [],
+"117730": [],
+"121600": [
+{
+"sht_cd": "121600",
+"isin_name": "나노신소재",
+"stk_qty": "       42976",
+"depo_date": "2023/06/07 ~ 2023/06/20",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "36.95"
+},
+{
+"sht_cd": "121600",
+"isin_name": "나노신소재",
+"stk_qty": "       32230",
+"depo_date": "2023/06/02 ~ 2023/06/20",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "27.82"
+},
+{
+"sht_cd": "121600",
+"isin_name": "나노신소재",
+"stk_qty": "      706408",
+"depo_date": "2023/06/01 ~ 2023/06/20",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "611.3"
+}
+],
+"122350": [],
+"125490": [
+{
+"sht_cd": "125490",
+"isin_name": "한라캐스트",
+"stk_qty": "    12997500",
+"depo_date": "2025/08/20 ~ 2027/08/20",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "3560."
+},
+{
+"sht_cd": "125490",
+"isin_name": "한라캐스트",
+"stk_qty": "      172413",
+"depo_date": "2025/08/20 ~ 2025/11/20",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "47.23"
+},
+{
+"sht_cd": "125490",
+"isin_name": "한라캐스트",
+"stk_qty": "      251200",
+"depo_date": "2025/08/20 ~ 2025/09/20",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "68.82"
+},
+{
+"sht_cd": "125490",
+"isin_name": "한라캐스트",
+"stk_qty": "     4318334",
+"depo_date": "2025/08/20 ~ 2025/09/20",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "1183."
+}
+],
+"126340": [],
+"126640": [],
+"129920": [],
+"136540": [],
+"141000": [],
+"150900": [],
+"170790": [],
+"190510": [],
+"192820": [],
+"199430": [
+{
+"sht_cd": "199430",
+"isin_name": "케이엔알시스템",
+"stk_qty": "       22000",
+"depo_date": "2026/01/09 ~ 2026/03/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "20.00"
+},
+{
+"sht_cd": "199430",
+"isin_name": "케이엔알시스템",
+"stk_qty": "       15000",
+"depo_date": "2025/10/31 ~ 2026/03/07",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "13.76"
+},
+{
+"sht_cd": "199430",
+"isin_name": "케이엔알시스템",
+"stk_qty": "     3846510",
+"depo_date": "2024/03/07 ~ 2027/03/07",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "3539."
+},
+{
+"sht_cd": "199430",
+"isin_name": "케이엔알시스템",
+"stk_qty": "       63120",
+"depo_date": "2024/03/07 ~ 2024/06/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "58.08"
+}
+],
+"204320": [],
+"204620": [
+{
+"sht_cd": "204620",
+"isin_name": "글로벌텍스프리",
+"stk_qty": "    11428060",
+"depo_date": "2026/03/31 ~ 2027/03/31",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "1626."
+},
+{
+"sht_cd": "204620",
+"isin_name": "글로벌텍스프리",
+"stk_qty": "      460263",
+"depo_date": "2024/09/03 ~ 2025/09/03",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "65.49"
+}
+],
+"211270": [],
+"212560": [],
+"218410": [],
+"230240": [],
+"232680": [],
+"236200": [],
+"263860": [],
+"264850": [],
+"272210": [],
+"277810": [
+{
+"sht_cd": "277810",
+"isin_name": "레인보우로보틱스",
+"stk_qty": "     1940200",
+"depo_date": "2023/01/20 ~ 2024/01/20",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "1022."
+}
+],
+"289080": [],
+"290270": [],
+"295310": [
+{
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"stk_qty": "        1676",
+"depo_date": "2024/11/12 ~ 2025/06/28",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": " 1.41"
+},
+{
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"stk_qty": "      476736",
+"depo_date": "2024/06/28 ~ 2024/09/28",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "400.5"
+},
+{
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"stk_qty": "       55555",
+"depo_date": "2024/06/28 ~ 2024/09/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "46.68"
+},
+{
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"stk_qty": "     5680000",
+"depo_date": "2024/06/28 ~ 2025/06/28",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "4772."
+},
+{
+"sht_cd": "295310",
+"isin_name": "에이치브이엠",
+"stk_qty": "       27273",
+"depo_date": "2024/06/28 ~ 2024/09/28",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "22.91"
+}
+],
+"298830": [
+{
+"sht_cd": "298830",
+"isin_name": "슈어소프트테크",
+"stk_qty": "      959160",
+"depo_date": "2023/10/24 ~ 2023/10/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "182.2"
+},
+{
+"sht_cd": "298830",
+"isin_name": "슈어소프트테크",
+"stk_qty": "    12352540",
+"depo_date": "2023/04/28 ~ 2024/04/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "2391."
+},
+{
+"sht_cd": "298830",
+"isin_name": "슈어소프트테크",
+"stk_qty": "     5293945",
+"depo_date": "2023/01/09 ~ 2023/01/09",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "1074."
+}
+],
+"307950": [],
+"310210": [],
+"340450": [
+{
+"sht_cd": "340450",
+"isin_name": "지씨지놈",
+"stk_qty": "       95238",
+"depo_date": "2025/06/11 ~ 2025/09/11",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "40.27"
+},
+{
+"sht_cd": "340450",
+"isin_name": "지씨지놈",
+"stk_qty": "    10603555",
+"depo_date": "2025/06/11 ~ 2026/06/11",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "4483."
+}
+],
+"347700": [
+{
+"sht_cd": "347700",
+"isin_name": "라이프시맨틱스",
+"stk_qty": "    16460904",
+"depo_date": "2025/03/20 ~ 2026/03/20",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "4275."
+},
+{
+"sht_cd": "347700",
+"isin_name": "라이프시맨틱스",
+"stk_qty": "     1658000",
+"depo_date": "2025/01/16 ~ 2026/01/16",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "752.2"
+},
+{
+"sht_cd": "347700",
+"isin_name": "라이프시맨틱스",
+"stk_qty": "     3332400",
+"depo_date": "2024/09/27 ~ 2025/09/27",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "1666."
+},
+{
+"sht_cd": "347700",
+"isin_name": "라이프시맨틱스",
+"stk_qty": "      997507",
+"depo_date": "2024/05/24 ~ 2025/05/24",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "598.6"
+}
+],
+"352820": [
+{
+"sht_cd": "352820",
+"isin_name": "하이브",
+"stk_qty": "      291340",
+"depo_date": "2023/04/26 ~ 2024/04/26",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "69.96"
+}
+],
+"358570": [
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "       47000",
+"depo_date": "2025/12/29 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 7.36"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "        3000",
+"depo_date": "2025/09/23 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 0.47"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "      562947",
+"depo_date": "2025/08/21 ~ 2025/08/27",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "89.45"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "       37000",
+"depo_date": "2025/06/24 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 5.99"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "        2600",
+"depo_date": "2025/04/22 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 0.42"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "       26000",
+"depo_date": "2025/04/11 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 4.22"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "        1450",
+"depo_date": "2024/11/15 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 0.24"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "         828",
+"depo_date": "2024/08/20 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 0.13"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "        1179",
+"depo_date": "2024/05/27 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 0.19"
+},
+{
+"sht_cd": "358570",
+"isin_name": "지아이이노베이션",
+"stk_qty": "      589135",
+"depo_date": "2023/03/30 ~ 2026/03/30",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "95.62"
+}
+],
+"389500": [],
+"437730": [
+{
+"sht_cd": "437730",
+"isin_name": "삼현",
+"stk_qty": "    16134944",
+"depo_date": "2024/03/21 ~ 2025/03/21",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "5088."
+},
+{
+"sht_cd": "437730",
+"isin_name": "삼현",
+"stk_qty": "      390320",
+"depo_date": "2024/03/21 ~ 2024/04/21",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "369.3"
+}
+],
+"451250": [
+{
+"sht_cd": "451250",
+"isin_name": "삐아",
+"stk_qty": "     6307215",
+"depo_date": "2024/04/25 ~ 2026/10/25",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "6514."
+}
+],
+"457190": [
+{
+"sht_cd": "457190",
+"isin_name": "이수스페셜티케미컬",
+"stk_qty": "     2209120",
+"depo_date": "2024/04/22 ~ 2025/04/22",
+"depo_reason": "모집매출",
+"tot_issue_qty_per_rate": "731.3"
+}
+],
+"460940": [
+{
+"sht_cd": "460940",
+"isin_name": "피앤에스미캐닉스",
+"stk_qty": "     1962280",
+"depo_date": "2024/07/31 ~ 2025/07/31",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "3032."
+},
+{
+"sht_cd": "460940",
+"isin_name": "피앤에스미캐닉스",
+"stk_qty": "       40500",
+"depo_date": "2024/07/31 ~ 2024/10/31",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "62.58"
+},
+{
+"sht_cd": "460940",
+"isin_name": "피앤에스미캐닉스",
+"stk_qty": "       60048",
+"depo_date": "2024/07/31 ~ 2024/10/31",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "92.78"
+}
+],
+"462860": [
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      172081",
+"depo_date": "2025/07/04 ~ 2025/09/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "24.00"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      302786",
+"depo_date": "2025/05/19 ~ 2025/09/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "42.40"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      151393",
+"depo_date": "2025/04/25 ~ 2025/09/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "21.20"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      211852",
+"depo_date": "2025/03/24 ~ 2025/04/24",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "29.67"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "     1906652",
+"depo_date": "2025/03/24 ~ 2025/04/24",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "266.9"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      482472",
+"depo_date": "2025/03/24 ~ 2025/09/24",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "67.30"
+},
+{
+"sht_cd": "462860",
+"isin_name": "더즌",
+"stk_qty": "      169240",
+"depo_date": "2025/03/24 ~ 2025/09/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "23.61"
+}
+],
+"466100": [
+{
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"stk_qty": "       74800",
+"depo_date": "2025/07/11 ~ 2025/10/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "30.20"
+},
+{
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"stk_qty": "       38800",
+"depo_date": "2025/03/10 ~ 2025/10/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "15.74"
+},
+{
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"stk_qty": "     4211515",
+"depo_date": "2024/10/28 ~ 2024/11/28",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "1758."
+},
+{
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"stk_qty": "     3883726",
+"depo_date": "2024/10/28 ~ 2027/10/28",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "1622."
+},
+{
+"sht_cd": "466100",
+"isin_name": "클로봇",
+"stk_qty": "       76923",
+"depo_date": "2024/10/28 ~ 2025/01/28",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "32.13"
+}
+],
+"468530": [
+{
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"stk_qty": "       83429",
+"depo_date": "2026/05/15 ~ 2026/07/29",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "75.60"
+},
+{
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"stk_qty": "       19593",
+"depo_date": "2025/12/04 ~ 2026/07/29",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "17.91"
+},
+{
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"stk_qty": "      250250",
+"depo_date": "2025/07/29 ~ 2025/10/29",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "232.0"
+},
+{
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"stk_qty": "      350053",
+"depo_date": "2025/07/29 ~ 2025/10/29",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "324.5"
+},
+{
+"sht_cd": "468530",
+"isin_name": "프로티나",
+"stk_qty": "       45000",
+"depo_date": "2025/07/29 ~ 2025/10/29",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "41.73"
+}
+],
+"475400": [
+{
+"sht_cd": "475400",
+"isin_name": "씨메스",
+"stk_qty": "       52544",
+"depo_date": "2025/06/18 ~ 2025/10/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "44.97"
+},
+{
+"sht_cd": "475400",
+"isin_name": "씨메스",
+"stk_qty": "      103472",
+"depo_date": "2024/11/29 ~ 2025/10/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "89.14"
+},
+{
+"sht_cd": "475400",
+"isin_name": "씨메스",
+"stk_qty": "      583938",
+"depo_date": "2024/10/24 ~ 2024/11/24",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "510.5"
+},
+{
+"sht_cd": "475400",
+"isin_name": "씨메스",
+"stk_qty": "     4380000",
+"depo_date": "2024/10/24 ~ 2027/10/24",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "3829."
+},
+{
+"sht_cd": "475400",
+"isin_name": "씨메스",
+"stk_qty": "       33334",
+"depo_date": "2024/10/24 ~ 2025/01/24",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "29.14"
+}
+],
+"475960": [
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "       40000",
+"depo_date": "2025/07/30 ~ 2025/11/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "30.18"
+},
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "       45680",
+"depo_date": "2025/04/30 ~ 2025/11/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "34.68"
+},
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "      116000",
+"depo_date": "2024/12/18 ~ 2025/11/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "88.91"
+},
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "       63334",
+"depo_date": "2024/11/07 ~ 2025/02/07",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "49.75"
+},
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "     3300000",
+"depo_date": "2024/11/07 ~ 2027/11/07",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "2592."
+},
+{
+"sht_cd": "475960",
+"isin_name": "토모큐브",
+"stk_qty": "       60000",
+"depo_date": "2024/11/07 ~ 2025/02/07",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "47.13"
+}
+],
+"486990": [
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "       33900",
+"depo_date": "2026/12/23 ~ 2028/11/03",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "15.78"
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "       47400",
+"depo_date": "2026/11/11 ~ 2028/11/03",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "22.10"
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "        3000",
+"depo_date": "2025/12/16 ~ 2028/11/03",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 1.41"
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "      274700",
+"depo_date": "2025/11/03 ~ 2026/02/03",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "129.8"
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "      713700",
+"depo_date": "2025/11/03 ~ 2026/05/03",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "337.2"
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "     4232400",
+"depo_date": "2025/11/03 ~ 2028/11/03",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "2000."
+},
+{
+"sht_cd": "486990",
+"isin_name": "노타",
+"stk_qty": "       87480",
+"depo_date": "2025/11/03 ~ 2026/02/03",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "41.34"
+}
+],
+"494120": [
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "       11200",
+"depo_date": "2026/05/28 ~ 2028/11/13",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 7.34"
+},
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "        8200",
+"depo_date": "2026/01/13 ~ 2028/11/13",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": " 5.37"
+},
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "      655776",
+"depo_date": "2025/11/13 ~ 2026/11/13",
+"depo_reason": "-",
+"tot_issue_qty_per_rate": "429.7"
+},
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "      347956",
+"depo_date": "2025/11/13 ~ 2026/02/13",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "457.4"
+},
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "     2103745",
+"depo_date": "2025/11/13 ~ 2028/11/13",
+"depo_reason": "최대주주",
+"tot_issue_qty_per_rate": "1378."
+},
+{
+"sht_cd": "494120",
+"isin_name": "큐리오시스",
+"stk_qty": "       37393",
+"depo_date": "2025/11/13 ~ 2025/12/13",
+"depo_reason": "벤처금융",
+"tot_issue_qty_per_rate": "49.16"
+}
+]
+}
