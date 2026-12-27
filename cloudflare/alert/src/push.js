@@ -35,10 +35,26 @@ export const dropPush = (env, me) => env.DB.prepare("UPDATE devices SET push = N
 
 // 기기 하나에 보내고 결과를 남긴다. 만료됐으면 주소를 지우되, 그사이 새로 등록한 주소는 건드리지 않는다.
 export async function deliver(env, id, push, note) {
-  const sub = JSON.parse(push), last = await send(env, sub, note);
-  if (last === "gone") await env.DB.prepare("UPDATE devices SET push = NULL, dead = ?3, last = ?4 WHERE id = ?1 AND push = ?2").bind(id, push, sub.endpoint, last).run();
-  else await env.DB.prepare("UPDATE devices SET last = ?2 WHERE id = ?1").bind(id, last).run();
+  const last = await send(env, JSON.parse(push), note);
+  await mark(env, id, push, last);
   return last;
+}
+
+async function mark(env, id, push, last) {
+  if (last === "gone") await env.DB.prepare("UPDATE devices SET push = NULL, dead = ?3, last = ?4 WHERE id = ?1 AND push = ?2").bind(id, push, JSON.parse(push).endpoint, last).run();
+  else await env.DB.prepare("UPDATE devices SET last = ?2 WHERE id = ?1").bind(id, last).run();
+}
+
+// 알림을 켠 기기 모두에. 한 번 돌 때 바깥 요청이 50번까지라 최근에 쓴 8대까지만 보낸다.
+const MAX_PUSH = 8;
+export const listening = async (env) => !!(await env.DB.prepare("SELECT 1 AS n FROM devices WHERE push IS NOT NULL LIMIT 1").first());
+export async function sendAll(env, notes) {
+  if (!env.VAPID_JWK) return;
+  const { results } = await env.DB.prepare("SELECT id, push FROM devices WHERE push IS NOT NULL ORDER BY seen DESC LIMIT ?1").bind(MAX_PUSH).all();
+  await Promise.all(results.map(async (d) => {
+    const got = await Promise.all(notes.map((n) => send(env, JSON.parse(d.push), n)));
+    await mark(env, d.id, d.push, got.includes("gone") ? "gone" : got.find((r) => r !== "ok") || "ok");
+  }));
 }
 
 // 앱을 닫고 화면을 잠글 틈을 주려고 조금 뒤에 보낸다

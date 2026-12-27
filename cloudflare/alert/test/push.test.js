@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
+import { listening, sendAll } from "../src/push.js";
 import { d1 } from "./d1.js";
 
 const SITE = "https://screener-claude.pages.dev", KEY = "test-only-alert-key-0123456789";
@@ -99,4 +100,39 @@ test("한 폰 주소는 한 기기에만 (다시 연동해도 두 번 안 울림
   const s = setup(), a = await s.link("옛 연동"), b = await s.link("새 연동");
   await s.call("PUT", "/v1/push", sub(1), a.auth); await s.call("PUT", "/v1/push", sub(1), b.auth);
   assert.deepEqual((await s.call("GET", "/v1/devices", null, b.auth)).body.devices.map((d) => d.push).sort(), [false, true]);
+});
+
+test("감시 알림은 켠 기기 모두에 가고, 만료된 주소만 지운다", async () => {
+  const s = setup(), a = await s.link("폰"), b = await s.link("패드"), c = await s.link("PC");
+  assert.equal(await listening(s.env), false);
+  await s.call("PUT", "/v1/push", sub(1), a.auth); await s.call("PUT", "/v1/push", sub(2), b.auth);
+  assert.equal(await listening(s.env), true);
+  await withFetch(async (u) => new Response("", { status: u.endsWith("tok2") ? 410 : 201 }), async (sent) => {
+    await sendAll(s.env, [{ title: "하나", url: "https://x.test/" }, { title: "둘", url: "https://x.test/" }]);
+    assert.deepEqual(sent.map((u) => u.slice(-4)).sort(), ["tok1", "tok1", "tok2", "tok2"]);
+  });
+  const d = Object.fromEntries((await s.call("GET", "/v1/devices", null, c.auth)).body.devices.map((x) => [x.name, [x.push, x.last]]));
+  assert.deepEqual(d, { "폰": [true, "ok"], "패드": [false, "gone"], PC: [false, null] });
+});
+
+test("보는 가격은 연동한 기기만 볼 수 있다", async () => {
+  const s = setup(), a = await s.link("폰");
+  assert.equal((await s.call("GET", "/v1/watch")).status, 401);
+  assert.deepEqual((await s.call("GET", "/v1/watch", null, a.auth)).body, { day: null });
+});
+
+test("1분마다 도는 것은 장중에만, 켠 기기가 있을 때만 바깥에 묻는다", async () => {
+  const s = setup({ LEVELS: "https://levels.test/latest.json" }), a = await s.link("폰"), real = Date.now;
+  const go = async (hm) => { Date.now = () => Date.parse(`2026-12-28T${hm}:00+09:00`); try { await worker.scheduled({}, s.env, {}); } finally { Date.now = real; } };
+  const file = { version: 1, date: "2026-12-24", next_open: "2026-12-28", stocks: { "192820": { name: "코스맥스", tier: "픽", rank: 1, close: 344000, lines: [], alert: { price: 361000, dir: "up", label: "돌파선" } } } };
+  const naver = { itemCode: "192820", closePrice: "362,000", openPrice: "350,000", highPrice: "362,500", lowPrice: "349,000", compareToPreviousClosePrice: "18,000", fluctuationsRatio: "5.23", localTradedAt: "2026-12-28T09:00:10+09:00", marketStatus: "OPEN" };
+  await withFetch(async (u) => (u.startsWith("https://levels.test") ? Response.json(file) : u.includes("naver") ? Response.json({ datas: [naver] }) : new Response("", { status: 201 })), async (sent) => {
+    await go("09:00"); assert.equal(sent.length, 0);
+    await s.call("PUT", "/v1/push", sub(1), a.auth);
+    await go("08:59"); assert.equal(sent.length, 0);
+    await go("09:01"); assert.deepEqual(sent.map((u) => new URL(u).hostname), ["levels.test", "polling.finance.naver.com", "web.push.apple.com"]);
+    await go("09:02"); assert.equal(sent.length, 4);
+  });
+  const w = (await s.call("GET", "/v1/watch", null, a.auth)).body;
+  assert.deepEqual([w.state, w.sent.map((x) => [x.say, x.px, x.rang])], ["ok", [["돌파선 361,000 넘음", 362000, true]]]);
 });

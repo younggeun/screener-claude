@@ -6,6 +6,7 @@ export function d1() {
   const db = new DatabaseSync(":memory:");
   const dir = new URL("../migrations/", import.meta.url);
   for (const f of readdirSync(dir).sort()) db.exec(readFileSync(new URL(f, dir), "utf8"));
+  let turn = Promise.resolve();
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     all: async () => ({ results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }),
@@ -15,10 +16,10 @@ export function d1() {
   return {
     raw: db,
     prepare: (sql) => stmt(sql),
-    batch: async (list) => {
+    batch: (list) => (turn = turn.catch(() => {}).then(async () => {   // 진짜 D1 처럼 묶음은 하나씩 차례로
       db.exec("BEGIN");
       try { const o = []; for (const s of list) o.push(await s.all()); db.exec("COMMIT"); return o; }
       catch (e) { db.exec("ROLLBACK"); throw e; }
-    },
+    })),
   };
 }

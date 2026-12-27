@@ -30,6 +30,10 @@ jobs:
           npx -y wrangler@3 dev --config test/crypto-worker.toml --local --port 8788 > "$RUNNER_TEMP/crypto.log" 2>&1 &
           for i in $(seq 1 60); do out=$(curl -s http://127.0.0.1:8788/ || true); [ -n "$out" ] && break; sleep 1; done
           echo "진짜 실행기에서 알림 잠그기: $out"; [ "$out" = "같음" ] || { tail -40 "$RUNNER_TEMP/crypto.log"; exit 1; }
+          npx -y wrangler@3 d1 migrations apply watch-check --config test/watch-worker.toml --local
+          npx -y wrangler@3 dev --config test/watch-worker.toml --local --port 8789 > "$RUNNER_TEMP/watch.log" 2>&1 &
+          for i in $(seq 1 60); do out=$(curl -s http://127.0.0.1:8789/ || true); [ -n "$out" ] && break; sleep 1; done
+          echo "진짜 D1 에서 가격 감시 한 바퀴: $out"; [ "$out" = "같음" ] || { tail -40 "$RUNNER_TEMP/watch.log"; exit 1; }
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main'

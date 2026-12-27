@@ -577,7 +577,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[detail] 건너뜀: {e!r}")
     try:  # 종목별 가격 레벨 (차트 페이지용, Cloudflare 전용). 실패해도 스캔은 계속
         lv = write_levels(out.parent / "cfonly", cache.parent / "levels-long.pkl.gz", report, live,
-                          ctx.get("below_lv", {}))
+                          ctx.get("below_lv", {}), known_holidays(out))
         print(f"[levels] {lv}")
     except Exception as e:  # noqa: BLE001
         print(f"[levels] 건너뜀: {e!r}")
@@ -615,7 +615,16 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     return report
 
 
-def write_levels(out: Path, long_path: Path, report: dict, live: dict, below_lv: dict) -> dict:
+def known_holidays(out: Path) -> list[str]:
+    """평일 휴장일: 앞선 스캔 때 kis/calsnap.py 가 석 달 뒤까지 받아 둔 한투 달력 (여기서 새로 부르지 않는다)."""
+    try:
+        return json.loads((out / "cal" / "latest.json").read_text())["hol"]
+    except (OSError, ValueError, KeyError):
+        print("[levels] 휴장일 달력 없음 → 주말만 건너뜀")
+        return []
+
+
+def write_levels(out: Path, long_path: Path, report: dict, live: dict, below_lv: dict, hol=()) -> dict:
     """levels/latest.json (docs/specs/levels.md). 5년치 일봉은 처음만 네이버(실패 시 한투)로 받고 다음 날부터 붙인다."""
     from . import levels
     t = time.time()
@@ -629,7 +638,8 @@ def write_levels(out: Path, long_path: Path, report: dict, live: dict, below_lv:
 
     codes = [x["code"] for _, _, x in levels.targets(report)]
     frames, st = levels.long_bars(long_path, codes, live, report["date"], fetch)
-    doc = levels.build(report, frames, below_lv, datetime.now(KST).isoformat(timespec="seconds"))
+    doc = levels.build(report, frames, below_lv, datetime.now(KST).isoformat(timespec="seconds"),
+                       levels.next_open(report["date"], hol))
     p = levels.write(out, doc)
     return {"stocks": len(doc["stocks"]), "of": len(codes), "kb": round(p.stat().st_size / 1024, 1),
             "seconds": round(time.time() - t, 1), "naver_calls": calls["naver"], "kis_calls": calls["kis"]} | st

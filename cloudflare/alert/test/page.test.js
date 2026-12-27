@@ -19,9 +19,9 @@ function page({ store = {}, fetch = async () => { throw new TypeError("offline")
     document: { visibilityState: "visible", addEventListener: (k, f) => { on[k] = f; }, querySelectorAll: () => stars },
   });
   vm.runInContext(`var R={date:'2026-12-28'},tab='picks',DATES=['2026-12-28'],$=()=>null,render=()=>{};
-    var esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),md=d=>d;`, ctx);
+    var esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),md=d=>d,f=n=>Number(n).toLocaleString('ko-KR');`, ctx);
   vm.runInContext(sync, ctx); vm.runInContext("var window=globalThis;" + push, ctx);
-  vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v}})", ctx);
+  vm.runInContext(part + ";Object.assign(globalThis,{toggleStar,myBox,MYC,MYNAME,wl:()=>WL,devs:v=>{myDev=v},watch:v=>{myW=v},waPaint})", ctx);
   return { ctx, m, on, stars };
 }
 const button = (code) => ({ dataset: { star: code, nm: "종목" + code, px: "1200", st: "P" } });
@@ -67,6 +67,20 @@ test("연동한 아이폰 사파리에는 홈 화면에 추가하라고, 켤 수
   const p = page({ store: { ...store, mypush: "1" }, push: "granted" }).ctx;
   assert.match(p.myBox(), /id="putest"/);
   assert.match(page({ store, push: "default" }).ctx.myBox(), /id="puon"/);
+});
+
+test("가격 알림: 오늘 보는 자리와 닿은 기록, 쉬는 까닭, 가격 없는 MY", () => {
+  const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } });
+  assert.ok(!p.ctx.myBox().includes("가격 알림"));
+  p.ctx.watch({ day: null }); assert.match(p.ctx.myBox(), /평일 9:00~15:30/);
+  const at = Date.parse("2026-12-28T09:12:00+09:00"), hit = { code: "192820", name: "<b>코스맥스", say: "돌파선 361,000 넘음", at, px: 361500, rang: true };
+  p.ctx.watch({ day: "2026-12-28", state: "ok", quote: at, more: { none: ["000001"], over: ["000002"] }, watch: [{ code: "192820" }, { code: "192820" }, { code: "000660" }], sent: [hit, { ...hit, code: "000660", name: "나", rang: false }, { code: "-", say: "안내", at }] });
+  const h = p.ctx.myBox();
+  assert.match(h, /2종목, 3자리 · 현재가 09:12/); assert.match(h, /닿은 자리 2개/); assert.match(h, /09:12 · 그때 361,500원</); assert.match(h, /안 울림/);
+  assert.ok(!h.includes("<b>코스맥스") && !h.includes("안내"));
+  p.stars.push(...["000001", "000002", "192820"].map((al) => ({ dataset: { al } }))); p.ctx.waPaint();
+  assert.deepEqual(p.stars.map((x) => x.textContent), [" · 알림 가격 없음", " · 40종목이 넘어 알림은 안 봐요", ""]);
+  p.ctx.watch({ day: "2026-12-28", state: "old", more: {}, watch: [], sent: [] }); assert.match(p.ctx.myBox(), /쉼: 어제 스캔이 없어요/);
 });
 
 test("옛 주소에서는 열쇠 칸 대신 새 주소로 가는 길과 옮기는 법을 보여 준다", () => {

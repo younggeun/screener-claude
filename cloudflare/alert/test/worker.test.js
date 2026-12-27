@@ -133,6 +133,7 @@ test("너무 크거나 깨진 요청, 없는 주소", async () => {
 
 test("기기 목록: 이름과 지금 기기 표시만, 해시는 안 준다. 없는 기기 끊기는 404", async () => {
   const env = setup(), a = await link(env, "  아이폰 홈 화면\u0007  "), b = await link(env, "PC");
+  env.DB.raw.prepare("UPDATE devices SET made = made + 1 WHERE id = ?").run(b.id);   // 같은 1/1000초에 연동되면 순서가 id 로 갈려서
   const r = await call(env, "GET", "/v1/devices", { auth: a.auth });
   assert.deepEqual(r.body.devices.map((d) => [d.name, d.me]), [["아이폰 홈 화면", true], ["PC", false]]);
   assert.deepEqual(Object.keys(r.body.devices[0]).sort(), ["id", "last", "made", "me", "name", "push", "seen"]);
