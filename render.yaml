@@ -19,6 +19,8 @@ services:
         sync: false
       - key: KIS_ENV
         value: prod
+      - key: KIS_TOKEN_STORE   # 토큰 보관 (kis/tokenstore.py): 서버가 꺼졌다 켜져도 이어 씀. 내부 주소만, 외부 접속 막음
+        fromService: { type: keyvalue, name: screener-kis-token, property: connectionString }
       - key: MCP_TOKEN
         generateValue: true
       # 디스코드 게시(discord_post)를 쓸 때만 대시보드에서 직접 넣는다 (비밀값이라 여기 적지 않음):
@@ -27,3 +29,9 @@ services:
       # Claude 전용 Slack 봇(slack_bot_post)을 쓸 때만 대시보드에서 직접 넣는다:
       #   CLAUDE_SLACK_BOT_TOKEN          Bot User OAuth Token (xoxb-, 비밀)
       #   CLAUDE_SLACK_ALLOWED_CHANNELS   C0CTZ9HNN75,C0CSVFKQ15F
+  - type: keyvalue
+    name: screener-kis-token
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
