@@ -61,6 +61,7 @@ def universe() -> pd.DataFrame:
         df = fdr.StockListing("KRX")
         df = df.rename(columns={"Code": "code", "Name": "name", "Market": "market"})
         df["mcap_eok"] = (pd.to_numeric(df["Marcap"], errors="coerce") / 1e8).round(0) if "Marcap" in df else None
+        df["market"] = df["market"].replace("KOSDAQ GLOBAL", "KOSDAQ")     # 코스닥 글로벌 세그먼트 50종목(알테오젠·에코프로비엠 등)도 코스닥
         df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market", "mcap_eok"]]
         if len(df) > 1500:
             return _clean(df)
