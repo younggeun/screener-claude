@@ -911,7 +911,7 @@ function wCandle(code){const x=[...(R.wide||[]),...(R.strong||[]),...(R.thin||[]
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
 /* 흐름 정렬: 상태 묶음은 그대로 두고 묶음 안에서만. 값이 없으면 맨 아래. 업종은 가나다순(순위 아님) */
-const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순',fx:'외인순'};
+const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순',fx:'외인 상위순'};
 let wOrd=(()=>{try{return WO[localStorage.getItem('wOrd')]?localStorage.getItem('wOrd'):'value'}catch(e){return'value'}})();
 const wKey={value:x=>-x.value_eok,mcap:x=>x.mcap_eok!=null?-x.mcap_eok:null,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null,fx:x=>{const v=fxOf(x.code);return v?-v[0]:null}};
 function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.group||(a.group||'').localeCompare(b.group||'','ko')||b.value_eok-a.value_eok);
@@ -928,11 +928,11 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
     <div class="ws">${dots(x.group?esc(x.group):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`}
 /* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
 /* 외인 상위: mood/날짜.json 의 fx {코드: [외국인 20일 순매수 ÷ 거래대금 %, 상위면 1]}. 같은 시장 흐름 종목의 위 20% (시험 34) */
-const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1];
-const OWN={x:['외인 상위'],p:['연기금',1],t:['투신',2],f:['외국인',0],b:['외국인+연기금',3]};let own='';
-const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{if(k==='x')return fxHot(c);const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
+const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1],hasFx=()=>{const M=MD[R&&R.date];return !!(M&&Object.keys(M.fx||{}).length)};
+const OWN={f:['외국인',0],p:['연기금',1],t:['투신',2],b:['외국인+연기금',3]};let own='';
+const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{if(k==='f'&&hasFx())return fxHot(c);const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
 function ownTx(c){const o=ownOf(c);if(!o)return'';const L=['p','t','f'].filter(k=>o[OWN[k][1]]).map(k=>`${OWN[k][0]} ${o[OWN[k][1]]}일째`);if(o[3]&&!(o[0]&&o[1]))L.push(o[0]?'연기금':o[1]?'외국인':'외국인+연기금');return L.length?dots(...L)+' 매수':''}
-const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>${own==='x'?'20일 순매수, 흐름 중 위 20%':'3일 이상 연속, 외국인+연기금은 5일 합계'}</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).filter(([k])=>k!=='x'||Object.keys(M.fx||{}).length).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
+const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>${own==='b'?'5일 합계':own==='f'&&hasFx()?'20일 순매수 위 20%':own?'3일 이상 연속':''}</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
 /* 지금 어디에 있나: 흐름 목록의 줄과 이름표 (찾기·MY 가 같이 씀) */
 const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.code===c);
 const flowLb=c=>flowSt(c)||((R.thin||[]).some(x=>x.code===c)?'거래 적은 종목':'');
