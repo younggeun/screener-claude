@@ -16,13 +16,17 @@ on:
         description: "자동 호출 (scan-wake): 오늘 결과가 있으면 건너뜀"
         type: boolean
         default: false
+      fresh:
+        description: "최근 10봉을 모든 종목 다시 받기 (지난 날 봉 고칠 때)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency: { group: nightly-scan, cancel-in-progress: false }
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 130   # 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
+    timeout-minutes: 200   # 정규장 봉 저장분이 없으면 분봉으로 되살리는 데 최대 90분. 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,6 +51,13 @@ jobs:
       - name: 돌파 장부 비용 맞추기 (보통은 할 일 없음)
         if: steps.done.outputs.skip != 'true'
         run: python -m screener.costfix --site site
+      - id: day
+        run: echo "d=$(python -m screener.day)" >> "$GITHUB_OUTPUT"
+      - name: 15:40~15:59 에 저장한 정규장 봉 (close-snap.yml, 없으면 분봉으로 되살림)
+        if: steps.done.outputs.skip != 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with: { path: regular, key: "regular-bars-${{ steps.day.outputs.d }}" }
       - name: 한투 토큰 이어 쓰기
         if: steps.done.outputs.skip != 'true'
         uses: ./.github/actions/kis-token
@@ -58,6 +69,7 @@ jobs:
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
+          SCREENER_FRESH: ${{ inputs.fresh && '1' || '' }}
         run: |
           rm -f cache/ohlcv.pkl.gz   # 예전 네이버 캐시 (시간외 섞인 종가). 새 캐시 ohlcv-krx는 첫날 전부 다시 받음
           python -u -m screener.scan --out site --cache cache/ohlcv-krx.pkl.gz ${{ inputs.force && '--force' || '' }}

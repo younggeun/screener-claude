@@ -252,6 +252,9 @@ def test_quick_today_dropped_when_daily_disagrees(monkeypatch, tmp_path):
     other = bar.assign(close=2.1)
     monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: other)
     assert not data._quick_matches_daily({"000001": bar}, days[-1])
+    assert data._quick_matches_daily({"000001": bar}, days[-1], moving=True)          # 애프터마켓 중엔 종가가 움직여도 됨
+    monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: bar.assign(open=1.1))
+    assert not data._quick_matches_daily({"000001": bar}, days[-1], moving=True)
     monkeypatch.setattr(data, "_ohlcv_kis", lambda code, n: bar)
     assert data._quick_matches_daily({"000001": bar}, days[-1])
 

@@ -29,7 +29,7 @@ def scan_day(now: datetime | None = None) -> date | None:
     return None
 
 
-TRIGGER = time(18, 10)          # 깨우기 작업이 스캔을 부르는 시각 (시간외 거래가 18:00에 끝난 뒤)
+TRIGGER = time(18, 10)          # 깨우기 작업이 스캔을 부르는 시각
 MAX_WAIT = 5 * 3600 + 30 * 60   # GitHub 작업 한도 6시간 안에서 기다릴 수 있는 최대 (여유 30분)
 
 

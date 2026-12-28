@@ -1,0 +1,58 @@
+# 정규장 봉 저장: 15:40·15:50 KST 에 Worker(cloudflare/worker)가 부른다. 저녁 스캔이 이 값으로 오늘 봉을 맞춘다 (screener/regular.py).
+# 그다음 일봉 캐시를 어제까지로 새로 맞춰 두어 저녁 스캔은 오늘 봉만 붙이면 되게 한다.
+# 16:00부터 KRX 애프터마켓 가격이 한투 시세에 섞이므로 15:59 가 넘으면 저장하지 않는다. 저장분이 없으면 스캔이 분봉으로 되살린다(느림).
+name: close-snap
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: close-snap, cancel-in-progress: false }
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: day
+        run: echo "d=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
+      - id: have
+        uses: actions/cache/restore@v4
+        with: { path: regular, key: "regular-bars-${{ steps.day.outputs.d }}", lookup-only: true }
+      - if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - if: steps.have.outputs.cache-hit != 'true'
+        run: pip install -q -r requirements.txt
+      - if: steps.have.outputs.cache-hit != 'true'
+        uses: ./.github/actions/kis-token
+        with: { mode: open, secret: "${{ secrets.KIS_APP_SECRET }}" }
+      - if: steps.have.outputs.cache-hit != 'true'
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
+        run: python -u -m screener.regular --out regular/bars.json
+      - if: steps.have.outputs.cache-hit != 'true' && hashFiles('regular/bars.json') != ''
+        uses: actions/cache/save@v4
+        with: { path: regular, key: "regular-bars-${{ steps.day.outputs.d }}" }
+      - name: 일봉 캐시 복원
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with: { path: cache, key: "ohlcv-${{ github.run_id }}", restore-keys: ohlcv- }
+      - name: 지난 날 일봉 새로 맞추기 (실패해도 저녁 스캔이 알아서 받음)
+        id: past
+        if: steps.have.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_ENV: prod
+          KIS_CACHE_DIR: ${{ runner.temp }}/kis
+        run: python -u -m screener.regular --refresh cache/ohlcv-krx.pkl.gz
+      - if: steps.past.outcome == 'success' && hashFiles('cache/ohlcv-krx.pkl.gz') != ''
+        uses: actions/cache/save@v4
+        with: { path: cache, key: "ohlcv-${{ github.run_id }}" }
+      - if: always() && steps.have.outputs.cache-hit != 'true'
+        uses: ./.github/actions/kis-token
+        with: { mode: seal, secret: "${{ secrets.KIS_APP_SECRET }}" }

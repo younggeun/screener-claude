@@ -7,3 +7,22 @@ def test_codes():
     for c, n in [("005935", "삼성전자우"), ("00680K", "미래에셋증권2우B"), ("0220WL", "한화머시너리앤서비스홀딩스3우B"),
                  ("0197V0", "엔에이치스팩34호"), ("0030R0", "대신밸류리츠"), ("0126Z", "")]:
         assert not ok(c, n)
+    for c, n in [("138040", "메리츠금융지주"), ("369370", "블리츠웨이엔터테인먼트"), ("063570", "NICE인프라"), ("199730", "바이오인프라"), ("206400", "아인스팩씨엔에스")]:
+        assert ok(c, n), n
+    for n in ("한국제17호스팩", "미래에셋비전스팩7호", "SK리츠", "이리츠코크렙", "코람코라이프인프라리츠", "맥쿼리인프라", "KB발해인프라", "메리츠제1호스팩"):
+        assert not ok("000000", n), n
+
+
+def test_kosdaq_global_is_kosdaq(monkeypatch):
+    import sys
+    import types
+
+    import pandas as pd
+
+    from screener import data
+    n = 1600
+    df = pd.DataFrame({"Code": [f"{i:05d}0" for i in range(n)], "Name": "가나", "Market": "KOSPI", "Marcap": 1e12})
+    df.loc[1, "Market"], df.loc[2, "Market"], df.loc[3, "Market"] = "KOSDAQ GLOBAL", "KONEX", "KOSDAQ"
+    monkeypatch.setitem(sys.modules, "FinanceDataReader", types.SimpleNamespace(StockListing=lambda m: df.copy()))
+    u = data.universe().set_index("code")
+    assert u.at["000010", "market"] == "KOSDAQ" and "000020" not in u.index and u.at["000030", "market"] == "KOSDAQ" and len(u) == n - 1
