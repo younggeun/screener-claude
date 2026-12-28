@@ -31,8 +31,26 @@ cal = cal.index[cal.index <= END]
 ends = [cal[-1 - i] for i in range(0, len(cal), 30)]
 jobs = [(c, int(e.strftime("%Y%m%d"))) for c, d in bars.items() for e in ends if e >= d.index[0]]
 k = KisClient()
-with ThreadPoolExecutor(4) as ex:
-    got = dict(zip(jobs, ex.map(lambda j: k.investor_detail(j[0], datetime.strptime(str(j[1]), "%Y%m%d").date()), jobs)))
+
+
+def one(j):
+    try:
+        return j, k.investor_detail(j[0], datetime.strptime(str(j[1]), "%Y%m%d").date())
+    except Exception as e:  # noqa: BLE001
+        return j, type(e).__name__
+
+
+got = {}
+for turn in range(4):
+    with ThreadPoolExecutor(4) as ex:
+        r = list(ex.map(one, [j for j in jobs if j not in got]))
+    got.update({j: v for j, v in r if not isinstance(v, str)})
+    if len(got) == len(jobs):
+        break
+    print("다시", len(jobs) - len(got), [v for _, v in r if isinstance(v, str)][:2], flush=True)
+    time.sleep(20)
+if len(got) < len(jobs):
+    sys.exit(f"## 못 받은 것 {len(jobs) - len(got)} → 안 올림")
 F.W.mkdir(exist_ok=True)
 subprocess.run(["gh", "release", "download", F.TAG, "-D", str(F.W), "--repo", F.REPO], check=True)
 old = dict(np.load(F.W / "flow11y.npz"))
