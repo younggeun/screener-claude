@@ -16,7 +16,7 @@
 ## 조회 모듈 `kis/` (Step 2 1차)
 - `kis/client.py` `KisClient`: 허용된 시세 경로 8개 + 토큰 발급만 호출 (그 밖은 `NOT_ALLOWED`로 거부)
 - 토큰은 파일 캐시(600) + 파일 잠금으로 프로세스 사이에서도 한 번만 발급, 만료 10분 전 재발급
-- 초당 호출: 실전 15, 모의 2 (공식 한도보다 낮게). `EGW00201`(초당 초과)·5xx·토큰 만료는 재시도
+- 초당 호출: 실전 8, 모의 2 (공식 한도보다 낮게, 2026-12-28 에 다시 잼). `EGW00201`(초당 초과)·5xx·토큰 만료는 재시도
 - CLI: `python -m kis price|daily|index|investor|minute|us-price|us-daily|selftest` (CSV/JSON 출력)
 - 스크리너: `screener/data.py` 일봉·지수는 키가 있으면 한투(KRX 종가) 먼저, 실패하면 네이버. `SCREENER_SOURCE=naver`면 네이버 먼저 (네이버 일봉은 넥스트레이드 시간외가 섞여 종가가 KRX와 다름)
 

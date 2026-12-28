@@ -24,7 +24,7 @@ BASE = {
     "prod": "https://openapi.koreainvestment.com:9443",
     "paper": "https://openapivts.koreainvestment.com:29443",
 }
-RATE = {"prod": 2.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건이지만 이 앱키는 실측 초당 ~2건만 받음 (2026-12 측정). KIS_RATE로 바꿀 수 있음
+RATE = {"prod": 8.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건. 이 앱키는 12월 중순엔 ~2건만 받았지만 12/28 에 다시 재니 8건은 거절 없음, 15건은 5% 거절. KIS_RATE로 바꿀 수 있음
 KST = dt.timezone(dt.timedelta(hours=9))
 TOKEN_PATH = "/oauth2/tokenP"
 
