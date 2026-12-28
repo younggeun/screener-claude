@@ -13,6 +13,7 @@ import pandas as pd
 from screener import config as C, wide
 
 WHO = {"연기금": "pension", "투신": "invtrust", "외국인": "foreign"}
+LIKE = ("adr", "tv", "up")                    # 34번에서 비슷한 종목을 찾는 값: 출렁임, 거래대금, 최근 20일 상승률
 STAGE = {"1": ("2016-01-01", "2022-10-31"), "2": ("2022-11-01", "2026-12-24")}
 HALF, WIN, HOLD, COST, TOPQ, LOSS, MINN = "2019-06-01", 20, 20, .002, .80, -.10, 10
 
@@ -44,6 +45,7 @@ def table(d: Path, stage: str) -> tuple[pd.DataFrame, dict]:
         on &= np.arange(len(c)) >= wide.MIN - 1
         on = pd.Series(on, r.index).reindex(days, fill_value=False).to_numpy()
         o, cl, tv = r["open"].reindex(days).to_numpy(float), r["close"].reindex(days).ffill().to_numpy(float), (r["close"] * r["volume"]).reindex(days).fillna(0).to_numpy(float)
+        adr = (r["high"] / r["low"] - 1).rolling(20).mean().reindex(days).to_numpy(float)
         f = F[k].reindex(days).to_numpy(float) * 1e6
         for i in pos:
             if not on[i] or not o[i + 1] > 0:
@@ -52,8 +54,8 @@ def table(d: Path, stage: str) -> tuple[pd.DataFrame, dict]:
             if np.isnan(q).any():
                 continue
             p = cl[i + 1:i + HOLD + 1] / o[i + 1] - 1
-            out.append((i, m, k, *(q.sum(0) / t), p[-1] - COST, p.min() < LOSS))
-    T = pd.DataFrame(out, columns=["i", "m", "code", *WHO, "ret", "loss"])
+            out.append((i, m, k, *(q.sum(0) / t), p[-1] - COST, p.min() < LOSS, adr[i], t / WIN, cl[i] / cl[i - WIN] - 1))
+    T = pd.DataFrame(out, columns=["i", "m", "code", *WHO, "ret", "loss", *LIKE])
     for m, x in ix.items():
         x = x.reindex(days).ffill()
         s = T["m"] == m
