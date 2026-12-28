@@ -47,11 +47,14 @@ def _get(url: str, params: dict, tries: int = 3) -> requests.Response:
 
 
 # ---------- 종목 목록 ----------
+# 스팩·리츠·인프라 펀드. 글자만 겹치는 회사(메리츠금융지주·블리츠웨이·NICE인프라·아인스팩씨엔에스)는 빼지 않는다
+NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|맥쿼리인프라|발해인프라")
+
+
 def _is_common_stock(code: str, name: str) -> bool:
     if not re.fullmatch(r"[0-9A-Z]{5}0", code):      # 우선주(끝자리 5,7,K 등) 제외. 새로 상장한 종목은 코드에 영문이 든다 (0126Z0)
         return False
-    bad = ("스팩", "SPAC", "리츠", "ETN", "인프라")
-    return not any(b in name for b in bad)
+    return not NOT_STOCK.search(name)
 
 
 def universe() -> pd.DataFrame:
