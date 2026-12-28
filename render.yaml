@@ -28,7 +28,7 @@ services:
       #   DISCORD_INDEX_THREAD  첫 게시 때 서버가 알려 주는 '종목 목록' 글 id
       # Claude 전용 Slack 봇(slack_bot_post)을 쓸 때만 대시보드에서 직접 넣는다:
       #   CLAUDE_SLACK_BOT_TOKEN          Bot User OAuth Token (xoxb-, 비밀)
-      #   CLAUDE_SLACK_ALLOWED_CHANNELS   C0CTZ9HNN75,C0CSVFKQ15F
+      #   CLAUDE_SLACK_ALLOWED_CHANNELS   C0CTZ9HNN75,C0CSVFKQ15F,C0D0AR5JV5K
   - type: keyvalue
     name: screener-kis-token
     plan: free
