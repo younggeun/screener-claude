@@ -623,7 +623,7 @@ details.gstk:first-child{border-top:0}
 .wg{margin-top:12px;background:var(--surface);border-radius:22px;padding:0 18px;scroll-margin-top:70px}.wg>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-size:16px;color:var(--wc)}.wg>summary::-webkit-details-marker{display:none}
 .wg>summary:after{content:"";width:7px;height:7px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-3px) rotate(45deg)}.wg[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
 .w-st{--wc:var(--ink)}.wg>p{margin:-4px 0 12px;color:var(--mute);font-size:12.5px;line-height:1.55}.wg ul{list-style:none;margin:0;padding:0 0 6px}.wbox .wg li[data-code]{margin:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--wash)}.wg .name{font-size:16.5px;font-weight:700;letter-spacing:-.02em}
-.wn{margin-left:4px;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:600;letter-spacing:0;background:var(--wash);color:var(--mute);white-space:nowrap}.wn.p{background:var(--up-wash);color:var(--up)}
+.wn{margin-left:4px;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:600;letter-spacing:0;background:var(--wash);color:var(--mute);white-space:nowrap}.wn.p{background:var(--up-wash);color:var(--up)}.wn.fx{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--faint)}
 .wp{font-size:14.5px;margin:1px 0 3px}.wp b{font-weight:600}.ws{font-size:12.5px;line-height:1.55;color:var(--mute)}.ws b{color:var(--ink);font-weight:600}.ws:empty{display:none}.wc{min-height:80px}.wc svg{display:block;width:100%;height:auto}
 @media(min-width:900px){.wg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
 @media(prefers-reduced-motion:no-preference){.draw .wide svg{animation:draw .9s cubic-bezier(.2,.7,.2,1) both}.draw .wide i{animation:pop .25s .75s both}@keyframes draw{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}@keyframes pop{from{opacity:0;transform:scale(.3)}}}
@@ -911,15 +911,15 @@ function wCandle(code){const x=[...(R.wide||[]),...(R.strong||[]),...(R.thin||[]
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
 /* 흐름 정렬: 상태 묶음은 그대로 두고 묶음 안에서만. 값이 없으면 맨 아래. 업종은 가나다순(순위 아님) */
-const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순'};
+const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순',fx:'외인순'};
 let wOrd=(()=>{try{return WO[localStorage.getItem('wOrd')]?localStorage.getItem('wOrd'):'value'}catch(e){return'value'}})();
-const wKey={value:x=>-x.value_eok,mcap:x=>x.mcap_eok!=null?-x.mcap_eok:null,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null};
+const wKey={value:x=>-x.value_eok,mcap:x=>x.mcap_eok!=null?-x.mcap_eok:null,chg:x=>-x.change_pct,top:x=>Math.abs(x.top/x.close-1),sup:x=>x.sup?x.close/x.sup-1:null,fx:x=>{const v=fxOf(x.code);return v?-v[0]:null}};
 function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.group||(a.group||'').localeCompare(b.group||'','ko')||b.value_eok-a.value_eok);
   const k=wKey[wOrd];return l.map(x=>[k(x),x]).sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]).map(x=>x[1])}
 /* 업종 가나다순일 때만 같은 업종 앞에 작은 제목 */
 function wRows(l,row){let g=null;return wSort(l).map(x=>{const n=x.group||'업종 정보 없음',h=wOrd==='group'&&n!==g?`<li class="wgh">${esc(n)} <b>${l.filter(y=>(y.group||'업종 정보 없음')===n).length}</b></li>`:'';g=n;return h+row(x)}).join('')}
 /* 흐름 한 줄 (흐름 탭과 종목 찾기가 같이 씀). tag: 이름 옆에 붙일 상태 표시 */
-function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${tag||(x.new?chip('새로','n'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}</div>
+function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${tag||(x.new?chip('새로','n'):'')+(fxHot(x.code)?chip('외인 상위','fx'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}</div>
     <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
     <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
     ${x.wall?`<div class="ws">1년 최고가 <b>${f(x.wall)}</b> (${pct((x.wall/x.close-1)*100,1)})</div>`:''}
@@ -927,10 +927,12 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
     ${ownTx(x.code)?`<div class="ws own">${ownTx(x.code)}</div>`:''}
     <div class="ws">${dots(x.group?esc(x.group):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`}
 /* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
-const OWN={p:['연기금',1],t:['투신',2],f:['외국인',0],b:['외국인+연기금',3]};let own='';
-const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
+/* 외인 상위: mood/날짜.json 의 fx {코드: [외국인 20일 순매수 ÷ 거래대금 %, 상위면 1]}. 같은 시장 흐름 종목의 위 20% (시험 34) */
+const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1];
+const OWN={x:['외인 상위'],p:['연기금',1],t:['투신',2],f:['외국인',0],b:['외국인+연기금',3]};let own='';
+const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{if(k==='x')return fxHot(c);const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
 function ownTx(c){const o=ownOf(c);if(!o)return'';const L=['p','t','f'].filter(k=>o[OWN[k][1]]).map(k=>`${OWN[k][0]} ${o[OWN[k][1]]}일째`);if(o[3]&&!(o[0]&&o[1]))L.push(o[0]?'연기금':o[1]?'외국인':'외국인+연기금');return L.length?dots(...L)+' 매수':''}
-const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>3일 이상 연속, 외국인+연기금은 5일 합계</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
+const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>${own==='x'?'20일 순매수, 흐름 중 위 20%':'3일 이상 연속, 외국인+연기금은 5일 합계'}</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).filter(([k])=>k!=='x'||Object.keys(M.fx||{}).length).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
 /* 지금 어디에 있나: 흐름 목록의 줄과 이름표 (찾기·MY 가 같이 씀) */
 const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.code===c);
 const flowLb=c=>flowSt(c)||((R.thin||[]).some(x=>x.code===c)?'거래 적은 종목':'');

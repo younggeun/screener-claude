@@ -103,3 +103,15 @@ def test_telegram_lines():
     t = brief.telegram_text(rep, None, "", None, mood, S)
     assert "💰 수급" in t and "\n\n\n" not in t and "오늘 픽 없음" in t
     assert brief.mood_lines(None, None, DAY) == [] and "수급" not in brief.telegram_text(rep, None)
+
+
+def test_hot():
+    import numpy as np
+    i = pd.bdate_range(end=DAY, periods=25)
+    fr = {f"K{n:02d}": pd.DataFrame({"foreign_amt": np.full(25, (n - 5) * 100.0)}, index=i) for n in range(12)}
+    fr["Q00"] = pd.DataFrame({"foreign_amt": np.full(25, 900.0)}, index=i)                         # 코스닥은 한 종목뿐 → 상위를 안 매김
+    fr["K12"] = pd.DataFrame({"foreign_amt": np.full(10, 9e5)}, index=i[-10:])                     # 20일이 안 됨
+    w = [{"code": k, "market": "KOSDAQ" if k[0] == "Q" else "KOSPI", "value_eok": 100} for k in fr]
+    h = M.hot(fr, w, DAY)
+    assert h["K11"] == [6.0, 1] and h["K10"] == [5.0, 1] and h["K09"] == [4.0, 1] and h["K08"][1] == 0   # 12개 중 위 20%: 10·11·12번째
+    assert h["K05"] == [0.0, 0] and h["Q00"] == [9.0, 0] and "K12" not in h and M.hot(fr, [], DAY) == {}

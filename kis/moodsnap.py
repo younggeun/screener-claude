@@ -93,6 +93,23 @@ def own(frames: dict, codes, day: str) -> tuple[dict, dict]:
     return tag, bar
 
 
+def hot(frames: dict, wide: list, day: str) -> dict:
+    """흐름 종목의 외국인 세기 {코드: [20일 순매수 ÷ 거래대금 %, 상위면 1]}. 상위 = 같은 시장 흐름 종목의 위 20%, 순매수.
+    시험 34(research/flow-match-2026-12)와 같은 뜻이라 여기 숫자만 바꾸지 않는다."""
+    v: dict = {}
+    for x in wide:
+        df = frames.get(x["code"])
+        d = df[df.index <= day].tail(20) if df is not None and "foreign_amt" in df else ()
+        if len(d) == 20 and str(d.index[-1])[:10] == day and x.get("value_eok") and d["foreign_amt"].notna().all():
+            v.setdefault(x["market"], {})[x["code"]] = float(d["foreign_amt"].sum()) / (x["value_eok"] * 100 * 20) * 100
+    out = {}
+    for g in v.values():
+        ks = sorted(g, key=g.get)
+        for i, k in enumerate(ks, 1):
+            out[k] = [round(g[k], 1), int(len(ks) >= 10 and i / len(ks) > .8 and g[k] > 0)]
+    return out
+
+
 def market(df, day: str) -> dict | None:
     """시장 전체 투자자별 순매수. 아직 안 나온 날(모두 0)은 빼고, 실제 마지막 날짜를 d 에 남긴다."""
     d = df[(df.index <= day) & (df.fillna(0) != 0).any(axis=1)]
@@ -141,7 +158,7 @@ def series(c, day: str, old: dict, fetch=naver) -> tuple[dict, list]:
     return out, bad
 
 
-def save(out: Path, c, frames: dict, names: dict, day: str, tags: tuple | None = None) -> str:
+def save(out: Path, c, frames: dict, names: dict, day: str, tags: tuple | None = None, fx: dict | None = None) -> str:
     """mood/ 에 저장하고 기록용 한 줄을 돌려준다."""
     d = out / "mood"
     d.mkdir(parents=True, exist_ok=True)
@@ -159,7 +176,7 @@ def save(out: Path, c, frames: dict, names: dict, day: str, tags: tuple | None =
     if not mk and not any(L.values()):
         return f"[moodsnap] {day} 받은 자료가 없음 → 저장 안 함 {bad}"
     tag, bar = tags or ({}, {})
-    (d / f"{day}.json").write_text(json.dumps({"date": day, "market": mk, "lists": L, "own": tag}, ensure_ascii=False, separators=(",", ":")))
+    (d / f"{day}.json").write_text(json.dumps({"date": day, "market": mk, "lists": L, "own": tag, "fx": fx or {}}, ensure_ascii=False, separators=(",", ":")))
     if bar:
         (d / "own.json").write_text(json.dumps({"date": day, "c": bar}, separators=(",", ":")))
     f = d / "series.json"
@@ -186,4 +203,8 @@ def daily(out: Path, once, names: dict, day: str) -> str:
             pass
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(one, [k for k in codes if k not in once.got]))
-    return save(out, once.c, once.got, {**names, **codes}, day, own(once.got, codes, day))
+    try:
+        wide = json.loads((out / "reports" / f"{day}.json").read_text()).get("wide") or []
+    except (OSError, ValueError):
+        wide = []
+    return save(out, once.c, once.got, {**names, **codes}, day, own(once.got, codes, day), hot(once.got, wide, day))
