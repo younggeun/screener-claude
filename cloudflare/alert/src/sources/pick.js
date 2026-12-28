@@ -1,7 +1,7 @@
 // 오늘 픽: 스캔이 픽마다 적어 준 alert 칸 하나 {price, dir, label}
 import { won } from "../won.js";
 
-const words = (label, p, dir) => (dir === "up" ? `${label} ${won(p)} 넘음` : label === "돌파선" ? `${label} ${won(p)}까지 내려옴` : `${label} ${won(p)} 닿음`);
+const words = (label, p, dir) => (dir === "up" ? `${label} ${won(p)} 넘음` : label.endsWith("일선") ? `${label} ${won(p)} 닿음` : `${label} ${won(p)}까지 내려옴`);
 
 export const name = "오늘 픽";
 export function rows(doc, env, on) {

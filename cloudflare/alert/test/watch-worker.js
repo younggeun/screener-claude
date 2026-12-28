@@ -10,7 +10,7 @@ const at = (hm) => Date.parse(`2026-12-28T${hm}:00+09:00`), q = (c, more) => ({ 
 export default {
   async fetch(req, env) {
     const sent = [], file = { version: 1, date: "2026-12-24", next_open: "2026-12-28", stocks: {
-      "192820": { name: "코스맥스", tier: "픽", rank: 1, close: 344000, lines: [], alert: { price: 361000, dir: "up", label: "돌파선" } },
+      "192820": { name: "코스맥스", tier: "픽", rank: 1, close: 344000, lines: [], alert: { price: 361000, dir: "up", label: "피벗" } },
       "000002": { name: "나", tier: "흐름", rank: 2, close: 1000, lines: [], flow: { state: "오늘 돌파", top: 950 } },
       "000001": { name: "가", tier: "흐름", rank: 1, close: 8000, lines: [], flow: { state: "지지 중", top: 8220, sup: 7500 } },
     } };
@@ -30,7 +30,7 @@ export default {
       quotes["000002"] = q(940, { prev: 1000, o: 1000, h: 1000 });
       await Promise.all([run(env, at("11:02"), parts), run(env, at("11:02"), parts)]);
       const t = await today(env), got = JSON.stringify([sent, t.state, t.watch.length, t.sent.length, t.sent.filter((x) => x.rang).length]);
-      return new Response(got === JSON.stringify([["코스맥스 돌파선 361,000 넘음", "가 지지 7,500 닿음", "나 돌파 자리로 돌아옴 (950)"], "ok", 4, 4, 3]) ? "같음" : got);
+      return new Response(got === JSON.stringify([["코스맥스 피벗 361,000 넘음", "가 지지 7,500 닿음", "나 돌파 자리로 돌아옴 (950)"], "ok", 4, 4, 3]) ? "같음" : got);
     } catch (e) { return new Response("오류 " + e.message); }
   },
 };

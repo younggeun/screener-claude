@@ -90,9 +90,9 @@ test("sw.js: 온 글을 보여 주고, 누르면 그 주소를 연다. 화면·�
   vm.runInNewContext(src, { self });
   assert.ok(!on.fetch && !/caches/.test(src));
   let p; const wait = { waitUntil: (x) => { p = x; } };
-  on.push({ ...wait, data: { json: () => ({ web_push: 8030, notification: { title: "코스맥스", body: "돌파선 넘음", navigate: "https://younggeun.github.io/Chart/stock/#192820", tag: "192820" } }) } }); await p;
+  on.push({ ...wait, data: { json: () => ({ web_push: 8030, notification: { title: "코스맥스", body: "피벗 넘음", navigate: "https://younggeun.github.io/Chart/stock/#192820", tag: "192820" } }) } }); await p;
   assert.equal(shown[0][0], "코스맥스");
-  assert.equal(shown[0][1].body, "돌파선 넘음");
+  assert.equal(shown[0][1].body, "피벗 넘음");
   on.push({ ...wait, data: null }); await p;                       // 비어 와도 꼭 보여 준다 (안 보여 주면 아이폰이 허락을 거둠)
   assert.equal(shown.length, 2);
   let closed = 0;
