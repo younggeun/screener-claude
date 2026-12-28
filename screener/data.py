@@ -254,9 +254,9 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
     """빠른 길: 캐시가 바로 전 거래일까지 있는 종목은 한투 멀티 시세(30종목/호출)로 오늘 봉만 붙인다.
 
     전일 종가가 캐시 마지막 종가와 0.1% 넘게 다르면(분할·권리락 등 수정주가 변경) 붙이지 않고
-    느린 길(종목별 일봉)로 넘긴다. 키가 없거나 SCREENER_SOURCE=naver 면 쓰지 않는다.
+    느린 길(종목별 일봉)로 넘긴다. 키가 없거나 SCREENER_SOURCE=naver, SCREENER_FRESH(최근 10봉을 모두 다시 받기)면 쓰지 않는다.
     """
-    if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver":
+    if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver" or os.environ.get("SCREENER_FRESH"):
         return {}
     today, prev = days[-1], days[-2]
     want = [c for c in codes if (o := cache.get(c)) is not None and len(o) >= config.MIN_CANDLES

@@ -1,0 +1,157 @@
+"""오늘 봉을 정규장(09:00~15:30) 값으로 맞춘다.
+
+KRX 애프터마켓(2026-09-14 시작, 16:00~20:00) 거래가 한투 일봉·현재가·묶음 시세의 오늘 종가·고가·저가에 그대로 들어간다.
+20:00이 지나도 바로 돌아오지 않고(2026-12-28 20:04, 12-18 20:19 확인), 다음 날 아침에는 정규장 값이다(12-22 08:47 확인).
+1. 15:40~15:59 에 묶음 시세를 저장해 두면(`snap`, close-snap.yml) 저녁 스캔이 그 값을 쓴다. 이때는 종가 거래뿐이라 시·고·저·종이 정규장 값이다.
+2. 저장분이 없는 종목은 1분봉으로 되살린다. 정규장 분봉만 훑으므로 정확하지만 종목당 1~4번 불러 오래 걸린다.
+거래량은 손대지 않는다 (한투 지난 날 거래량에도 애프터마켓이 들어 있다).
+"""
+from __future__ import annotations
+
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from datetime import time as clock
+from pathlib import Path
+
+import pandas as pd
+
+from . import closecheck
+from . import config as C
+from .day import KST
+
+FROM, UNTIL = clock(15, 40), clock(15, 59)   # 저장해도 되는 시각 (16:00부터 애프터마켓)
+PAGE = 120                                   # 분봉 한 번에 오는 개수. 이보다 적으면 장 시작까지 다 받은 것
+BUDGET = 90 * 60                             # 분봉으로 되살리는 최대 시간 (초)
+MAX_FAIL = 0.02                              # 이보다 많이 못 고치면 스캔하지 않는다
+
+
+def snap(client, codes: list[str], now: datetime | None = None) -> dict:
+    """지금 묶음 시세를 오늘 정규장 봉으로. 시각이 안 맞거나 15:30 분봉과 다르면 ValueError."""
+    clocked = now is not None
+    now = (now or datetime.now(KST)).astimezone(KST)
+    if not FROM <= now.time() < UNTIL:
+        raise ValueError(f"{now:%H:%M} — 정규장 봉은 15:40~15:59 에만 저장")
+    q = client.multi_price(codes)
+    bars = {c: [r[k] for k in ("open", "high", "low", "close")] for c, r in q.items()
+            if r.get("volume") and None not in (r["open"], r["high"], r["low"], r["close"])}
+    end = now if clocked else datetime.now(KST)
+    if end.time() >= UNTIL:
+        raise ValueError(f"받는 사이 {end:%H:%M} 이 됨 — 애프터마켓이 섞일 수 있어 버림")
+    n, bad = closecheck.against(client, now.date(), {c: b[3] for c, b in bars.items()})
+    if bad or n < closecheck.NEED:
+        raise ValueError(f"15:30 분봉과 {n}종목 비교 · 다름 {len(bad)} {bad[:3]}")
+    return {"date": now.date().isoformat(), "at": now.isoformat(timespec="seconds"), "bars": bars}
+
+
+def load(path: Path, session: pd.Timestamp) -> dict[str, list[float]]:
+    """그 장 날짜의 저장분만. 없거나 다른 날이면 빈 것."""
+    try:
+        j = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {}
+    return j.get("bars", {}) if j.get("date") == session.date().isoformat() else {}
+
+
+def from_minutes(client, code: str, day, high: float, low: float) -> tuple[float, float, float] | None:
+    """정규장 1분봉에서 (고가, 저가, 종가). 정규장 거래가 없으면 None.
+
+    종가 단일가는 15:30~15:32 에 끝나고 15:40 까지 다른 거래가 없어 15:39 부터 뒤로 받는다. 뒤에서부터 받으며, 일봉 고가·저가(high, low)가 정규장에서 이미 나왔으면 거기서 멈춘다 (정규장 값은 그 밖으로 못 나간다)."""
+    until, close, hi, lo = "153900", None, float("-inf"), float("inf")
+    for _ in range(5):
+        m = client.minute_day(code, day, until=until, pages=1)
+        if m.empty:
+            break
+        if close is None:
+            close = float(m["close"].iloc[-1])
+        hi, lo = max(hi, float(m["high"].max())), min(lo, float(m["low"].min()))
+        first = m.index[0]
+        if (hi >= high and lo <= low) or len(m) < PAGE or first.time() <= clock(9, 0):
+            break
+        until = (first - pd.Timedelta(minutes=1)).strftime("%H%M%S")
+    return None if close is None else (hi, lo, close)
+
+
+def fix(prices: dict[str, pd.DataFrame], session: pd.Timestamp, client, saved: dict[str, list[float]],
+        budget: float = BUDGET) -> dict:
+    """prices 의 오늘 봉 시·고·저·종을 정규장 값으로 바꾼다 (제자리). 못 고친 종목은 prices 에서 뺀다."""
+    today = [c for c, d in prices.items() if len(d) and d.index[-1] == session]
+    out = {"saved": 0, "minutes": 0, "no_trade": 0, "changed": 0, "failed": []}
+    end = time.monotonic() + budget
+
+    def put(code: str, vals: dict) -> None:
+        df = prices[code].copy()
+        out["changed"] += any(float(df.at[session, k]) != float(v) for k, v in vals.items())
+        for k, v in vals.items():
+            df.at[session, k] = float(v)
+        prices[code] = df
+
+    rest = []
+    for c in today:
+        if c in saved:
+            put(c, dict(zip(("open", "high", "low", "close"), saved[c])))
+            out["saved"] += 1
+        else:
+            rest.append(c)
+
+    def job(code: str):
+        if time.monotonic() > end:
+            return code, None, "시간 초과"
+        bar = prices[code].iloc[-1]
+        try:
+            return code, from_minutes(client, code, session.date(), float(bar["high"]), float(bar["low"])), None
+        except Exception as e:  # noqa: BLE001
+            return code, None, repr(e)[:120]
+
+    def sweep(codes: list[str]) -> list[str]:
+        bad = []
+        with ThreadPoolExecutor(C.WORKERS) as ex:
+            for i, (code, got, err) in enumerate(ex.map(job, codes), 1):
+                if err:
+                    bad.append(code)
+                elif got is None:                      # 정규장 거래 없이 애프터마켓에서만 거래됨 → 오늘 봉 없음
+                    prices[code] = prices[code].iloc[:-1]
+                    out["no_trade"] += 1
+                else:
+                    put(code, dict(zip(("high", "low", "close"), got)))
+                    out["minutes"] += 1
+                if i % 300 == 0:
+                    print(f"[정규장 봉] 분봉으로 {i}/{len(codes)}", flush=True)
+        return bad
+
+    if rest:
+        print(f"[정규장 봉] 저장분 {out['saved']}종목 · 분봉으로 되살릴 {len(rest)}종목", flush=True)
+        bad = sweep(rest)
+        out["failed"] = sweep(bad) if bad else []
+    if len(out["failed"]) > max(3, MAX_FAIL * len(today)):
+        raise closecheck.NotFinal(f"정규장 봉을 {len(out['failed'])}/{len(today)}종목 못 구함")
+    for c in out["failed"]:
+        prices.pop(c)
+    print(f"[정규장 봉] 저장분 {out['saved']} · 분봉 {out['minutes']} · 정규장 거래 없음 {out['no_trade']}"
+          f" · 값이 바뀐 종목 {out['changed']} · 못 구함 {len(out['failed'])}", flush=True)
+    return out
+
+
+def main(argv=None) -> int:
+    import argparse
+
+    import kis
+
+    from . import data
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="regular/bars.json")
+    a = ap.parse_args(argv)
+    c, today = kis.get_client(), datetime.now(KST).date()
+    if c.index_daily("KOSPI", 1).index[-1].date() != today:
+        print(f"{today} 봉 없음 → 휴장일로 보고 건너뜀")
+        return 0
+    j = snap(c, list(data.universe()["code"]))
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(j, separators=(",", ":")))
+    print(f"[정규장 봉] {j['at']} 저장 {len(j['bars'])}종목")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
