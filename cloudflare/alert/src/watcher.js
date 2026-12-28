@@ -25,8 +25,7 @@ export function touched(w, q) {
 
 const all = async (env, sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
 
-async function notice(env, day, now, kind, send) {
-  const [title, body] = NOTE[kind];
+export async function notice(env, day, now, kind, send, [title, body] = NOTE[kind]) {
   const put = await all(env, "INSERT OR IGNORE INTO sent (day, code, price, dir, at, name, say) VALUES (?1, '-', 0, ?2, ?3, '안내', ?4) RETURNING dir", day, kind, now, title);
   if (put.length) await send([{ title, body, url: HOME, tag: kind }]);
 }

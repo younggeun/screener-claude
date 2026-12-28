@@ -7,7 +7,11 @@ preview_urls = false
 
 [triggers]
 # 한국 시각 평일 9:00~15:59 1분마다 (9시~15시 30분만 일한다). 요일은 이름으로: Cloudflare 는 1 이 일요일이다
-crons = ["* 0-6 * * MON-FRI"]
+# 둘째 줄은 18:50·19:50·20:50: 저녁 스캔이 늦었는지 (src/late.js)
+crons = [
+  "* 0-6 * * MON-FRI",
+  "50 9-11 * * MON-FRI",
+]
 
 [vars]
 # 이 Worker 를 부를 수 있는 사이트. 쉼표로 더한다
