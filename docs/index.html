@@ -442,6 +442,11 @@ footer p{margin:4px 0}
 .foldend{display:block;width:100%;margin:8px 0 2px;padding:10px;border:1px solid var(--rule);border-radius:10px;background:var(--wash);
   color:var(--mute);font-size:13px;font-weight:600}
 /* 내 관종 */
+.sync{display:grid;gap:8px;background:var(--surface);border-radius:22px;padding:18px;margin:12px 0;font-size:14px}.sync p{margin:0 0 4px;color:var(--mute);font-size:12.5px;line-height:1.55}.sync input{min-width:0;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}
+.sync>button{border:0;border-radius:12px;padding:13px;background:var(--ink);color:var(--surface);font:inherit;font-weight:700;cursor:pointer}.sync>a{border-radius:12px;padding:13px;background:var(--ink);color:var(--surface);font-weight:700;text-align:center;text-decoration:none}.sync button:disabled{opacity:.5}.sync .err{color:var(--up);font-size:13px}.sync .err:empty{display:none}
+.pu{display:grid;gap:8px;border-top:1px solid var(--rule);padding-top:14px;margin-top:6px}.pu>button{border:0;border-radius:12px;padding:13px;background:var(--ink);color:var(--surface);font:inherit;font-weight:700;cursor:pointer}.pu>button.sub{background:none;border:1px solid var(--rule);color:var(--mute);font-weight:500}.pu .err{color:var(--mute)}.pu summary{cursor:pointer;padding:8px 0;font-weight:600}.pu .grp li{padding:4px 0}.sync li small.n{display:inline;margin-left:4px}
+.sync li .gsw{position:relative;width:52px;min-height:44px;padding:0;border:0;background:none}.gsw::before{content:'';position:absolute;inset:7px 0;border-radius:99px;background:var(--rule)}.gsw i{position:absolute;top:10px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--surface);transition:left .15s}.gsw[aria-checked=true]::before{background:var(--accent)}.gsw[aria-checked=true] i{left:25px}
+.sync ul{list-style:none;margin:0;padding:0}.sync li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}.sync li b{font-size:12px;color:var(--accent)}.sync li small{display:block;color:var(--mute);font-size:12px}.sync li button{flex:none;border:1px solid var(--rule);background:none;color:var(--mute);border-radius:10px;min-height:44px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
 .star{border:0;background:none;padding:9px 10px 9px 6px;margin:-9px -8px -9px 0;font-size:18px;line-height:1;color:var(--faint);vertical-align:1px;cursor:pointer}
 .star.on{color:#E0A030}
 .mine .row{grid-template-columns:1fr auto}.mine .myl,.mine .myc{grid-column:1/-1}.mine .myl{margin-top:4px;font-size:13px}.mine .myc{min-height:0;margin:6px 0}.mine .tags .wn{margin-left:0}.mine .tags .mute{font-size:12.5px}
@@ -662,6 +667,8 @@ details.gstk:first-child{border-top:0}
   <p>차트 검토 순서를 정하는 참고 자료예요. 매수 추천이 아니고, 최종 판단은 차트를 직접 보고 하세요.</p>
   <p id="src"></p>
 </footer>
+<script src="my-sync.js"></script>
+<script src="my-push.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1033,22 +1040,83 @@ function candList(){const G=candGroups();
   return `${hint('관심 → 다음 순위 → 기준 미달 순이에요. 켠 것끼리 합쳐 정렬해요.','<b>관심</b>은 셋업이 있고 점수가 픽 다음인 종목, <b>다음 순위</b>는 지켜볼 종목(관심 밖으로 밀린 셋업 → 셋업은 없지만 추세 템플릿 6/8·RS 80 이상, 설명 줄이 없으면 오늘 셋업이 없는 종목), <b>기준 미달</b>은 셋업 모양은 있지만 1.3 기준에 걸려 매수 대상이 아닌 종목이에요.')}
   ${chips}<div class="tool">${sortBar()}${kleg()}</div>${ord==='score'?'':`<p class="snote">${ORD[ord]} 순 · 값이 없으면 맨 아래</p>`}
   ${L.length?`<div class="list cards">${sorted(L).map(({p})=>row(p)).join('')}</div>`:empty('보기에서 하나 이상 켜 주세요','')}`}
-/* ---------- 내 관종: 이 기기(localStorage)에만 저장. 매일 스캔의 snap/DATE.json(전 종목 종가·상태)으로 담은 뒤를 따라감 ---------- */
+/* ---------- 내 관종: 이 기기(localStorage)에 저장하고, 연동한 기기끼리는 서버로 맞춤 (my-sync.js, docs/specs/alerts.md). 매일 스캔의 snap/DATE.json(전 종목 종가·상태)으로 담은 뒤를 따라감 ---------- */
 const MST={P:'오늘 픽',W:'관심',N:'다음 순위',B:'1.3 기준 미달','':'목록 밖',L:'거래대금 부족'};
-const wlRead=()=>{try{const v=JSON.parse(localStorage.getItem('mywl')||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+const MYNAME=(()=>{const u=navigator.userAgent,app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  const os=/iPhone/.test(u)?'아이폰':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'아이패드':/Android/.test(u)?'안드로이드':'PC';
+  return os+' '+(app?'홈 화면 앱':/Edg/.test(u)?'엣지':/SamsungBrowser/.test(u)?'삼성 인터넷':/CriOS|Chrome/.test(u)?'크롬':/FxiOS|Firefox/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'브라우저')})();
+const MYSITE='https://screener-claude.pages.dev';
+const MYC=MySync.client({url:'https://screener-alert.screener-83c803.workers.dev',site:MYSITE,here:location.origin,name:MYNAME,fetch:(u,o)=>fetch(u,o),changed:myChanged,
+  store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}});
+const MYP=MyPush.client({nav:navigator,Notification:window.Notification,PushManager:window.PushManager,linked:()=>MYC.linked(),call:MYC.call,
+  home:navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}});
+const wlRead=()=>MySync.view(MYC.rows()).live;
 let WL=wlRead(),SN={},mord='added';
 const wlCount=()=>{const n=$('#n-mine');if(n)n.textContent=WL.length?' '+WL.length:''};
 /* 저장은 담고 뺄 때만, 그 직전에 다시 읽어서: 다른 창에서 담은 것을 옛 목록으로 덮어쓰지 않게 */
-const wlSave=()=>{try{localStorage.setItem('mywl',JSON.stringify(WL))}catch(e){}wlCount()};
+const wlSave=rows=>{MYC.save(rows);WL=MySync.view(rows).live;wlCount();mySoon()};
 addEventListener('storage',e=>{if(e.key==='mywl'||e.key===null){WL=wlRead();wlCount();if(R)render()}});
+let myT=0,myDev=null,myPu='',myErr='',myKey='';
 const inWL=c=>WL.some(w=>w.code===c);
 function star(p,st,d){const on=inWL(p.code);
   return `<button type="button" class="star${on?' on':''}" data-star="${p.code}"${d?` data-d="${d}"`:''} data-nm="${esc(p.name)}" data-px="${p.close}" data-st="${st}" aria-pressed="${on}" aria-label="${esc(p.name)} MY ${on?'빼기':'담기'}">${on?'★':'☆'}</button>`}
-function toggleStar(b){const c=b.dataset.star,was=inWL(c);WL=wlRead();
-  if(was)WL=WL.filter(w=>w.code!==c);
-  else if(!inWL(c))WL.push({code:c,name:b.dataset.nm,added:b.dataset.d||R.date,px:+b.dataset.px,st:b.dataset.st});
-  wlSave();const on=inWL(c);
-  document.querySelectorAll(`[data-star="${c}"]`).forEach(x=>{x.classList.toggle('on',on);x.textContent=on?'★':'☆';x.setAttribute('aria-pressed',on)})}
+function toggleStar(b){const c=b.dataset.star,was=inWL(c),rows=MYC.rows();WL=MySync.view(rows).live;
+  if(was)wlSave(MySync.remove(rows,c,DATES[0]||R.date,Date.now()));
+  else if(!inWL(c))wlSave(MySync.add(rows,{code:c,name:b.dataset.nm,added:b.dataset.d||R.date,px:+b.dataset.px,st:b.dataset.st},Date.now()));
+  starPaint()}
+function starPaint(){document.querySelectorAll('[data-star]').forEach(x=>{const on=inWL(x.dataset.star);if(x.classList.contains('on')===on)return;
+  x.classList.toggle('on',on);x.textContent=on?'★':'☆';x.setAttribute('aria-pressed',on)})}
+/* 맞추는 때: 담거나 뺀 뒤 1초, 앱을 열 때, 다시 화면으로 돌아올 때, 인터넷이 돌아올 때. 1초 안에 닫으면 닫히면서 보냄 */
+function mySoon(){clearTimeout(myT);myT=setTimeout(()=>{myT=0;MYC.sync()},1000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){myDev=null;MYC.sync()}else if(myT){clearTimeout(myT);myT=0;MYC.sync(true)}});
+addEventListener('online',()=>MYC.sync());setTimeout(()=>{MYC.sync();MYP.keep().catch(()=>{})},500);
+function myChanged(diff){if(!MYC.linked())myDev=null;if(diff){WL=wlRead();wlCount();starPaint()}if(!R||tab!=='mine')return;if(diff)render();else myPaint()}
+const MYSAY={key:'열쇠가 맞지 않아요.',wait:'여러 번 틀려서 잠시 막았어요. 10분쯤 뒤에 다시 해 주세요.',full:'연동한 기기가 너무 많아요. 안 쓰는 기기를 먼저 끊어 주세요.',off:'서버에 연동 열쇠가 아직 없어요.',site:'이 주소에서는 연동할 수 없어요. screener-claude.pages.dev 에서 해 주세요.',net:'서버에 연결하지 못했어요. 광고 차단 앱을 쓰면 잠깐 끄고 다시 해 주세요.'};
+function myBox(){if(MYC.away)return `<section class="sync" id="mybox"><b>기기 연동</b><p>여기는 옛 주소나 미리보기라 연동할 수 없어요. 새 주소에서 열어 주세요.</p>
+   ${WL.length?`<p>여기 담은 ${WL.length}종목은 저절로 안 넘어가요. 위의 <b>내보내기</b>로 복사해서, 새 주소의 MY 탭에서 <b>가져오기</b>에 붙여 넣으면 옮겨져요.</p>`:''}<a href="${MYSITE}/">새 주소로 열기</a></section>`;
+  if(!MYC.linked())return `<form class="sync" id="mybox"><b>기기 연동</b>
+   <p>${MYC.state.msg==='out'?'이 기기의 연동이 끊겼어요. 목록은 그대로 있어요.':'지금은 이 기기에만 저장돼요. 연동하면 사파리, 홈 화면 앱, PC가 같은 MY를 봐요.'}</p>
+   <input name="key" type="password" autocomplete="current-password" value="${esc(myKey)}" placeholder="연동 열쇠 (ALERT_KEY)" aria-label="연동 열쇠" required><button>연동하기</button><span class="err" role="alert">${myErr}</span></form>`;
+  const s=MYC.state.msg;
+  return `<section class="sync" id="mybox"><b>기기 연동</b><p>${s==='fail'?'지금은 서버에 못 닿았어요. 이 기기에 저장돼 있고, 다음에 다시 맞춰요.':s==='ok'?'연동한 기기와 같은 목록이에요.':'목록을 맞추는 중…'}</p>
+   ${myDev?`<ul>${myDev.map(d=>`<li><span>${esc(d.name)}${d.me?' <b>이 기기</b>':''}<small>마지막 접속 ${md(new Date(d.seen+324e5).toISOString().slice(0,10))}${d.push?' · 알림 켬':''}</small></span><button type="button" data-cut="${esc(d.id)}" data-nm="${esc(d.name)}" aria-label="${esc(d.name)} 연동 끊기">끊기</button></li>`).join('')}</ul>`:''}<span class="err" role="alert">${myErr}</span>${puBox()}${waBox()}</section>`}
+/* 폰 알림: 연동한 기기에서만. 켜는 버튼은 누른 순간에 허락을 물어야 해서 서명 열쇠를 미리 받아 둔다 (MYP.ready) */
+function puBox(){const w=MYP.where(),me=(myDev||[]).find(d=>d.me),ios=/iPhone|iPad/.test(navigator.userAgent);
+  const say={home:"알림은 홈 화면 앱에서만 돼요. 사파리 공유 버튼에서 '홈 화면에 추가'한 뒤, 그 아이콘으로 열어 주세요.",none:ios?'iOS 16.4 이상이어야 알림을 받을 수 있어요.':'이 브라우저는 알림을 받을 수 없어요.',
+    blocked:ios?'알림이 막혀 있어요. 아이폰 설정의 알림에서 국장 스캔을 켜 주세요.':'알림이 막혀 있어요. 브라우저의 사이트 설정에서 알림을 허용해 주세요.',
+    off:'이 기기로 알림을 받을 수 있어요.',on:'이 기기로 알림이 와요.'}[w];
+  const last=me&&me.last&&me.last!=='ok'?me.last==='gone'?'지난 알림이 못 갔어요. 앱을 껐다 켜면 다시 등록해요.':`지난 알림이 못 갔어요 (${esc(me.last)}).`:'';
+  return `<div class="pu"><b>폰 알림</b><p>${say}</p>${w==='off'?'<button type="button" id="puon">알림 켜기</button>':w==='on'?'<button type="button" id="putest">시험 알림 보내기</button><button type="button" class="sub" id="puoff">알림 끄기</button>':''}<span class="err" role="status">${myPu||last}</span></div>`}
+/* 가격 알림: 서버가 오늘 보는 자리와 닿은 기록 (docs/specs/alerts.md 6번) */
+let myW=null,waErr='';
+const WG=[['pick','오늘 픽'],['my','MY'],['break','오늘 돌파'],['near','뚫기 직전'],['hold','지지 중'],['slip','뚫었다 밀림'],['strong','강한 종목']];
+function waBox(){if(!myW)return'';const d=myW,g=d.groups,hit=(d.sent||[]).filter(x=>x.code!=='-'),hm=t=>new Date(t+324e5).toISOString().slice(11,16),n=new Set((d.watch||[]).map(x=>x.code)).size;
+  const part=d.asked&&d.got<d.asked,over=((d.more||{}).over||[]).length;
+  const say=!d.day?'':d.state==='ok'?`${md(d.day)} ${n}종목, ${d.watch.length}자리${d.quote?` · 현재가 ${hm(d.quote)}${part?` (${d.got}/${d.asked}종목)`:''}`:''}${over?` · ${over}종목은 너무 많아 못 봄`:''}`:`${md(d.day)} 쉼: ${{old:'어제 스캔이 없어요.',none:'가격 파일에 알림 가격이 아직 없어요. 다음 스캔부터 생겨요.',fail:'가격 파일을 못 받았어요.'}[d.state]||''}`;
+  const now=R.date===DATES[0],cnt=k=>k==='my'?WL.length:!now?null:k==='pick'?(R.picks||[]).length:k==='strong'?(R.strong||[]).length:(R.wide||[]).filter(x=>x.st===WG.find(z=>z[0]===k)[1]).length;
+  const row=([k,l])=>{const c=cnt(k);return `<li><span>${l}${c==null?'':` <small class="n">${c}종목</small>`}</span><button type="button" class="gsw" role="switch" aria-checked="${g[k]}" aria-label="${l} 알림" data-grp="${k}"><i></i></button></li>`};
+  return `<div class="pu"><b>가격 알림</b><p>평일 9:00~15:30에 켜 둔 묶음의 종목이 정한 가격에 닿으면 알려요.${say?`<br>${say}`:''}</p>
+   ${g?`<ul class="grp">${WG.slice(0,2).map(row).join('')}</ul><p>흐름은 30분에 한 번씩 모아서 알려요. 바로 받고 싶은 종목은 MY에 담으세요.</p><ul class="grp">${WG.slice(2).map(row).join('')}</ul>`:''}<span class="err" role="alert">${waErr}</span>
+   ${hit.length?`<details${hit.length<6?' open':''}><summary>닿은 자리 ${hit.length}개</summary><ul>${hit.map(x=>`<li><span>${esc(x.name)} ${esc(x.say)}<small>${hm(x.at)} · 그때 ${f(x.px)}원${x.wait?' · 모으는 중':x.rang?'':' · 안 울림'}</small></span></li>`).join('')}</ul></details>`:''}</div>`}
+/* 누르면 바로 바뀌어 보이고, 서버에 못 적으면 되돌린다. 감시는 다음 1분부터 따라온다 */
+async function waSet(k){const g=myW&&myW.groups;if(!g)return;const was=g[k];g[k]=!was;waErr='';myPaint();
+  try{const r=await MYC.call('PUT','/v1/groups',{[k]:!was});if(myW&&myW.groups)myW.groups[k]=r.groups[k]}catch(e){if(myW&&myW.groups)myW.groups[k]=was;waErr='바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'}if(tab==='mine')myPaint()}
+function waPaint(){const m=myW&&myW.more||{};document.querySelectorAll('[data-al]').forEach(x=>{const c=x.dataset.al;x.textContent=(m.none||[]).includes(c)?' · 알림 가격 없음':(m.over||[]).includes(c)?' · 종목이 너무 많아 알림은 안 봐요':''})}
+function puBind(q){const go=(id,f)=>{const b=q.querySelector(id);if(b)b.onclick=async()=>{b.disabled=true;myPu='';try{myPu=await f()||''}catch(e){myPu=e.status===503?'서버에 알림 준비가 아직 안 됐어요.':e.status?`알림을 켜지 못했어요 (${e.status}).`:'서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'}myDev=null;if(tab==='mine')myPaint()}};
+  if(MYP.where()==='off')MYP.ready().catch(()=>{});
+  go('#puon',async()=>{await MYP.on()});go('#puoff',async()=>{await MYP.off()});
+  q.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>waSet(b.dataset.grp));
+  go('#putest',async()=>{await MYP.test(8);return'8초 뒤에 보내요. 지금 앱을 닫고 화면을 잠가 보세요.'})}
+function myPaint(){const o=$('#mybox');if(!o)return;o.outerHTML=myBox();myBind()}
+async function myDevs(){try{[myDev,myW]=await Promise.all([MYC.devices(),MYC.call('GET','/v1/watch').catch(()=>null)]);const me=myDev.find(d=>d.me);if(me&&!me.push&&MYP.where()==='on')MYP.keep().catch(()=>{})}catch(e){if(e.status===401)return MYC.sync();return}if(tab==='mine')myPaint()}
+function myBind(){const q=$('#mybox');if(!q)return;waPaint();
+  if(MYC.away)return;
+  if(q.tagName!=='FORM'){puBind(q);if(!myDev&&MYC.state.msg!=='fail'){myDev=[];myDevs()}
+    q.querySelectorAll('[data-cut]').forEach(b=>b.onclick=async()=>{if(!confirm(`'${b.dataset.nm}' 연동을 끊을까요? 그 기기에 있는 목록은 지워지지 않아요.`))return;b.disabled=true;myErr='';
+      try{const me=(myDev||[]).find(d=>d.id===b.dataset.cut&&d.me);await MYC.unlink(b.dataset.cut);if(me)await MYP.off(true)}catch(e){myErr=MYSAY.net}myDev=null;myPaint()});return}
+  q.oninput=()=>{myKey=q.elements.key.value};
+  q.onsubmit=async e=>{e.preventDefault();const b=q.querySelector('button');b.disabled=true;b.textContent='연동하는 중…';const r=await MYC.link(myKey.trim());
+    myErr=MYSAY[r]||'';if(r==='ok'){myKey='';myDev=null}if(tab==='mine')myPaint()}}
 function snapNeed(){if(!WL.length)return[];const d0=WL.reduce((a,w)=>w.added<a?w.added:a,'9999');return DATES.filter(d=>d>=d0).slice(0,120)}
 function snapLoad(){const need=snapNeed().filter(d=>SN[d]===undefined);if(!need.length)return false;
   need.forEach(d=>{SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine'&&snapNeed().every(z=>SN[z]!==null))render()})});return true}
@@ -1078,7 +1146,7 @@ function mChart(w,pts){const M={};
    <circle cx="${xa}" cy="${ya}" r="2.6" fill="var(--ink)"/></svg>`}
 function mTrans(pts){const o=[];for(let i=1;i<pts.length;i++)if(pts[i].st==='P'&&pts[i-1].st!=='P')o.push(md(pts[i].d));return o}   // 담은 뒤 오늘 픽이 된 날
 function mineView(){const loading=snapLoad();histLoad();if(WL.some(w=>flowRow(w.code)))wbLoad();
-  if(!WL.length)return empty('아직 담은 종목이 없어요','맨 위 돋보기로 찾거나 목록에서, 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요. 이 기기에만 저장돼요.');
+  if(!WL.length)return empty('아직 담은 종목이 없어요','맨 위 돋보기로 찾거나 목록에서, 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요.')+myBox();
   const rows=WL.map(w=>{const pts=mSeries(w),now=pts[pts.length-1],r=(now.c/w.px-1)*100;
     const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100}});
   const so={added:(a,b)=>b.w.added.localeCompare(a.w.added),ret:(a,b)=>b.r-a.r,name:(a,b)=>a.w.name.localeCompare(b.w.name,'ko')}[mord];
@@ -1090,14 +1158,14 @@ function mineView(){const loading=snapLoad();histLoad();if(WL.some(w=>flowRow(w.
    <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span></div>
    ${x?`<div class="ws myl">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct((x.top/x.close-1)*100,1)})`}${x.st!=='오늘 돌파'&&x.sup?` · 지지 <b>${f(x.sup)}</b>`:''}</div>`:''}
    ${cd?`<div class="wc myc">${cd}</div>`:wd?`<div class="wide">${wd}</div>`:mChart(w,pts)}${HI||cd?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 저녁 7시쯤) 뒤부터 그려져요.'}</p>`}
-   <div class="hist">${md(w.added)} ${f(w.px)}원에 담음${wd&&!cd?' (점선)':''}${pts.length>1?` · ${pts.length-1}거래일 · 최고 ${pct(hi)} · 최저 ${pct(lo)}`:''}${tr.length?`<br><b>오늘 픽</b>에 오른 날 ${tr.slice(-3).join(', ')}`:''}</div></div>`}).join('')}</div>
+   <div class="hist">${md(w.added)} ${f(w.px)}원에 담음${wd&&!cd?' (점선)':''}${pts.length>1?` · ${pts.length-1}거래일 · 최고 ${pct(hi)} · 최저 ${pct(lo)}`:''}<span data-al="${w.code}"></span>${tr.length?`<br><b>오늘 픽</b>에 오른 날 ${tr.slice(-3).join(', ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
-  <p class="note">%는 담은 가격 대비예요. 이 기기에만 저장돼요 (폰·PC 따로). 기기를 바꾸기 전에 내보내기로 복사해 두세요. ★를 누르면 빠져요.</p>`}
-function bindMine(){
+  <p class="note">%는 담은 가격 대비예요. ${MYC.linked()||MYC.away?'':'기기를 바꾸기 전에 연동하거나 내보내기로 복사해 두세요. '}★를 누르면 빠져요.</p>${myBox()}`}
+function bindMine(){myBind();
   document.querySelectorAll('[data-mord]').forEach(b=>b.onclick=()=>{mord=b.dataset.mord;render()});
   const x=$('#wlx');if(x)x.onclick=async()=>{const s=JSON.stringify(WL);try{await navigator.clipboard.writeText(s);alert('MY '+WL.length+'종목을 복사했어요. 메모 등에 붙여 두세요.')}catch(e){prompt('아래 글을 복사해 두세요',s)}};
   const i=$('#wli');if(i)i.onclick=()=>{const s=prompt('내보내기로 복사한 글을 붙여 넣어 주세요 (지금 목록에 더해요)');if(!s)return;
-    try{const a=JSON.parse(s);if(!Array.isArray(a))throw 0;WL=wlRead();let n=0;a.forEach(w=>{if(w&&/^\w{6}$/.test(w.code)&&w.added&&+w.px>0&&!inWL(w.code)){WL.push({code:w.code,name:String(w.name||w.code),added:String(w.added),px:+w.px,st:String(w.st||'')});n++}});wlSave();render();alert(n+'종목을 더했어요')}catch(e){alert('형식이 맞지 않아요')}}}
+    try{const a=JSON.parse(s);if(!Array.isArray(a))throw 0;let rows=MYC.rows(),n=0;WL=MySync.view(rows).live;a.forEach(w=>{if(w&&/^\w{6}$/.test(w.code)&&w.added&&+w.px>0&&!inWL(w.code)){rows=MySync.add(rows,{code:w.code,name:String(w.name||w.code),added:String(w.added),px:+w.px,st:String(w.st||'')},Date.now());WL=MySync.view(rows).live;n++}});wlSave(rows);render();alert(n+'종목을 더했어요')}catch(e){alert('형식이 맞지 않아요')}}}
 /* 직전 스캔 대비 */
 function difChips(p,ks){const d=R.diff;const m=d&&d.marks&&d.marks[p.code];if(!m)return'';
   let t,c='';
