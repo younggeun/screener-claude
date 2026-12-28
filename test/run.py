@@ -1,24 +1,23 @@
-"""코드에 영문이 든 상장 종목 (0126Z0 등): 네이버 목록·일봉이 되는지."""
-import re
-
+"""영문 코드 종목이 있었다면 흐름에 들어오는지 (날마다의 값, 네이버 일봉)."""
 from screener import data as D
+from screener import wide as W
 
-old = D._is_common_stock
-seen = []
-D._is_common_stock = lambda c, n: seen.append((c, n)) or old(c, n)
 u = D.universe()
-print("## 지금 거르기 뒤", len(u), "본 것", len(seen))
-x = [(c, n) for c, n in seen if not c.isdigit()]
-bad = ("스팩", "SPAC", "리츠", "ETN", "인프라")
-print("## 영문 코드", len(x))
-ok = [(c, n) for c, n in x if re.fullmatch(r"[0-9A-Z]{5}0", c) and not any(b in n for b in bad)]
-print("## 들어올 것", len(ok), ok)
-print("## 빠질 것", [y for y in x if y not in ok][:60])
-fn = next(getattr(D, n) for n in ("daily", "ohlcv", "history", "bars") if hasattr(D, n)) if any(hasattr(D, n) for n in ("daily", "ohlcv", "history", "bars")) else None
-print("## 함수", [n for n in dir(D) if not n.startswith("__")])
-if fn:
-    for c in ("0126Z0", "0009K0"):
-        try:
-            d = fn(c); print("##", c, len(d), d.tail(1).to_dict("records"))
-        except Exception as e:
-            print("##", c, repr(e)[:200])
+x = u[~u.code.str.isdigit()]
+print("## 목록", len(u), "영문", len(x))
+for r in x.itertuples():
+    try:
+        d = D._ohlcv_naver(r.code, 300)
+    except TypeError:
+        d = D._ohlcv_naver(r.code)
+    except Exception as e:
+        print("## 실패", r.code, repr(e)[:80]); continue
+    tv = (d.close * d.volume).rolling(20).mean() / 1e8
+    f = W.flags(*(d[k].to_numpy(float) for k in ("high", "low", "close", "volume")))
+    f.index = d.index
+    big = tv >= (100 if r.market == "KOSPI" else 30)
+    on = f.on & big
+    if big.iloc[-1] or on.any() or r.code == "0126Z0":
+        print("##", r.code, r.name, r.market, len(d), "거래대금", round(tv.iloc[-1]), "| 흐름", [str(i)[5:10] for i in d.index[on]][-12:])
+    if r.code == "0126Z0":
+        print("## 최근", [(str(i)[5:10], int(a), int(b), round(t)) for i, a, b, t in zip(d.index[-45::3], d.low[-45::3], d.close[-45::3], tv[-45::3])], "조건", f.tail(3).to_dict("records"), float(d.high.iloc[f.p.iloc[-1]]), float(d.low.iloc[f.a.iloc[-1]]))
