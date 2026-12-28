@@ -1441,7 +1441,7 @@ function etfView(){const d=CUR,E=EF[d];if(E===undefined){EF[d]=null;j(`etf/${d}.
 /* ETF 창: 수익률, 돈의 흐름, 담긴 종목(흐름·픽 표시), 비슷한 ETF */
 function etfSheet(code){const E=EF[CUR],tm=ek==='tm',x=tm?E.t&&E.t.e.find(y=>y.code===code):E.R.find(y=>y.code===code);if(!x)return;DOPEN='etf';const cl=tm?E.t.log.filter(v=>v[1]===code):[];
   const st=L=>`<div class="dst">${L.map(([l,v,c])=>`<div><small>${l}</small><b class="${c}">${v}</b></div>`).join('')}</div>`,p=v=>v==null?'-':pct(v,1),mx=Math.max(1,...x.hold.map(h=>h[2]||0)),hw=x.hold.some(h=>h[2]);
-  const T=x.hold.map(h=>({c:h[0],n:h[1],w:h[2],t:/^\d{6}$/.test(h[0])?whereTags(h[0],'').replace(chip('흐름 밖'),''):'',s:SN[CUR]&&SN[CUR].c[h[0]]})),nt=T.filter(h=>h.t).length;
+  const T=x.hold.map(h=>({c:h[0],n:h[1],w:h[2],t:/^[0-9A-Z]{6}$/.test(h[0])?whereTags(h[0],'').replace(chip('흐름 밖'),''):'',s:SN[CUR]&&SN[CUR].c[h[0]]})),nt=T.filter(h=>h.t).length;
   const q=ea?'all':'rep',S=!tm&&x[q]?E.R.filter(y=>y[q]===x[q]&&y.code!==code).sort((a,b)=>b.value-a.value):[];
   sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${esc(x.name)}</div><div class="sub">${dots(x.code,'시총 '+big(x.mcap),x.ok===1?'오르는 중':x.ok===0?'추세 아님':'')}</div></div>
     <div class="r"><b>${f(x.close)}</b><br><span class="${updn(x.chg)}">${pct(x.chg)}</span></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>

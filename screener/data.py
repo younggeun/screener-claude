@@ -48,7 +48,7 @@ def _get(url: str, params: dict, tries: int = 3) -> requests.Response:
 
 # ---------- 종목 목록 ----------
 def _is_common_stock(code: str, name: str) -> bool:
-    if not re.fullmatch(r"\d{5}0", code):      # 우선주(끝자리 5,7 등) 제외
+    if not re.fullmatch(r"[0-9A-Z]{5}0", code):      # 우선주(끝자리 5,7,K 등) 제외. 새로 상장한 종목은 코드에 영문이 든다 (0126Z0)
         return False
     bad = ("스팩", "SPAC", "리츠", "ETN", "인프라")
     return not any(b in name for b in bad)
