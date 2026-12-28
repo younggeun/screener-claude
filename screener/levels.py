@@ -186,7 +186,7 @@ def alert_of(x: dict) -> dict | None:
     m = next((s for s in x.get("setups") or [] if s["setup"] == x.get("main_setup")), None)
     if not m:
         return None
-    label, price, d = "돌파선", None, m.get("detail") or {}
+    label, price, d = "피벗", None, m.get("detail") or {}
     if m["kind"] == "대기":
         return {"price": int(round(m["pivot"])), "dir": "up", "label": label}
     if m["kind"] == "돌파":

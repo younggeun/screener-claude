@@ -32,9 +32,9 @@ test("RFC 8291 부록 A 와 한 글자도 다르지 않다", async () => {
 });
 
 test("보낸 것을 폰이 풀면 원래 글이고, 보낼 때마다 다르게 잠근다", async () => {
-  const p = await phone(), note = new TextEncoder().encode("코스맥스 돌파선 361,000 넘음");
+  const p = await phone(), note = new TextEncoder().encode("코스맥스 피벗 361,000 넘음");
   const a = await encrypt(note, p.sub), b = await encrypt(note, p.sub);
-  assert.equal(await open(a, p), "코스맥스 돌파선 361,000 넘음");
+  assert.equal(await open(a, p), "코스맥스 피벗 361,000 넘음");
   assert.notEqual(b64(a), b64(b));
 });
 

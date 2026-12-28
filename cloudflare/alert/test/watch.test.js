@@ -13,8 +13,8 @@ const q = (c, more = {}) => ({ day: DAY, open: true, o: c, h: c, l: c, c, prev: 
 const stock = (name, close, more = {}) => ({ name, tier: "흐름", rank: 1, close, lines: [], ...more });
 const doc = (stocks, more = {}) => ({ version: 1, date: "2026-12-24", next_open: DAY, stocks, ...more });
 const PICKS = {
-  "192820": stock("코스맥스", 344000, { tier: "픽", rank: 1, alert: { price: 361000, dir: "up", label: "돌파선" } }),
-  "111111": stock("돌파주", 8500, { tier: "픽", rank: 2, alert: { price: 8220, dir: "down", label: "돌파선" } }),
+  "192820": stock("코스맥스", 344000, { tier: "픽", rank: 1, alert: { price: 361000, dir: "up", label: "피벗" } }),
+  "111111": stock("돌파주", 8500, { tier: "픽", rank: 2, alert: { price: 8220, dir: "down", label: "피벗" } }),
   "008930": stock("한미사이언스", 60000, { tier: "픽", rank: 3, alert: { price: 59040, dir: "down", label: "10일선" } }),
 };
 
@@ -28,7 +28,7 @@ function setup(file, more = {}) {
   return s;
 }
 
-test("픽 세 가지: 돌파선 넘음, 돌파선까지 내려옴, 이평선 닿음", async () => {
+test("픽 세 가지: 피벗 넘음, 피벗까지 내려옴, 이평선 닿음", async () => {
   const s = setup(doc(PICKS));
   s.quotes = { "192820": q(350000, { prev: 344000 }), "111111": q(8400, { prev: 8500 }), "008930": q(59500, { prev: 60000 }) };
   await s.go("09:00");
@@ -36,7 +36,7 @@ test("픽 세 가지: 돌파선 넘음, 돌파선까지 내려옴, 이평선 닿
   s.quotes = { "192820": q(361500, { prev: 344000, o: 350000, l: 350000 }), "111111": q(8210, { prev: 8500, o: 8400, h: 8400 }), "008930": q(59040, { prev: 60000, o: 59500, h: 59500 }) };
   await s.go("09:01");
   const by = (w) => s.sent.find((n) => n.title.startsWith(w));
-  assert.deepEqual(s.titles().sort(), ["돌파주 돌파선 8,220까지 내려옴", "코스맥스 돌파선 361,000 넘음", "한미사이언스 10일선 59,040 닿음"]);
+  assert.deepEqual(s.titles().sort(), ["돌파주 피벗 8,220까지 내려옴", "코스맥스 피벗 361,000 넘음", "한미사이언스 10일선 59,040 닿음"]);
   assert.equal(by("코스맥스").body, "지금 361,500 (+5.1%) · 오늘 픽");
   assert.equal(by("돌파주").body, "지금 8,210 (−3.4%) · 오늘 픽");
   assert.equal(by("코스맥스").url, "https://younggeun.github.io/Chart/stock/#192820");
@@ -105,8 +105,8 @@ test("픽이면서 MY: 다른 가격은 둘 다, 같은 가격은 한 번", asyn
   s.star("192820");
   s.quotes = { "192820": q(362000, { prev: 344000, o: 344000, l: 329000 }) };
   await s.go("09:00");
-  assert.deepEqual(s.titles().sort(), ["코스맥스 돌파선 361,000 넘음", "코스맥스 지지 330,000 닿음"]);
-  assert.ok(s.sent.find((n) => n.title.includes("돌파선")).body.endsWith("오늘 픽"));
+  assert.deepEqual(s.titles().sort(), ["코스맥스 지지 330,000 닿음", "코스맥스 피벗 361,000 넘음"]);
+  assert.ok(s.sent.find((n) => n.title.includes("피벗")).body.endsWith("오늘 픽"));
 });
 
 test("장중에 담으면 그때부터 보고, 이미 지나간 자리는 안 울린다. 빼면 안 본다", async () => {
@@ -144,7 +144,7 @@ test("실행 둘이 겹쳐도 한 번", async () => {
   assert.equal(s.sent.length, 1);
 });
 
-const many = (n, from = 0) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(200000 + from + i), stock("종목" + (from + i), 1000, { tier: "픽", rank: from + i, alert: { price: 1100, dir: "up", label: "돌파선" } })]));
+const many = (n, from = 0) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(200000 + from + i), stock("종목" + (from + i), 1000, { tier: "픽", rank: from + i, alert: { price: 1100, dir: "up", label: "피벗" } })]));
 
 test("같은 1분에 셋까지는 따로, 넷부터 하나로", async () => {
   for (const [n, want] of [[3, 3], [4, 1]]) {
@@ -152,7 +152,7 @@ test("같은 1분에 셋까지는 따로, 넷부터 하나로", async () => {
     s.quotes = Object.fromEntries(Object.keys(s.file.stocks).map((c) => [c, q(1110, { prev: 1000 })]));
     await s.go("09:00");
     assert.equal(s.sent.length, want);
-    if (n === 4) { assert.equal(s.sent[0].title, "4종목이 자리에 닿음"); assert.ok(s.sent[0].body.startsWith("종목0 돌파선 1,100 넘음\n")); }
+    if (n === 4) { assert.equal(s.sent[0].title, "4종목이 자리에 닿음"); assert.ok(s.sent[0].body.startsWith("종목0 피벗 1,100 넘음\n")); }
   }
 });
 
@@ -184,7 +184,7 @@ test("종가가 5% 넘게 다르면 그 종목은 뺀다", async () => {
   const s = setup(doc({ "192820": PICKS["192820"], "008930": PICKS["008930"] }));
   s.quotes = { "192820": q(362000, { prev: 344000 }), "008930": q(59000, { prev: 63100 }) };
   await s.go("09:00");
-  assert.deepEqual(s.titles(), ["코스맥스 돌파선 361,000 넘음"]);
+  assert.deepEqual(s.titles(), ["코스맥스 피벗 361,000 넘음"]);
 });
 
 test("어제 스캔이 없으면: 장이 열린 날만 한 번 말하고 쉰다. 파일이 제대로 오면 본다", async () => {
@@ -196,7 +196,7 @@ test("어제 스캔이 없으면: 장이 열린 날만 한 번 말하고 쉰다.
   assert.deepEqual(s.titles(), ["어제 스캔이 없어 알림을 쉬어요"]);
   s.quotes["111111"] = q(8400, { prev: 8500 }); s.file = doc(PICKS); await s.go("09:31");
   s.quotes["111111"] = q(8200, { prev: 8500 }); await s.go("09:32");
-  assert.ok(s.titles().includes("돌파주 돌파선 8,220까지 내려옴"));
+  assert.ok(s.titles().includes("돌파주 피벗 8,220까지 내려옴"));
 });
 
 test("알림 칸이 없는 옛 파일이면 조용히 쉰다", async () => {
@@ -213,7 +213,7 @@ test("가격 파일을 못 받으면 10분 뒤 한 번 말하고, 보던 중이�
   assert.deepEqual(s.titles(), ["가격 파일을 못 받아 알림을 쉬어요"]);
   const k = setup(doc(PICKS)); k.quotes = s.quotes; await k.go("09:00");
   k.file = new Error("x"); k.star("000001"); k.quotes["192820"] = q(362000, { prev: 344000 }); await k.go("09:30");
-  assert.deepEqual(k.titles(), ["코스맥스 돌파선 361,000 넘음"]);
+  assert.deepEqual(k.titles(), ["코스맥스 피벗 361,000 넘음"]);
 });
 
 test("현재가를 10분 넘게 못 받으면 한 번 말하고, 돌아오면 그사이 닿은 것까지 본다", async () => {
@@ -223,7 +223,7 @@ test("현재가를 10분 넘게 못 받으면 한 번 말하고, 돌아오면 �
   assert.deepEqual(s.titles(), ["현재가를 10분 넘게 못 받고 있어요"]);
   s.quotes = { "192820": q(359000, { prev: 344000, h: 362000 }) };
   const t = setup(doc(PICKS)); t.quotes = { "192820": q(350000, { prev: 344000 }) }; await t.go("09:00"); t.quotes = s.quotes; await t.go("09:20");
-  assert.deepEqual(t.titles(), ["코스맥스 돌파선 361,000 넘음"]);
+  assert.deepEqual(t.titles(), ["코스맥스 피벗 361,000 넘음"]);
 });
 
 test("장 밖, 주말, 장이 안 열린 날, 어제 시세에는 안 울린다", async () => {

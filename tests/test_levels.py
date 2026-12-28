@@ -275,10 +275,10 @@ def _pick(action, setups, close=10000.0, **k):
 def test_alert_wait_breakout_pullback():
     x = lambda name, kind, pivot, **d: {"setup": name, "kind": kind, "pivot": pivot, "stop": 1.0, "detail": d}
     a = L.alert_of
-    assert a(_pick("대기", [x("플래그 대기", "대기", 10400.0)])) == {"price": 10400, "dir": "up", "label": "돌파선"}
+    assert a(_pick("대기", [x("플래그 대기", "대기", 10400.0)])) == {"price": 10400, "dir": "up", "label": "피벗"}
     # 돌파: 진입가(종가)가 아니라 대표 셋업이 넘은 선. 다른 셋업의 선이 더 높아도 대표 것
     p = _pick("돌파", [x("VCP 돌파", "돌파", 9700.0), x("55일 신고가 돌파", "돌파", 9800.0)], breakout={"level": 9800})
-    assert a(p) == {"price": 9700, "dir": "down", "label": "돌파선"}
+    assert a(p) == {"price": 9700, "dir": "down", "label": "피벗"}
     for n, v in (("10일선", 9904), ("20일선", 9700)):
         assert a(_pick("눌림", [x(f"{n} 눌림 (EP 후)", "눌림", 10000.0, **{"이평선": n, "이평선 값": v})])) == {"price": v, "dir": "down", "label": n}
 
@@ -287,10 +287,10 @@ def test_alert_without_a_line():
     """EP 당일은 넘은 선이 없다(피벗 = 그날 종가). 다른 돌파 셋업이 있으면 그 선, 없으면 칸 자체가 없다."""
     ep = {"setup": "EP 당일", "kind": "돌파", "pivot": 10000.0, "stop": 1.0}
     assert L.alert_of(_pick("돌파", [ep], breakout=None)) is None
-    assert L.alert_of(_pick("돌파", [ep], breakout={"level": 9300})) == {"price": 9300, "dir": "down", "label": "돌파선"}
-    # 눌림 대기에서 넘어온 눌림: 이평선이 없으니 원래 돌파선. 그 선도 없거나 이미 깨졌으면 없음
+    assert L.alert_of(_pick("돌파", [ep], breakout={"level": 9300})) == {"price": 9300, "dir": "down", "label": "피벗"}
+    # 눌림 대기에서 넘어온 눌림: 이평선이 없으니 원래 피벗. 그 선도 없거나 이미 깨졌으면 없음
     z = {"setup": "눌림 진입 (VCP 돌파)", "kind": "눌림", "pivot": 10000.0, "stop": 1.0, "detail": {"눌림 대기 시작": "2026-12-20"}}
-    assert L.alert_of(_pick("눌림", [z | {"floor_level": 9800}])) == {"price": 9800, "dir": "down", "label": "돌파선"}
+    assert L.alert_of(_pick("눌림", [z | {"floor_level": 9800}])) == {"price": 9800, "dir": "down", "label": "피벗"}
     assert L.alert_of(_pick("눌림", [z | {"floor_level": None}])) is None
     assert L.alert_of(_pick("눌림", [z | {"floor_level": 10100}])) is None
     assert L.alert_of({"code": "000001", "close": 100}) is None

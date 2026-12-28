@@ -124,7 +124,7 @@ test("보는 가격은 연동한 기기만 볼 수 있다", async () => {
 test("1분마다 도는 것은 장중에만, 켠 기기가 있을 때만 바깥에 묻는다", async () => {
   const s = setup({ LEVELS: "https://levels.test/latest.json" }), a = await s.link("폰"), real = Date.now;
   const go = async (hm) => { Date.now = () => Date.parse(`2026-12-28T${hm}:00+09:00`); try { await worker.scheduled({}, s.env, {}); } finally { Date.now = real; } };
-  const file = { version: 1, date: "2026-12-24", next_open: "2026-12-28", stocks: { "192820": { name: "코스맥스", tier: "픽", rank: 1, close: 344000, lines: [], alert: { price: 361000, dir: "up", label: "돌파선" } } } };
+  const file = { version: 1, date: "2026-12-24", next_open: "2026-12-28", stocks: { "192820": { name: "코스맥스", tier: "픽", rank: 1, close: 344000, lines: [], alert: { price: 361000, dir: "up", label: "피벗" } } } };
   const naver = { itemCode: "192820", closePrice: "362,000", openPrice: "350,000", highPrice: "362,500", lowPrice: "349,000", compareToPreviousClosePrice: "18,000", fluctuationsRatio: "5.23", localTradedAt: "2026-12-28T09:00:10+09:00", marketStatus: "OPEN" };
   await withFetch(async (u) => (u.startsWith("https://levels.test") ? Response.json(file) : u.includes("naver") ? Response.json({ datas: [naver] }) : new Response("", { status: 201 })), async (sent) => {
     await go("09:00"); assert.equal(sent.length, 0);
@@ -134,7 +134,7 @@ test("1분마다 도는 것은 장중에만, 켠 기기가 있을 때만 바깥�
     await go("09:02"); assert.equal(sent.length, 4);
   });
   const w = (await s.call("GET", "/v1/watch", null, a.auth)).body;
-  assert.deepEqual([w.state, w.sent.map((x) => [x.say, x.px, x.rang])], ["ok", [["돌파선 361,000 넘음", 362000, true]]]);
+  assert.deepEqual([w.state, w.sent.map((x) => [x.say, x.px, x.rang])], ["ok", [["피벗 361,000 넘음", 362000, true]]]);
 });
 
 test("묶음은 연동한 기기만 바꾸고, 다른 기기에서도 같다", async () => {
@@ -150,7 +150,7 @@ test("가장 바쁜 1분에도 바깥 요청은 50번 안쪽이다 (무료 요�
   const s = setup({ LEVELS: "https://levels.test/latest.json" }), real = Date.now; let auth;
   for (let i = 0; i < 8; i++) { auth = (await s.link("기기" + i)).auth; await s.call("PUT", "/v1/push", sub(i), auth); }
   await s.call("PUT", "/v1/groups", { hold: true }, auth);
-  const p = (i) => ({ name: "픽" + i, tier: "픽", rank: i, close: 1000, lines: [], alert: { price: 1100, dir: "up", label: "돌파선" } }), w = (i) => ({ name: "흐" + i, tier: "흐름", rank: i, close: 1000, lines: [], flow: { state: "지지 중", top: 1100 } });
+  const p = (i) => ({ name: "픽" + i, tier: "픽", rank: i, close: 1000, lines: [], alert: { price: 1100, dir: "up", label: "피벗" } }), w = (i) => ({ name: "흐" + i, tier: "흐름", rank: i, close: 1000, lines: [], flow: { state: "지지 중", top: 1100 } });
   const stocks = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [String(100000 + i), i < 3 ? p(i) : w(i)]));
   const naver = (c) => ({ itemCode: c, closePrice: "1,110", openPrice: "1,000", highPrice: "1,110", lowPrice: "1,000", compareToPreviousClosePrice: "110", fluctuationsRatio: "11.00", localTradedAt: "2026-12-28T09:00:10+09:00", marketStatus: "OPEN" });
   await withFetch(async (u) => { if (u.startsWith("https://levels.test")) return Response.json({ version: 1, date: "2026-12-24", next_open: "2026-12-28", stocks }); if (!u.includes("naver")) return new Response("", { status: 201 }); const c = u.split("/").at(-1).split(","); return c.length > 1 ? new Response("", { status: 400 }) : Response.json({ datas: c.map(naver) }); }, async (sent) => {

@@ -73,7 +73,7 @@ test("가격 알림: 오늘 보는 자리와 닿은 기록, 쉬는 까닭, 가�
   const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } });
   assert.ok(!p.ctx.myBox().includes("가격 알림"));
   p.ctx.watch({ day: null }); assert.match(p.ctx.myBox(), /평일 9:00~15:30/);
-  const at = Date.parse("2026-12-28T09:12:00+09:00"), hit = { code: "192820", name: "<b>코스맥스", say: "돌파선 361,000 넘음", at, px: 361500, rang: true };
+  const at = Date.parse("2026-12-28T09:12:00+09:00"), hit = { code: "192820", name: "<b>코스맥스", say: "피벗 361,000 넘음", at, px: 361500, rang: true };
   p.ctx.watch({ day: "2026-12-28", state: "ok", quote: at, more: { none: ["000001"], over: ["000002"] }, watch: [{ code: "192820" }, { code: "192820" }, { code: "000660" }], sent: [hit, { ...hit, code: "000660", name: "나", rang: false }, { code: "-", say: "안내", at }] });
   const h = p.ctx.myBox();
   assert.match(h, /2종목, 3자리 · 현재가 09:12/); assert.match(h, /닿은 자리 2개/); assert.match(h, /09:12 · 그때 361,500원</); assert.match(h, /안 울림/);
