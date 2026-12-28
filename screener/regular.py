@@ -133,6 +133,17 @@ def fix(prices: dict[str, pd.DataFrame], session: pd.Timestamp, client, saved: d
     return out
 
 
+def refresh(codes: list[str], cache: Path, today: pd.Timestamp) -> tuple[int, int]:
+    """일봉 캐시를 어제까지로 새로 맞춘다 (지난 날 봉은 이제 안 바뀜). 그러면 저녁 스캔은 오늘 봉만 붙이면 된다.
+
+    어제 저녁에 받은 거래량은 애프터마켓이 끝나기 전 값이라, 다시 받지 않으면 그대로 남는다. → (맞춘 종목 수, 실패 수)"""
+    from . import data
+    prices, failed = data.load_all(codes, cache)         # days 를 안 주면 종목마다 최근 10봉을 받아 붙임
+    prices = {c: p for c, d in prices.items() if len(p := d[d.index < today])}
+    data.save_cache(prices, cache)
+    return len(prices), len(failed)
+
+
 def main(argv=None) -> int:
     import argparse
 
@@ -141,12 +152,18 @@ def main(argv=None) -> int:
     from . import data
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="regular/bars.json")
+    ap.add_argument("--refresh", metavar="CACHE", help="정규장 봉 대신 이 일봉 캐시를 어제까지로 새로 맞춤")
     a = ap.parse_args(argv)
     c, today = kis.get_client(), datetime.now(KST).date()
     if c.index_daily("KOSPI", 1).index[-1].date() != today:
         print(f"{today} 봉 없음 → 휴장일로 보고 건너뜀")
         return 0
-    j = snap(c, list(data.universe()["code"]))
+    codes = list(data.universe()["code"])
+    if a.refresh:
+        n, bad = refresh(codes, Path(a.refresh), pd.Timestamp(today))
+        print(f"[일봉] 어제까지 새로 맞춤 {n}종목 · 실패 {bad} · 출처 {dict(data.SERVED)}")
+        return 0
+    j = snap(c, codes)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(j, separators=(",", ":")))
     print(f"[정규장 봉] {j['at']} 저장 {len(j['bars'])}종목")

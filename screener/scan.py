@@ -415,7 +415,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     lap("종목 목록", f"{len(uni)}종목")
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
             for r in uni.itertuples()}
-    prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index)
+    prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index, moving=bool(client and bad))
     if failed:                                          # 한 번 더 시도
         retry, failed = data.load_all(failed, cache)
         prices.update(retry)

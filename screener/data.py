@@ -250,7 +250,8 @@ def _merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     return df.iloc[-(config.CANDLES + 20):]
 
 
-def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None) -> dict[str, pd.DataFrame]:
+def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None,
+                moving: bool = False) -> dict[str, pd.DataFrame]:
     """빠른 길: 캐시가 바로 전 거래일까지 있는 종목은 한투 멀티 시세(30종목/호출)로 오늘 봉만 붙인다.
 
     전일 종가가 캐시 마지막 종가와 0.1% 넘게 다르면(분할·권리락 등 수정주가 변경) 붙이지 않고
@@ -280,7 +281,7 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
             continue
         bar = pd.DataFrame([{k: float(r[k]) for k in ("open", "high", "low", "close", "volume")}], index=[today])
         out[c] = _merge(base, bar)
-    if not _quick_matches_daily(out, today):
+    if not _quick_matches_daily(out, today, moving):
         print("[quick] 멀티 시세가 종목별 일봉과 달라 쓰지 않음 → 종목별로 받음")
         return {}
     with _served_lock:
@@ -332,8 +333,11 @@ def krx_close_fix(prices: dict[str, pd.DataFrame], today: pd.Timestamp) -> int:
 QUICK_CHECK = 5   # 묶음으로 붙인 봉 중 몇 종목을 종목별 일봉과 대조할지
 
 
-def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp) -> bool:
-    """묶음 봉 몇 개를 종목별 일봉과 대조. 종가·고가·저가가 0.1% 넘게 다르면 묶음 전체를 버린다."""
+def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp, moving: bool = False) -> bool:
+    """묶음 봉 몇 개를 종목별 일봉과 대조. 종가·고가·저가가 0.1% 넘게 다르면 묶음 전체를 버린다.
+
+    moving: 애프터마켓 중이라 두 조회 사이에도 값이 움직일 때. 시가만 같으면 된다 (고·저·종은 regular.fix 가 정규장 값으로 바꾸고 다시 확인)."""
+    keys = ("open",) if moving else ("close", "high", "low")
     if not out:
         return True
     step = max(1, len(out) // QUICK_CHECK)
@@ -346,13 +350,14 @@ def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp) -> b
         if d.empty or d.index[-1] != today:
             return False
         q, r = out[c].iloc[-1], d.iloc[-1]
-        if any(abs(q[f] / r[f] - 1) > 0.001 for f in ("close", "high", "low")):
+        if any(abs(q[f] / r[f] - 1) > 0.001 for f in keys):
             print(f"[quick] 대조 불일치 {c}: 묶음 {q[['close', 'high', 'low']].tolist()} / 일봉 {r[['close', 'high', 'low']].tolist()}")
             return False
     return True
 
 
-def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None) -> tuple[dict[str, pd.DataFrame], list[str]]:
+def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None,
+             moving: bool = False) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """전 종목 일봉. 캐시가 어제까지 있으면 멀티 시세로 오늘 봉만(quick_today), 아니면 최근 10봉만 받아 붙인다.
 
     액면분할 등으로 캐시 마지막 봉과 새 데이터가 어긋나면 전체를 다시 받는다.
@@ -363,7 +368,7 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
         _kis_deadline = time.monotonic() + KIS_BUDGET_MIN * 60
     cache = load_cache(cache_path)
     print(f"[일봉] 캐시 {len(cache)}종목 · 대상 {len(codes)}종목", flush=True)
-    quick = quick_today(cache, codes, days)
+    quick = quick_today(cache, codes, days, moving)
 
     def job(code: str):
         if code in quick:

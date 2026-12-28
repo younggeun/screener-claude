@@ -126,3 +126,18 @@ def test_random_days_match_plain_range():
         hi, lo = d["high"].max(), d["low"].min()
         got = R.from_minutes(Client({"A": d}), "A", S.date(), max(hi, rng.integers(90, 120)), min(lo, rng.integers(80, 110)))
         assert got == (hi, lo, px[-1])
+
+
+def test_refresh_keeps_only_finished_days(tmp_path, monkeypatch):
+    from screener import data
+    old, y = bar(1, 2, 1, 2, S - pd.Timedelta(days=1)), S - pd.Timedelta(days=1)
+    f = tmp_path / "c.pkl.gz"
+    data.save_cache({"A": old}, f)
+
+    def fake(code, count=0):
+        d = pd.concat([old.assign(volume=[9.0, 70.0]), bar(5, 5, 5, 5).iloc[-1:]])      # 어제 거래량이 밤사이 늘어남 + 오늘 봉
+        return d
+    monkeypatch.setattr(data, "ohlcv", fake)
+    assert R.refresh(["A"], f, S) == (1, 0)
+    got = data.load_cache(f)["A"]
+    assert got.index[-1] == y and got["volume"].iloc[-1] == 70
