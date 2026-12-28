@@ -35,7 +35,7 @@ with ThreadPoolExecutor(4) as ex:
     got = dict(zip(jobs, ex.map(lambda j: k.investor_detail(j[0], datetime.strptime(str(j[1]), "%Y%m%d").date()), jobs)))
 F.W.mkdir(exist_ok=True)
 subprocess.run(["gh", "release", "download", F.TAG, "-D", str(F.W), "--repo", F.REPO], check=True)
-old = np.load(F.W / "flow11y.npz")
+old = dict(np.load(F.W / "flow11y.npz"))
 n0 = len(old["date"])
 new = F.W / "part-alpha.npz"
 F.pack(new, got)
