@@ -43,7 +43,7 @@ def run_one(until: str, full: dict, idx_full: dict, out: Path, cache: Path, a) -
     prices = {k: d[d.index <= cut] for k, d in full.items()}
     index = {m: d[d.index <= cut][["open", "high", "low", "close", "volume"]] for m, d in idx_full.items()}
     data.ohlcv = lambda s, n=300: index[s].iloc[-n:]
-    data.load_all = lambda codes, cache, days=None: ({c: prices[c] for c in codes if c in prices},
+    data.load_all = lambda codes, cache, days=None, **k: ({c: prices[c] for c in codes if c in prices},
                                                      [c for c in codes if c not in prices])
     r = scan.run(out, cache, force=True)
     print(f"=== {until} 재현 ({scan.C.STRATEGY_VERSION}): 날짜 {r['date']} · 스캔 {r['scanned']} · 셋업 {r['counts']} · 픽 {len(r['picks'])} · 관심 {len(r['watch'])}")
