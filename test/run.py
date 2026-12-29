@@ -1,42 +1,69 @@
-"""장중 스캔 맛보기 (새 일봉으로 다시): 지금 값으로 분위기만. 게시 없음, 픽·흐름·기록은 안 건드림. 결과는 test/out/intraday.json"""
-import json, subprocess, sys, time
-from datetime import datetime
+"""스캔 개선(claude/v2) 비교: 12/29 스캔을 지금 → 새것 → 지금 순으로. 같은 일봉·같은 정규장 봉. 게시·텔레그램 없음."""
+import gzip, json, os, pickle, shutil, subprocess, sys, time
 from pathlib import Path
-T0 = T = time.time()
-subprocess.run("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD", shell=True, check=True); sys.path.insert(0, "/tmp/m")
+PUB = "9bd205fd"; V = {"지금1": "origin/main", "새것": "origin/claude/v2", "지금2": "origin/main"}
+sh = lambda c, **k: subprocess.run(c, shell=True, **k)
+sh("git fetch -q origin main:refs/remotes/origin/main claude/v2:refs/remotes/origin/claude/v2 gh-pages", check=True)
+for t, r in V.items(): sh(f"git worktree add -q --detach /tmp/w{t} {r}", check=True)
+sys.path.insert(0, "/tmp/w새것")
 import pandas as pd
-from screener import config as C, data, movers, wide
-from screener.day import KST
-import kis
-lap = {}
-def step(n):
-    global T
-    lap[n] = round(time.time() - T, 1); T = time.time(); print("##", n, lap[n], flush=True)
-c = kis.get_client(); ix = {}
-for m in ("KOSPI", "KOSDAQ"):
-    d = c.index_daily(m, 3)["close"]; ix[m] = [round(float(d.iloc[-1]), 2), round((d.iloc[-1] / d.iloc[-2] - 1) * 100, 2)]; day = d.index[-1]; prev = d.index[-2]
-step("지수")
-old = data.load_cache(Path("cache/ohlcv-krx.pkl.gz")); last = max(d.index[-1] for d in old.values()); u = data.universe(); meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": r.mcap_eok} for r in u.itertuples()}
-step("일봉·종목 목록"); now = datetime.now(KST); q = c.multi_price([k for k in meta if k in old]); step("현재가")
-live = {}
-for k, r in q.items():
-    o = old.get(k)
-    if o is None or not r.get("volume") or None in (r["open"], r["high"], r["low"], r["close"], r["prev_close"]): continue
-    b = o[o.index < day]
-    if len(b) < C.MIN_CANDLES - 1 or (last == prev and (b.index[-1] != prev or abs(b["close"].iloc[-1] / r["prev_close"] - 1) >= .001)): continue
-    live[k] = pd.concat([b, pd.DataFrame([{z: float(r[z]) for z in ("open", "high", "low", "close", "volume")}], index=[day])])
-chg = {k: (q[k]["close"] / q[k]["prev_close"] - 1) * 100 for k in live}
-gm = json.loads(Path("cache/group_map.json").read_text()); gn = {k: gm["groups"].get(n, "") for k, n in gm["stocks"].items()}
-ds = f"{day:%Y-%m-%d}"; w, _, _, _ = wide.build(live, meta, ds, gn); mv = movers.build(live, meta, ds, gn)
-ud = {m: [sum(chg[k] > 0 for k in live if meta[k]["market"] == m), sum(chg[k] == 0 for k in live if meta[k]["market"] == m), sum(chg[k] < 0 for k in live if meta[k]["market"] == m)] for m in ix}
-by = {}
-for k in live:
-    if gn.get(k): by.setdefault(gn[k], []).append(k)
-sec = sorted(([g, len(ks), round(float(pd.Series([chg[k] for k in ks]).median()), 2), sum(chg[k] > 0 for k in ks)] for g, ks in by.items() if len(ks) >= 5), key=lambda x: -x[2])
-top = sorted(((k, float(q[k].get("value") or 0) or live[k]["close"].iloc[-1] * live[k]["volume"].iloc[-1]) for k in live), key=lambda x: -x[1])[:20]
-step("계산")
-brk = [[x["code"], x["name"], x["group"], x["close"], round(chg[x["code"]], 2), x["top"], x["new"]] for x in w if x["st"] == "오늘 돌파"]
-Path("test/out").mkdir(exist_ok=True)
-Path("test/out/intraday.json").write_text(json.dumps({"date": ds, "at": f"{now:%H:%M}", "cache_last": f"{last:%Y-%m-%d}", "prev": f"{prev:%Y-%m-%d}", "n": len(live), "index": ix, "updown": ud, "sectors": sec, "breaks": sorted(brk, key=lambda x: -x[4]), "near": sum(x["st"] == "뚫기 직전" for x in w), "slip": sum(x["st"] == "뚫었다 밀림" for x in w),
-    "movers": mv, "value": [[k, meta[k]["name"], round(live[k]["close"].iloc[-1]), round(chg[k], 2), round(v / 1e8)] for k, v in top], "secs": lap | {"합계": round(time.time() - T0, 1)}, "calls": c.calls}, ensure_ascii=False, indent=0, default=float))
-print("## 끝", round(time.time() - T0, 1), "초 · 종목", len(live), "· 캐시", last.date(), "전일", prev.date(), "· 상승/보합/하락", ud, "· 돌파", len(brk), "· 한투", c.calls, "거절", c.rate_hits)
+from screener import data
+px = pickle.load(gzip.open("cache/ohlcv-krx.pkl.gz")); day = max(d.index[-1] for d in px.values()); assert str(day.date()) == "2026-12-29", day
+Path("/tmp/bars.json").write_text(json.dumps({"date": str(day.date()), "bars": {k: d.iloc[-1][["open", "high", "low", "close"]].tolist() for k, d in px.items() if d.index[-1] == day}}))
+uni = list(data.universe()["code"]); miss = [c for c in uni if c not in px]; old = {k: d[d.index < day] for k, d in px.items()}; old = {k: d for k, d in old.items() if len(d)}
+print("## 준비: 봉 없는 종목", len(miss), "저장 봉", sum(d.index[-1] == day for d in px.values()), flush=True)
+W, LOG = {}, {}
+def go(t):
+    S, K = Path(f"/tmp/{t}/site"), Path(f"/tmp/{t}/cache"); S.mkdir(parents=True); sh(f"git archive {PUB}~1 | tar -x -C {S}", check=True); shutil.copytree("cache", K)
+    with gzip.open(K / "ohlcv-krx.pkl.gz", "wb", compresslevel=1) as f: pickle.dump(old, f)
+    if t == "새것": data.save_no_bars(K / "ohlcv-krx.pkl.gz", miss, day)          # 오후 저장 작업이 남기는 목록
+    env = {**os.environ, "PYTHONPATH": f"/tmp/w{t}", "SCREENER_REGULAR": "/tmp/bars.json"}; at = time.strftime("%H:%M:%S", time.gmtime(time.time() + 9 * 3600)); T = time.time()
+    def one(c, bg=False):
+        p = subprocess.Popen(c, shell=True, cwd=f"/tmp/w{t}", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return p if bg else (p.communicate()[0], p.returncode)
+    out, rc = one(f"python -u -m screener.scan --out {S} --cache {K}/ohlcv-krx.pkl.gz"); a = time.time() - T
+    for l in out.splitlines():
+        if any(x in l for x in ("[시간]", "[quick]", "[정규장 봉]", "Error", "[levels]")): print(f"## {t} {l[:190]}", flush=True)
+    b = one(f"timeout 240 python -m kis.calsnap --out {S}", True) if t == "새것" else None
+    for m in ("flowsnap", "sectorsnap", "histsnap") if b else ("flowsnap", "sectorsnap", "histsnap", "calsnap"):
+        t0 = time.time(); o, r = one(f"python -m kis.{m} --out {S}"); print(f"## {t} {m} {time.time()-t0:.0f}초 rc={r}", flush=True)
+    one(f"python -m tools.bo_stats --src {S} --json {S}/breakouts.json")
+    if b: b.communicate(); print(f"## {t} calsnap rc={b.returncode}", flush=True)
+    W[t] = {"시작": at, "rc": rc, "스캔": round(a), "전체": round(time.time() - T)}; print("##", t, W[t], flush=True)
+for t in V: go(t)
+def flat(x, p=""):
+    if isinstance(x, dict):
+        for k, v in x.items(): yield from flat(v, f"{p}/{k}")
+    elif isinstance(x, list):
+        yield f"{p}#", len(x)
+        for i, v in enumerate(x): yield from flat(v, f"{p}[{i}]")
+    else: yield p, x
+def diff(a, b):
+    A, B = Path(f"/tmp/{a}/site"), Path(f"/tmp/{b}/site"); r = {}
+    fa, fb = ({str(f.relative_to(d)) for f in d.rglob("*") if f.is_file()} for d in (A, B))
+    for f in sorted(fa ^ fb): r[f] = {"_": "한쪽에만 " + (a if f in fa else b)}
+    for f in sorted(fa & fb):
+        x, y = (A / f).read_bytes(), (B / f).read_bytes()
+        if x == y: continue
+        try: X, Y = dict(flat(json.loads(x))), dict(flat(json.loads(y)))
+        except Exception: r[f] = {"_": "내용 다름"}; continue
+        d = {k: [X.get(k), Y.get(k)] for k in X.keys() | Y.keys() if X.get(k) != Y.get(k)}
+        if d: r[f] = d
+    return r
+import re
+D, N, D2 = diff("지금1", "새것"), diff("지금1", "지금2"), diff("지금2", "새것"); kind = lambda k: re.sub(r"\[\d+\]", "[]", k)
+R = lambda t: json.loads(Path(f"/tmp/{t}/site/reports/2026-12-29.json").read_text()); J = {t: R(t) for t in V}; J["올린것"] = json.loads(sh(f"git show {PUB}:reports/2026-12-29.json", stdout=subprocess.PIPE).stdout)
+key = ("picks", "watch", "near", "below", "wide", "strong", "thin", "past", "going", "started"); lst = lambda j, k: [x["code"] for x in j.get(k) or []]
+print("## 목록(순서까지) 지금1과 같은가"); [print("##   ", t, {k: (lst(J[t], k) == lst(J["지금1"], k), len(lst(J[t], k))) for k in key}, J[t].get("scanned"), J[t].get("leaders")) for t in J]
+from collections import Counter
+def show(n, d):
+    print(f"## {n}: 다른 파일 {len(d)}")
+    g = Counter(); ex = {}
+    for f, v in d.items():
+        for k, z in v.items(): q = (re.sub(r"\d{6}|\d{4}-\d\d-\d\d", "*", f), kind(k)); g[q] += 1; ex.setdefault(q, (f, k, z))
+    for q, c in g.most_common(25): print("##   ", q, c, "예", str(ex[q])[:170])
+show("지금1 vs 새것", D); show("지금1 vs 지금2 (저절로 바뀐 것)", N); show("지금2 vs 새것", D2)
+only = {f: v for f in D if f not in N and f in D2 for v in [D[f]]}; show("새것만 다른 파일", only)
+kn, kd = ({(f, kind(k)) for f, v in d.items() for k in v} for d in (N, D)); only = [(f, k) for f, k in kd - kn if f in D2 and any(kind(z) == k for z in D2[f])]; print("## 새것만 다른 칸", len(only), only[:25])
+Path("test/out").mkdir(exist_ok=True); cut = lambda d: {f: dict(list(v.items())[:40]) for f, v in list(d.items())[:300]}
+Path("test/out/speed.json").write_text(json.dumps({"시간": W, "지금1-새것": cut(D), "지금1-지금2": cut(N), "지금2-새것": cut(D2)}, ensure_ascii=False, indent=0, default=str)); print("## 끝", W)
