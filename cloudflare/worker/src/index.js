@@ -1,6 +1,7 @@
 // 예약 실행: 10분마다 Render 깨우기, 평일 18:10 KST 야간 스캔 실행 요청 (19:10 예비),
 // 평일 15:40·15:50 KST 정규장 봉 저장 요청 (16:00부터 애프터마켓 가격이 섞임. 10분 예약 안에서 시각으로 고름).
-// GitHub 호출은 정해진 워크플로 두 개의 workflow_dispatch(POST) 뿐.
+// 평일 10:30·13:00·14:50 KST 장중 화면 요청 (이것도 10분 예약 안에서 고름).
+// GitHub 호출은 정해진 워크플로 세 개의 workflow_dispatch(POST) 뿐.
 
 async function ping(env) {
   const r = await fetch(env.RENDER_HEALTH, { cf: { cacheTtl: 0 } });
@@ -24,10 +25,12 @@ async function dispatch(env, workflow, inputs) {
   if (r.status !== 204) throw new Error(`dispatch ${workflow} ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-// 평일 15:40·15:50 KST (06:40·06:50 UTC)
-function snapTime(ms) {
+// 평일의 정해진 시각 (UTC, KST 는 +9시간)
+export const SNAP = ["6:40", "6:50"];            // 15:40·15:50 KST
+export const INTRADAY = ["1:30", "4:00", "5:50"]; // 10:30·13:00·14:50 KST
+export function at(ms, times) {
   const d = new Date(ms), w = d.getUTCDay();
-  return w >= 1 && w <= 5 && d.getUTCHours() === 6 && [40, 50].includes(d.getUTCMinutes());
+  return w >= 1 && w <= 5 && times.includes(`${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`);
 }
 
 export default {
@@ -38,6 +41,7 @@ export default {
       return;
     }
     ctx.waitUntil(ping(env));
-    if (snapTime(event.scheduledTime)) ctx.waitUntil(dispatch(env, env.GH_SNAP, {}));
+    if (at(event.scheduledTime, SNAP)) ctx.waitUntil(dispatch(env, env.GH_SNAP, {}));
+    if (at(event.scheduledTime, INTRADAY)) ctx.waitUntil(dispatch(env, env.GH_INTRADAY, {}));
   },
 };
