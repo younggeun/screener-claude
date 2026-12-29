@@ -7,3 +7,4 @@ for i in range(10):
     if g == w: break
     time.sleep(10)
 print("## site same as main:", g == w, w[:8]); print("## dates", json.loads(get("https://screener-claude.pages.dev/dates.json"))[:2], "levels", json.loads(get("https://screener-claude.pages.dev/levels/latest.json"))["date"])
+# 작은 차트 배포 확인
