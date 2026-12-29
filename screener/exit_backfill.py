@@ -1,6 +1,6 @@
 """돌파 장부의 모든 신호에 청산 규칙 비교 결과 붙이기.  python -m screener.exit_backfill --out site --bars 1400
 
-ledger/bf 의 신호마다 screener.exits.simulate 를 돌려 ledger/bx/DATE.csv.gz 를 쓴다 (이미 있는 날짜는 건너뜀).
+ledger/bf 의 신호 중 청산 결과가 없는 신호를 계산해 ledger/bx/DATE.csv.gz 를 채운다.
 일봉은 네이버 (한투 호출 없음). 60거래일이 아직 안 지난 신호는 야간 스캔(breakouts.live_run)이 나중에 채운다.
 """
 from __future__ import annotations
@@ -12,47 +12,42 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config as C, data, exits as X
-from .breakouts import read, write
+from . import data, exits as X
 
 
 def run(out: Path, bars: int, bars_cache: Path | None = None) -> dict:
     t0 = time.time()
     base = out / "ledger"
     todo = defaultdict(list)                       # code → [(date, setup, stop)]
-    for fp in sorted((base / "bf").glob("*.csv.gz")):
-        if (base / "bx" / fp.name).exists():
-            continue
-        for r in read(fp):
-            if r["stop"]:
-                todo[r["code"]].append((fp.name[:10], r["setup"], float(r["stop"])))
-    dates = {d for v in todo.values() for d, _, _ in v}
+    existing = {}
+    for d, saved, pending in X.pending_exits(base):
+        existing[d] = saved
+        for r in pending:
+            todo[r["code"]].append((d, r["setup"], float(r["stop"])))
 
     rows = defaultdict(list)
-    missing = defaultdict(int)
-    got = data.bars_bundle(bars_cache, list(todo), bars)
+    missing = set()
+    got = data.bars_bundle(bars_cache, list(todo), bars) if todo else {}
     for code in todo:
         df = got.get(code)
         if df is None or df.empty:
+            missing.update(d for d, _, _ in todo[code])
             continue
         P = X.Prep(df)
         for d, setup, stop in todo[code]:
             ts = pd.Timestamp(d)
             if ts not in df.index:
-                missing[d] += 1
+                missing.add(d)
                 continue
             res = X.simulate(P, df.index.get_loc(ts), stop)
             if res is None:
-                missing[d] += 1                # 아직 60거래일 안 지남
+                missing.add(d)
                 continue
             rows[d].append(X.row(d, code, setup, res))
     written = []
-    for d in sorted(dates):
-        if missing.get(d):
-            continue                               # 그날 신호 중 하나라도 결과가 안 났으면 나중에 한꺼번에
-        if rows.get(d):
-            write(base / "bx" / f"{d}.csv.gz", X.COLS, sorted(rows[d], key=lambda r: (r[1], r[2])))
-            written.append(d)
+    for d in sorted(existing.keys() - missing):
+        X.write_exits(base, d, existing[d] + rows[d])
+        written.append(d)
     info = {"dates": len(written), "rows": sum(len(rows[d]) for d in written), "pending_dates": len(missing),
             "range": [min(written, default=None), max(written, default=None)], "seconds": round(time.time() - t0)}
     print(f"[exit_backfill] {info}")
