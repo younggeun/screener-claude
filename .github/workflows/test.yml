@@ -26,6 +26,10 @@ jobs:
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
           PYTHONPATH: .
         run: python -u test/run.py
+      - name: 화면 미리보기 (test/run.py 가 site 를 만들었을 때만, 실제 주소 아님)
+        if: hashFiles('site/dates.json') != ''
+        uses: ./.github/actions/cf-pages
+        with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}", branch: claude-test }
       - if: always()
         uses: ./.github/actions/kis-token
         with: { mode: seal, secret: "${{ secrets.KIS_APP_SECRET }}" }
