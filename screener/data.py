@@ -14,6 +14,7 @@ from __future__ import annotations
 import gzip
 import os
 import pickle
+import json
 import re
 import threading
 import time
@@ -103,6 +104,7 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
 # ---------- 일봉 ----------
 SERVED: Counter = Counter()          # 출처별 일봉 응답 수 ("한투" / "네이버")
 _served_lock = threading.Lock()
+NO_BARS: set[str] = set()            # 한투·네이버 모두 일봉이 하나도 없다고 답한 종목 (오래 거래정지). 다시 물어도 같으니 재시도하지 않는다
 NAVER_CODES: set[str] = set()        # 이번 실행에서 네이버 일봉으로 받은 종목 (krx_close_fix 대상)
 
 
@@ -254,6 +256,23 @@ def _merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     return df.iloc[-(config.CANDLES + 20):]
 
 
+def _no_bars_file(cache_path: Path) -> Path:
+    return cache_path.with_name("no-bars.json")
+
+
+def save_no_bars(cache_path: Path, codes: list[str], day: pd.Timestamp) -> None:
+    """그날 오후(close-snap)에 일봉이 하나도 없던 종목. 그날 저녁 스캔만 건너뛴다."""
+    _no_bars_file(cache_path).write_text(json.dumps({"date": f"{day:%Y-%m-%d}", "codes": sorted(codes)}))
+
+
+def load_no_bars(cache_path: Path, day: pd.Timestamp) -> set[str]:
+    try:
+        j = json.loads(_no_bars_file(cache_path).read_text())
+        return set(j["codes"]) if j["date"] == f"{day:%Y-%m-%d}" else set()
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
 def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None,
                 moving: bool = False) -> dict[str, pd.DataFrame]:
     """빠른 길: 캐시가 바로 전 거래일까지 있는 종목은 한투 멀티 시세(30종목/호출)로 오늘 봉만 붙인다.
@@ -264,7 +283,7 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
     if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver" or os.environ.get("SCREENER_FRESH"):
         return {}
     today, prev = days[-1], days[-2]
-    want = [c for c in codes if (o := cache.get(c)) is not None and len(o) >= config.MIN_CANDLES
+    want = [c for c in codes if (o := cache.get(c)) is not None and len(o)    # 상장한 지 얼마 안 된 종목도
             and o.index[-1] in (prev, today)]
     if not want:
         print(f"[quick] 어제까지 있는 캐시 종목 없음 (기준 {prev.date()}) → 종목별로 받음", flush=True)
@@ -373,10 +392,13 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
     cache = load_cache(cache_path)
     print(f"[일봉] 캐시 {len(cache)}종목 · 대상 {len(codes)}종목", flush=True)
     quick = quick_today(cache, codes, days, moving)
+    NO_BARS.update(load_no_bars(cache_path, days[-1]) & set(codes) if days is not None and len(days) else ())
 
     def job(code: str):
         if code in quick:
             return code, quick[code], None
+        if days is not None and code in NO_BARS:
+            return code, None, None
         old = cache.get(code)
         try:
             if old is not None and len(old) >= config.MIN_CANDLES:
@@ -384,7 +406,9 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
                 overlap = old.index.intersection(new.index)
                 if len(overlap) and abs(old.loc[overlap[0], "close"] / new.loc[overlap[0], "close"] - 1) < 0.001:
                     return code, _merge(old, new), None
-            return code, ohlcv(code), None
+            df = ohlcv(code)
+            (NO_BARS.add if df.empty else NO_BARS.discard)(code)
+            return code, df, None
         except Exception as e:  # noqa: BLE001
             return code, None, str(e)
 
@@ -400,7 +424,7 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
 
 def save_cache(prices: dict[str, pd.DataFrame], cache_path: Path) -> None:
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(cache_path, "wb") as f:
+    with gzip.open(cache_path, "wb", compresslevel=1) as f:      # 기본 9단계는 12초, 1단계는 0.3초 (9MB → 10MB)
         pickle.dump(prices, f, protocol=pickle.HIGHEST_PROTOCOL)
 
 

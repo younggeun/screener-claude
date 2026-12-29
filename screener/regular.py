@@ -141,6 +141,7 @@ def refresh(codes: list[str], cache: Path, today: pd.Timestamp) -> tuple[int, in
     prices, failed = data.load_all(codes, cache)         # days 를 안 주면 종목마다 최근 10봉을 받아 붙임
     prices = {c: p for c, d in prices.items() if len(p := d[d.index < today])}
     data.save_cache(prices, cache)
+    data.save_no_bars(cache, [c for c in failed if c in data.NO_BARS], today)
     return len(prices), len(failed)
 
 
@@ -162,6 +163,11 @@ def main(argv=None) -> int:
     if a.refresh:
         n, bad = refresh(codes, Path(a.refresh), pd.Timestamp(today))
         print(f"[일봉] 어제까지 새로 맞춤 {n}종목 · 실패 {bad} · 출처 {dict(data.SERVED)}")
+        try:                                             # 일주일에 한 번 새로 받는 테마(50초쯤)를 저녁보다 먼저
+            from . import heat
+            print(f"[테마] {len(heat.load_themes(Path(a.refresh).with_name('theme_map.json'), heat.DAYS - 1))}개")
+        except Exception as e:  # noqa: BLE001
+            print(f"[테마] 건너뜀 (저녁 스캔이 받음): {e!r}")
         return 0
     j = snap(c, codes)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)

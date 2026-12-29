@@ -13,6 +13,7 @@ import random
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -276,13 +277,16 @@ class KisClient:
         """여러 종목 오늘 시세를 30개씩 묶어 조회 (관심종목 멀티 시세). 장 마감 뒤면 오늘 일봉과 같다.
         → {code: {open, high, low, close, volume, value, prev_close}}"""
         out = {}
-        for i in range(0, len(codes), 30):
-            chunk = codes[i:i + 30]
+
+        def ask(chunk):
             params = {}
             for n, c in enumerate(chunk, 1):
                 params[f"FID_COND_MRKT_DIV_CODE_{n}"] = "J"
                 params[f"FID_INPUT_ISCD_{n}"] = c
-            j, _ = self.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", params)
+            return self.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", params)[0]
+        with ThreadPoolExecutor(4) as ex:                # 초당 호출 수는 get 이 지킨다
+            got = list(ex.map(ask, [codes[i:i + 30] for i in range(0, len(codes), 30)]))
+        for j in got:
             for o in j.get("output") or []:
                 code = o.get("inter_shrn_iscd")
                 if code:

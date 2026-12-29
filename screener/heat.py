@@ -91,8 +91,8 @@ def fetch_themes() -> dict[str, list[str]]:
     return t
 
 
-def load_themes(path: Path) -> dict[str, list[str]]:
-    if path.exists() and time.time() - path.stat().st_mtime < DAYS * 86400:
+def load_themes(path: Path, days: float = DAYS) -> dict[str, list[str]]:
+    if path.exists() and time.time() - path.stat().st_mtime < days * 86400:
         return json.loads(path.read_text())
     try:
         t = fetch_themes()
@@ -259,12 +259,22 @@ def fetch_etf() -> list[dict]:
     return r.json()["result"]["etfItemList"]
 
 
+def etf_raw() -> tuple[list, list, dict, dict]:
+    """ETF 에 필요한 네이버 자료를 한 번에: (전체 목록, 타임폴리오, 담긴 종목, 일봉). 스캔이 먼저 시작해 두고 나중에 쓴다."""
+    items = fetch_etf()
+    codes = [x["itemcode"] for x in pick_etf(items)]
+    if not codes:
+        raise ValueError("빈 목록")
+    tm = pick_time(items)
+    return items, tm, *etf_detail(list(dict.fromkeys(codes + [x["itemcode"] for x in tm] + [bench(x) for x in tm])))
+
+
 def _save(p: Path, x: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")))
 
 
-def run(out: Path, cache: Path, date: str, live, meta: dict, groups: dict, today: str) -> None:
+def run(out: Path, cache: Path, date: str, live, meta: dict, groups: dict, today: str, raw=None) -> None:
     """셋 중 하나가 실패해도 나머지는 저장."""
     def step(name, fn):
         try:
@@ -287,12 +297,7 @@ def run(out: Path, cache: Path, date: str, live, meta: dict, groups: dict, today
     def c():
         if today != date:
             return "건너뜀 (지난 날짜)"
-        items = fetch_etf()
-        codes = [x["itemcode"] for x in pick_etf(items)]
-        if not codes:
-            raise ValueError("빈 목록")
-        tm = pick_time(items)
-        info, bars = etf_detail(list(dict.fromkeys(codes + [x["itemcode"] for x in tm] + [bench(x) for x in tm])))
+        items, _, info, bars = (raw or etf_raw)()
         e = etf(items, date, info, bars)
         try:
             e["t"] = timefolio(items, date, info, bars, prev_time(out / "etf", date))

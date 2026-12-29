@@ -413,12 +413,20 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         lap("종가 확인", str(close_check))
     uni = data.universe()
     lap("종목 목록", f"{len(uni)}종목")
+    from . import heat
+    etf_raw = heat.etf_raw                              # 네이버 ETF 자료(40초쯤)는 한투 일봉을 받는 동안 옆에서
+    if f"{session:%Y-%m-%d}" == f"{datetime.now(KST):%Y-%m-%d}":
+        ex = ThreadPoolExecutor(1)
+        etf_raw = ex.submit(heat.etf_raw).result
+        ex.shutdown(wait=False)
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
             for r in uni.itertuples()}
     prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index, moving=bool(client and bad))
-    if failed:                                          # 한 번 더 시도
-        retry, failed = data.load_all(failed, cache)
+    again = [c for c in failed if c not in data.NO_BARS]  # 한 번 더 시도. 일봉이 아예 없는 종목은 빼고
+    if again:
+        retry, bad2 = data.load_all(again, cache)
         prices.update(retry)
+        failed = [c for c in failed if c in data.NO_BARS or c in bad2]
     data.krx_close_fix(prices, session)                 # 네이버로 채운 종목도 오늘 봉은 KRX 15:30 종가로
     if client and bad:                                  # 오늘 봉에 애프터마켓 가격이 섞임 → 정규장 값으로 바꾸고 다시 확인
         got = regular.fix(prices, session, client, regular.load(REGULAR, session))
@@ -569,9 +577,9 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"[movers] 건너뜀: {e!r}")
     try:  # 업종 탭: 히트맵·테마·ETF (픽·흐름과 무관)
-        from . import groups as G2, heat
+        from . import groups as G2
         gm = G2.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
-        heat.run(out, cache.parent, report["date"], live, meta, {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, f"{datetime.now(KST):%Y-%m-%d}")
+        heat.run(out, cache.parent, report["date"], live, meta, {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, f"{datetime.now(KST):%Y-%m-%d}", etf_raw)
     except Exception as e:  # noqa: BLE001
         print(f"[heat] 건너뜀: {e!r}")
     write(out, report, charts)
