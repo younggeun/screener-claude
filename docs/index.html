@@ -1004,14 +1004,15 @@ function trLines(P,X,Y,w){const{v,k}=P,n=v.length-1,seg=(a,b)=>v.slice(a,b+1).ma
   ln=(a,b,c)=>b>a?`<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="${seg(a,b)}"/>`:'';
   if(k<0)return ln(0,n,v[n]<v[0]?'var(--dn)':'var(--line)');
   return ln(0,k,'var(--line)')+ln(k,n,'var(--up)')}
-function mini(c){const P=trPts(c,40);if(!P)return'';const v=P.v,n=v.length-1,lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>3+38*i/n,Y=x=>36-28*(x-lo)/sp;
+function mini(c,px){const P=trPts(c,40);if(!P)return'';if(px>0){P.v=[...P.v,+px]}const v=P.v,n=v.length-1,lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>3+38*i/n,Y=x=>36-28*(x-lo)/sp;
   return `<svg viewBox="0 0 44 44">${trLines(P,X,Y,2)}<circle cx="${X(n).toFixed(1)}" cy="${Y(v[n]).toFixed(1)}" r="2.6" fill="${P.k>=0?'var(--up)':v[n]<v[0]?'var(--dn)':'var(--line)'}"/></svg>`}
+/* mini 의 px: 장중 화면에서만 지금 가격을 오늘 점으로 끝에 붙임 */
 /* 오늘 픽 카드의 넓은 차트 60일. 빨간 구간 아래만 옅게 채운다 */
 function wide(c,add){const P=trPts(c,60);if(!P)return'';const v=P.v,n=v.length-1,W=320,H=84,lo=Math.min(...v),sp=Math.max(...v)-lo||1,X=i=>W*i/n,Y=x=>H-12-(H-22)*(x-lo)/sp;
   const a=P.k>=0&&P.k<n?`<polygon fill="url(#trg)" points="${X(P.k).toFixed(1)},${H} ${v.slice(P.k).map((x,i)=>X(P.k+i).toFixed(1)+','+Y(x).toFixed(1)).join(' ')} ${W},${H}"/>`:'';
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 60거래일 종가${add?', 점선은 담은 날':''}${P.k>=0?', 빨강은 추세가 이어지는 구간':''}">${a}${add&&P.d.includes(add)?`<line x1="${X(P.d.indexOf(add))}" x2="${X(P.d.indexOf(add))}" y1="0" y2="${H}" stroke="var(--faint)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`:''}${trLines(P,X,Y,2.2)}</svg><i style="top:${(Y(v[n])/H*100).toFixed(1)}%;background:${P.k>=0?'var(--up)':v[n]<v[0]?'var(--dn)':'var(--line)'}"></i>`}
-function av(nm,c,code){const m=code?mini(code):'';return `<div class="av ${c||''}${m?' mc':''}"${code?` data-mc="${code}"`:''} aria-hidden="true">${m||esc(String(nm||'?')[0])}</div>`}
-function miniFill(){document.querySelectorAll('.av[data-mc]:not(.mc)').forEach(a=>{const m=mini(a.dataset.mc);if(m){a.classList.add('mc');a.innerHTML=m}});
+function av(nm,c,code,px){const m=code?mini(code,px):'';return `<div class="av ${c||''}${m?' mc':''}"${code?` data-mc="${code}"${px?` data-px="${px}"`:''}`:''} aria-hidden="true">${m||esc(String(nm||'?')[0])}</div>`}
+function miniFill(){document.querySelectorAll('.av[data-mc]:not(.mc)').forEach(a=>{const m=mini(a.dataset.mc,a.dataset.px);if(m){a.classList.add('mc');a.innerHTML=m}});
   document.querySelectorAll('.wide[data-w]:empty').forEach(a=>{a.innerHTML=wide(a.dataset.w)});
   if(HI)setTimeout(()=>document.body.classList.remove('draw'),1300)}
 /* 종목 카드 공통: 숫자 칸 4개 · 살아 있는 추세 표시 */
@@ -1265,8 +1266,8 @@ const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',flow:'외�
 let IN=null,INt=0;
 const inOn=()=>IN&&CUR===DATES[0]&&IN.date>DATES[0]&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10);
 function inGet(){if(Date.now()-INt<3e5)return;INt=Date.now();j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&tab==='flow'&&inOn())render()}).catch(()=>{})}
-const inRow=(x,i,sub)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(x[1],'',x[0])}<div><div class="name" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}</div><div class="sub">${sub(x)}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></div>`;
-const inSlim=(x,i)=>`<div class="sl"><em>${i+1}</em><span class="sv">${av(x[1],'',x[0])}</span><span class="name sn" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}</span>${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}<small>${f(x[3])}</small><b class="${updn(x[4])}">${pct(x[4],1)}</b></div>`;
+const inRow=(x,i,sub)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(x[1],'',x[0],x[3])}<div><div class="name" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}</div><div class="sub">${sub(x)}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></div>`;
+const inSlim=(x,i)=>`<div class="sl"><em>${i+1}</em><span class="sv">${av(x[1],'',x[0],x[3])}</span><span class="name sn" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}</span>${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}<small>${f(x[3])}</small><b class="${updn(x[4])}">${pct(x[4],1)}</b></div>`;
 const inSec=(t,n,L,sub)=>`<h3 class="ih">${t}${n?`<small>${n}개</small>`:''}</h3>${L.length?`<div class="list rows">${L.slice(0,5).map((x,i)=>inRow(x,i,sub)).join('')}${L.length>5?`<details class="mo30 one"><summary>${L.length-5}개 더 보기</summary>${L.slice(5).map((x,i)=>inSlim(x,i+5)).join('')}<button type="button" class="ifold">접기</button></details>`:''}</div>`:'<p class="lead">지금은 없어요</p>'}`;
 function nowView(){histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>${L.map(x=>`<div><span>${esc(x[0])}</span><i class="${updn(x[1])}">${pct(x[1],1)}</i></div>`).join('')}</div>`;
   return `<p class="iw"><b>오늘 ${J.at} 기준</b> · 종가 아님, 마감까지 바뀔 수 있어요</p>
