@@ -8,6 +8,8 @@
 //   DELETE /v1/push                                               이 기기에 알림 끄기
 //   POST   /v1/push/test    {wait: 초}                            이 기기에 시험 알림
 //   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록, 켠 묶음
+//   GET    /v1/look                                 → {open, day, ago}   장중 화면을 지금 새로 받을 수 있나, 마지막으로 누른 지 몇 ms
+//   POST   /v1/look                                 → 위와 같음   새로 받기 (src/look.js)
 //   PUT    /v1/groups       {pick: true, …}          → {groups}    묶음 켜고 끄기
 // 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다, 저녁 스캔이 늦었는지는 18:50·19:50·20:50 에 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
 // 연동 말고는 모두 "Authorization: Bearer 기기id.기기열쇠". 열쇠·종목은 로그에 남기지 않는다.
@@ -16,6 +18,7 @@ import { dropDevice, linkDevice, listDevices, whoIs } from "./auth.js";
 import { dropPush, listening, pushKey, putPush, sendAll, testPush } from "./push.js";
 import { groups, putGroups } from "./groups.js";
 import { checkScan } from "./late.js";
+import { look, pressLook } from "./look.js";
 import { quote } from "./quotes/naver.js";
 import * as flow from "./sources/flow.js";
 import * as my from "./sources/my.js";
@@ -59,6 +62,8 @@ async function route(req, env, ctx) {
   if (at === "DELETE /v1/push") { await dropPush(env, me); return [200, { ok: true }]; }
   if (at === "POST /v1/push/test") { await testPush(env, me, await read(req), ctx); return [200, { ok: true }]; }
   if (at === "GET /v1/watch") return [200, { ...(await today(env)), groups: await groups(env) }];
+  if (at === "GET /v1/look") return [200, await look(env, now, parts(env).file)];
+  if (at === "POST /v1/look") return [200, await pressLook(env, now, parts(env).file)];
   if (at === "PUT /v1/groups") return [200, { groups: await putGroups(env, await read(req)) }];
   const gone = /^DELETE \/v1\/devices\/([0-9a-z]{1,20})$/.exec(at);
   if (gone) { await dropDevice(env, gone[1]); return [200, { ok: true }]; }
