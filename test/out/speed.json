@@ -1,2375 +1,37 @@
 {
 "시간": {
 "지금1": {
-"시작": "18:49:48",
+"시작": "19:10:48",
 "rc": 0,
-"스캔": 235,
-"전체": 347
+"스캔": 243,
+"전체": 370
 },
 "새것": {
-"시작": "18:55:35",
+"시작": "19:16:59",
 "rc": 0,
-"스캔": 108,
-"전체": 199
+"스캔": 106,
+"전체": 207
 },
 "지금2": {
-"시작": "18:58:55",
+"시작": "19:20:26",
 "rc": 0,
-"스캔": 237,
-"전체": 352
+"스캔": 241,
+"전체": 367
 }
 },
 "지금1-새것": {
 "data/hist.json": {
-"/made": [
-"2026-12-29T18:55:16+09:00",
-"2026-12-29T18:58:41+09:00"
-],
 "/global/COMP/volume[230]": [
 9086487600.0,
 8841204000.0
 ],
-"/global/FX@KRW/close[259]": [
-1330.6,
-1330.4
-],
-"/global/COMP/volume[31]": [
-9411928500.0,
-9565924400.0
-]
-},
-"flows/2026-12-29.json": {
-"/lists/foreign_sell_KOSPI[17]/volume": [
-78524.0,
-78527.0
-],
-"/lists/securities_sell_KOSDAQ[21]/price": [
-11540.0,
-11610.0
-],
-"/lists/pension_buy_KOSPI[27]/volume": [
-174291.0,
-174306.0
-],
-"/lists/inst_sell_KOSPI[8]/change_pct": [
--0.12,
--0.18
-],
-"/lists/invtrust_sell_KOSPI[9]/volume": [
-579277.0,
-579279.0
-],
-"/lists/inst_buy_KOSDAQ[29]/volume": [
-469978.0,
-470007.0
-],
-"/lists/invtrust_buy_KOSPI[2]/volume": [
-876587.0,
-876744.0
-],
-"/cum5/lists/securities_KOSPI[1]/close": [
-1154000.0,
-1153000.0
-],
-"/lists/invtrust_sell_KOSDAQ[19]/change_pct": [
-11.46,
-11.39
-],
-"/lists/inst_sell_KOSDAQ[4]/volume": [
-2726036.0,
-2727061.0
-],
-"/lists/pension_buy_KOSDAQ[21]/change_pct": [
-2.87,
-3.09
-],
-"/lists/securities_buy_KOSPI[9]/volume": [
-366885.0,
-366935.0
-],
-"/lists/inst_sell_KOSPI[27]/volume": [
-523827.0,
-524066.0
-],
-"/lists/inst_sell_KOSPI[6]/price": [
-71400.0,
-71500.0
-],
-"/lists/foreign_buy_KOSPI[20]/change_pct": [
-5.04,
-4.95
-],
-"/cum5/lists/inst_KOSDAQ[6]/close": [
-152700.0,
-152600.0
-],
-"/lists/invtrust_buy_KOSDAQ[10]/volume": [
-174476.0,
-174510.0
-],
-"/lists/inst_sell_KOSDAQ[27]/price": [
-33200.0,
-33150.0
-],
-"/lists/foreign_buy_KOSPI[6]/volume": [
-452336.0,
-452867.0
-],
-"/lists/invtrust_buy_KOSPI[26]/price": [
-177800.0,
-177700.0
-],
-"/lists/inst_sell_KOSDAQ[27]/volume": [
-208165.0,
-208259.0
-],
-"/lists/pension_sell_KOSDAQ[20]/volume": [
-208165.0,
-208259.0
-],
-"/lists/inst_sell_KOSPI[8]/price": [
-169800.0,
-169700.0
-],
-"/lists/foreign_sell_KOSDAQ[2]/volume": [
-834458.0,
-835059.0
-],
-"/lists/pension_sell_KOSPI[11]/volume": [
-523827.0,
-524066.0
-],
-"/lists/invtrust_buy_KOSPI[1]/volume": [
-2143494.0,
-2144118.0
-],
-"/lists/pension_buy_KOSPI[28]/change_pct": [
-1.26,
-1.44
-],
-"/lists/pension_buy_KOSDAQ[10]/change_pct": [
-14.03,
-14.72
-],
-"/lists/inst_buy_KOSDAQ[16]/volume": [
-461899.0,
-462254.0
-],
-"/lists/foreign_buy_KOSPI[12]/volume": [
-148742.0,
-148754.0
-],
-"/lists/foreign_buy_KOSDAQ[11]/volume": [
-435305.0,
-435753.0
-],
-"/lists/invtrust_sell_KOSDAQ[23]/price": [
-29850.0,
-29900.0
-],
-"/lists/securities_sell_KOSDAQ[10]/change_pct": [
--2.59,
--2.51
-],
-"/cum5/lists/inst_KOSPI[11]/close": [
-93100.0,
-92900.0
-],
-"/lists/invtrust_sell_KOSDAQ[1]/volume": [
-760856.0,
-760965.0
-],
-"/cum5/lists/inst_KOSDAQ[5]/close": [
-107400.0,
-107500.0
-],
-"/lists/inst_buy_KOSDAQ[19]/change_pct": [
-8.2,
-8.3
-],
-"/lists/invtrust_buy_KOSPI[12]/change_pct": [
-2.0,
-1.89
-],
-"/lists/securities_buy_KOSPI[13]/change_pct": [
-21.81,
-21.59
-],
-"/lists/securities_buy_KOSPI[12]/volume": [
-203386.0,
-203753.0
-]
-},
-"groups/2026-12-29.json": {
-"/groups[2]/stocks[0]/value_eok": [
-231.4,
-231.6
-],
-"/groups[36]/stocks[2]/value_eok": [
-335.4,
-335.5
-],
-"/groups[7]/stocks[8]/vol": [
-0.84,
-0.85
-],
-"/groups[9]/stocks[5]/value_eok": [
-651.6,
-651.9
-],
-"/groups[24]/stocks[7]/vol": [
-2.22,
-2.23
-],
-"/groups[1]/stocks[6]/value_eok": [
-192.2,
-192.3
-],
-"/groups[17]/stocks[7]/value_eok": [
-40.8,
-40.9
-],
-"/groups[6]/stocks[0]/value_eok": [
-425.9,
-426.0
-],
-"/groups[38]/stocks[3]/value_eok": [
-45.5,
-45.7
-],
-"/groups[2]/stocks[8]/vol": [
-0.73,
-0.74
-],
-"/groups[23]/stocks[3]/value_eok": [
-36.9,
-37.0
-],
-"/groups[0]/stocks[4]/value_eok": [
-1618.8,
-1619.4
-],
-"/groups[6]/stocks[9]/vol": [
-1.32,
-1.33
-],
-"/groups[22]/stocks[5]/value_eok": [
-632.2,
-632.6
-],
-"/groups[4]/stocks[7]/value_eok": [
-134.5,
-134.6
-],
-"/groups[24]/stocks[7]/value_eok": [
-1272.0,
-1273.7
-],
-"/groups[36]/stocks[3]/value_eok": [
-4123.9,
-4124.8
-],
-"/groups[13]/stocks[4]/vol": [
-3.81,
-3.82
-],
-"/groups[21]/stocks[7]/vol": [
-0.31,
-0.32
-],
-"/groups[35]/stocks[5]/value_eok": [
-132.0,
-132.1
-],
-"/groups[3]/stocks[4]/value_eok": [
-1542.7,
-1543.2
-],
-"/groups[20]/stocks[6]/value_eok": [
-46.7,
-46.8
-],
-"/groups[0]/stocks[1]/value_eok": [
-211.8,
-211.9
-],
-"/groups[7]/stocks[1]/value_eok": [
-233.7,
-233.8
-],
-"/groups[24]/stocks[3]/value_eok": [
-174.1,
-174.2
-],
-"/groups[41]/stocks[2]/value_eok": [
-42.8,
-42.9
-],
-"/groups[9]/stocks[2]/value_eok": [
-73.0,
-73.4
-],
-"/groups[22]/stocks[2]/value_eok": [
-24.2,
-24.3
-],
-"/groups[20]/stocks[1]/value_eok": [
-136.7,
-137.1
-],
-"/groups[19]/stocks[4]/value_eok": [
-666.7,
-669.3
-],
-"/groups[19]/stocks[1]/value_eok": [
-192.6,
-193.2
-],
-"/groups[26]/stocks[3]/value_eok": [
-129.5,
-129.6
-],
-"/groups[9]/stocks[9]/value_eok": [
-70.2,
-70.3
-],
-"/groups[43]/stocks[2]/value_eok": [
-33.1,
-33.8
-],
-"/groups[7]/stocks[6]/vol": [
-0.72,
-0.73
-],
-"/groups[6]/stocks[3]/value_eok": [
-88.5,
-88.6
-],
-"/groups[3]/stocks[6]/value_eok": [
-2253.0,
-2255.3
-],
-"/groups[26]/stocks[1]/vol": [
-3.7,
-3.71
-],
-"/groups[25]/stocks[0]/value_eok": [
-84.8,
-84.9
-],
-"/groups[25]/stocks[5]/value_eok": [
-121.7,
-121.8
-]
-},
-"ledger/bf/2026-12-29.csv.gz": {
-"_": "내용 다름"
-},
-"ledger/bo/2026-11-30.csv.gz": {
-"_": "내용 다름"
-},
-"ledger/f/2026-12-29.csv.gz": {
-"_": "내용 다름"
-},
-"mood/2026-12-29.json": {
-"/lists/pension[29]/chg": [
-5.5,
-5.3
-],
-"/lists/both[17]/px": [
-1464000,
-1463000
-],
-"/lists/invtrust[1]/chg": [
-18.3,
-18.4
-],
-"/lists/invtrust[9]/chg": [
-12.3,
-12.5
-],
-"/lists/both[25]/chg": [
-8.2,
-8.0
-],
-"/lists/both[24]/chg": [
--1.5,
--1.6
-],
-"/lists/pension[8]/chg": [
-12.8,
-12.7
-],
-"/lists/both[7]/px": [
-72900,
-72800
-],
-"/lists/foreign[17]/chg": [
--0.9,
--1.0
-],
-"/lists/pension[4]/px": [
-104300,
-104400
-],
-"/lists/pension[15]/chg": [
-5.5,
-5.7
-],
-"/lists/both[18]/chg": [
-1.5,
-1.6
-],
-"/lists/foreign[7]/chg": [
-5.6,
-5.3
-],
-"/lists/both[17]/chg": [
-7.3,
-7.2
-],
-"/lists/pension[15]/px": [
-27600,
-27650
-],
-"/lists/both[2]/px": [
-188400,
-188300
-],
-"/lists/foreign[23]/chg": [
-5.6,
-5.7
-],
-"/lists/foreign[18]/chg": [
--3.9,
--4.0
-],
-"/lists/pension[4]/chg": [
-10.7,
-10.8
-],
-"/market/KOSDAQ/w/securities/v[19]": [
-60234,
-60409
-],
-"/lists/invtrust[9]/px": [
-152000,
-152300
-],
-"/lists/invtrust[7]/chg": [
-10.1,
-10.3
-],
-"/lists/foreign[21]/chg": [
-3.6,
-3.5
-],
-"/lists/pension[10]/chg": [
-23.5,
-23.2
-],
-"/lists/pension[17]/px": [
-455000,
-454000
-],
-"/lists/invtrust[8]/px": [
-26900,
-26850
-],
-"/lists/foreign[17]/px": [
-80400,
-80300
-],
-"/lists/pension[25]/chg": [
--1.1,
--1.0
-],
-"/lists/both[23]/chg": [
--0.6,
--0.8
-],
-"/lists/pension[16]/px": [
-479500,
-479000
-],
-"/lists/foreign[6]/px": [
-20300,
-20350
-],
-"/lists/pension[25]/px": [
-310000,
-310500
-],
-"/lists/both[3]/chg": [
-8.4,
-8.5
-],
-"/lists/invtrust[20]/px": [
-26000,
-25900
-],
-"/market/KOSDAQ/w/indiv/v[19]": [
--186682,
--186670
-],
-"/lists/both[14]/px": [
-89100,
-89000
-],
-"/lists/foreign[23]/px": [
-17690,
-17700
-],
-"/lists/invtrust[19]/chg": [
-16.3,
-16.4
-],
-"/lists/both[24]/px": [
-30500,
-30450
-],
-"/lists/pension[11]/chg": [
-0.1,
-0.0
-]
-},
-"mood/series.json": {
-"/usdkrw/v[361]": [
-1330.6,
-1330.3
-]
-},
-"movers/2026-12-29.json": {
-"/val[0][6]": [
-87.2,
-87.3
-],
-"/val[18][6]": [
-3.8,
-3.9
-],
-"/high[9][5]": [
-88.5,
-88.6
-],
-"/val[1][5]": [
-189.3,
-189.4
-],
-"/up[15][5]": [
-1272.0,
-1273.7
-],
-"/val[8][5]": [
-2507.6,
-2507.8
-],
-"/up[0][5]": [
-2507.6,
-2507.8
-],
-"/up[19][5]": [
-77.9,
-78.0
-],
-"/up[4][5]": [
-1270.0,
-1272.1
-],
-"/up[11][5]": [
-3487.0,
-3491.6
-],
-"/val[11][5]": [
-249.4,
-249.5
-],
-"/up[8][5]": [
-1401.6,
-1403.8
-],
-"/val[14][5]": [
-1272.0,
-1273.7
-],
-"/up[13][5]": [
-323.1,
-323.2
-],
-"/val[6][5]": [
-76.8,
-76.9
-],
-"/high[7][5]": [
-211.8,
-211.9
-],
-"/up[7][5]": [
-425.9,
-426.0
-],
-"/val[0][5]": [
-283.8,
-284.0
-],
-"/val[17][5]": [
-425.9,
-426.0
-],
-"/high[3][5]": [
-2663.4,
-2664.0
-],
-"/up[10][5]": [
-732.1,
-732.3
-],
-"/high[4][5]": [
-11.1,
-11.3
-],
-"/up[14][5]": [
-437.5,
-438.5
-],
-"/val[5][5]": [
-1270.0,
-1272.1
-],
-"/val[10][5]": [
-2663.4,
-2664.0
-],
-"/low[3][5]": [
-13.5,
-13.6
-],
-"/val[7][5]": [
-3487.0,
-3491.6
-],
-"/val[18][5]": [
-439.6,
-440.1
-],
-"/val[15][5]": [
-100.5,
-100.6
-],
-"/val[12][5]": [
-666.7,
-669.3
-],
-"/val[19][5]": [
-331.7,
-332.2
-]
-},
-"reports/2026-12-29.charts.json": {
-"/236200/v[119]": [
-15686,
-15719
-],
-"/003490/v[119]": [
-1976967,
-1977111
-],
-"/437730/v[119]": [
-503287,
-503479
-],
-"/028050/v[119]": [
-1036089,
-1036275
-]
-},
-"reports/2026-12-29.json": {
-"/picks[0]/evidence/sections[6]/items[0]/value": [
-"일반서비스 · 2/18위 주도 · 지수 대비 1개월 +3.2%p · 지수 대비 3개월 +3.7%p",
-"일반서비스 · 4/21위 주도 · 지수 대비 1개월 +3.2%p · 지수 대비 3개월 +3.7%p"
-],
-"/near[5]/value_eok": [
-211.8,
-211.9
-],
-"/near[31]/value_eok": [
-123.6,
-123.7
-],
-"/picks[4]/sector/of": [
-18,
-21
-],
-"/near[17]/value_eok": [
-184.9,
-185.4
-],
-"/below[18]/value_eok": [
-335.4,
-335.5
-],
-"/near[48]/value_eok": [
-50.1,
-50.2
-],
-"/near[15]/value_eok": [
-88.5,
-88.6
-],
-"/near[38]/value_eok": [
-651.6,
-651.9
-],
-"/near[44]/value_eok": [
-110.9,
-111.0
-],
-"/seconds/total": [
-177,
-86
-],
-"/near[34]/value_eok": [
-396.4,
-396.9
-],
-"/near[36]/value_eok": [
-2253.0,
-2255.3
-],
-"/near[14]/value_eok": [
-161.8,
-162.0
-],
-"/near[29]/value_eok": [
-107.0,
-107.1
-],
-"/picks[0]/sector/of": [
-18,
-21
-],
-"/seconds/stages/종가 확인": [
-4.2,
-3.9
-],
-"/seconds/fetch": [
-151,
-61
-],
-"/seconds/stages/지수 일봉": [
-3.2,
-2.5
-],
-"/near[33]/value_eok": [
-174.1,
-174.2
-],
-"/near[47]/value_eok": [
-209.1,
-209.3
-],
-"/near[45]/value_eok": [
-274.9,
-275.2
-],
-"/below[4]/value_eok": [
-174.1,
-174.2
-],
-"/picks[4]/evidence/sections[6]/items[0]/value": [
-"운송장비·부품 · 1/18위 주도 · 지수 대비 1개월 +13.0%p · 지수 대비 3개월 +16.5%p",
-"운송장비·부품 · 2/21위 주도 · 지수 대비 1개월 +13.0%p · 지수 대비 3개월 +16.5%p"
-],
-"/wide[35]/value_eok": [
-553,
-554
-],
-"/picks[4]/value_eok": [
-403.6,
-403.8
-],
-"/below[36]/value_eok": [
-61.0,
-61.1
-],
-"/seconds/stages/종목 목록": [
-1.8,
-2.2
-],
-"/near[27]/value_eok": [
-313.9,
-314.9
-],
-"/below[10]/value_eok": [
-84.8,
-84.9
-],
-"/below[30]/value_eok": [
-437.5,
-438.5
-],
-"/seconds/stages/실적·수급 (네이버)": [
-3.3,
-2.7
-],
-"/below[12]/value_eok": [
-184.9,
-185.4
-],
-"/below[0]/value_eok": [
-88.5,
-88.6
-],
-"/near[12]/value_eok": [
-734.4,
-734.8
-],
-"/near[7]/value_eok": [
-1618.8,
-1619.4
-],
-"/near[11]/value_eok": [
-191.1,
-191.3
-],
-"/below[31]/value_eok": [
-71.6,
-71.7
-],
-"/near[10]/value_eok": [
-70.0,
-70.1
-],
-"/near[25]/value_eok": [
-125.1,
-125.2
-]
-},
-"sectors/2026-12-29.json": {
-"/markets/KOSDAQ/sectors[0]/r3m": [
-6.5,
-17.71
-],
-"/markets/KOSDAQ/sectors[16]/change_pct": [
-1.33,
-1.8
-],
-"/markets/KOSDAQ/sectors[19]/of": [
-null,
-21
-],
-"/markets/KOSDAQ/sectors[0]/r1w": [
-2.97,
-2.99
-],
-"/markets/KOSDAQ/sectors[5]/name": [
-"섬유·의류",
-"의료·정밀기기"
-],
-"/markets/KOSDAQ/sectors[12]/close": [
-7905.57,
-65.53
-],
-"/markets/KOSDAQ/sectors[8]/ma50_pct": [
-0.97,
-7.33
-],
-"/markets/KOSDAQ/sectors[17]/rel1m": [
--13.06,
--7.03
-],
-"/markets/KOSDAQ/sectors[11]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[19]/value_mil": [
-null,
-1553.0
-],
-"/markets/KOSDAQ/sectors[15]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[4]/name": [
-"전기·전자",
-"일반서비스"
-],
-"/markets/KOSDAQ/sectors[13]/rel3m": [
--13.92,
-3.84
-],
-"/markets/KOSDAQ/sectors[8]/close": [
-2861.8,
-1348.54
-],
-"/markets/KOSDAQ/sectors[6]/rel3m": [
-6.2,
--5.94
-],
-"/markets/KOSDAQ/sectors[3]/close": [
-1539.15,
-1173.4
-],
-"/markets/KOSDAQ/sectors[13]/rel1m": [
--4.93,
--3.76
-],
-"/markets/KOSDAQ/sectors[7]/ma50_pct": [
-1.59,
--1.42
-],
-"/markets/KOSDAQ/sectors[4]/rank_prev": [
-5,
-4
-],
-"/markets/KOSDAQ/sectors[0]/name": [
-"운송장비·부품",
-"IT 서비스"
-],
-"/markets/KOSDAQ/sectors[19]/tier": [
-null,
-"약세"
-],
-"/markets/KOSDAQ/sectors[7]/change_pct": [
--2.09,
--0.41
-],
-"/markets/KOSDAQ/sectors[7]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[8]/rank_prev": [
-15,
-5
-],
-"/markets/KOSDAQ/sectors[10]/close": [
-3731.21,
-2861.8
-],
-"/markets/KOSDAQ/sectors[18]/name": [
-null,
-"유통"
-],
-"/markets/KOSDAQ/sectors[20]/value_mil": [
-null,
-24965.0
-],
-"/markets/KOSDAQ/sectors[12]/r1m": [
-2.53,
-4.25
-],
-"/markets/KOSDAQ/sectors[19]/r1w": [
-null,
-0.41
-],
-"/markets/KOSDAQ/sectors[5]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[8]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[1]/change_pct": [
-4.92,
-2.46
-],
-"/markets/KOSDAQ/sectors[13]/tier": [
-"약세",
-"중립"
-],
-"/markets/KOSDAQ/sectors[1]/ma50_pct": [
-10.05,
-18.17
-],
-"/markets/KOSDAQ/sectors[3]/r1d": [
-3.6,
--0.5
-],
-"/markets/KOSDAQ/sectors[3]/r3m": [
--15.39,
-5.09
-],
-"/markets/KOSDAQ/sectors[20]/rank_prev": [
-null,
-14
-],
-"/markets/KOSDAQ/sectors[2]/rel3m": [
-3.68,
-1.01
-],
-"/markets/KOSDAQ/sectors[14]/rel1m": [
--7.03,
--4.57
-],
-"/markets/KOSDAQ/sectors[4]/r1w": [
--0.53,
-2.87
-]
-},
-"snap/detail.json": {
-"/c/373220[15]": [
-721.0,
-721.8
-],
-"/c/388050[15]": [
-26.3,
-26.4
-],
-"/c/054940[13]": [
-1.24,
-1.25
-],
-"/c/073490[15]": [
-123.6,
-123.7
-],
-"/c/086520[15]": [
-517.3,
-518.5
-],
-"/c/161580[15]": [
-19.3,
-19.4
-],
-"/c/138360[15]": [
-19.2,
-19.4
-],
-"/c/394800[15]": [
-99.1,
-99.2
-],
-"/c/330730[13]": [
-0.35,
-0.36
-],
-"/c/055550[15]": [
-486.4,
-486.5
-],
-"/c/109610[15]": [
-10.0,
-10.1
-],
-"/c/017900[13]": [
-0.21,
-0.22
-],
-"/c/053030[15]": [
-16.8,
-16.9
-],
-"/c/003280[13]": [
-1.42,
-1.45
-],
-"/c/003490[15]": [
-589.1,
-589.2
-],
-"/c/096530[15]": [
-45.9,
-46.0
-],
-"/c/094170[15]": [
-22.9,
-23.0
-],
-"/c/080580[15]": [
-35.6,
-35.7
-],
-"/c/465480[13]": [
-1.29,
-1.3
-],
-"/c/082740[15]": [
-116.6,
-116.7
-],
-"/c/131400[13]": [
-1.38,
-1.39
-],
-"/c/052790[15]": [
-2.0,
-2.1
-],
-"/c/004560[15]": [
-149.0,
-149.1
-],
-"/c/468530[15]": [
-514.3,
-514.5
-],
-"/c/327260[15]": [
-356.7,
-356.8
-],
-"/c/012860[13]": [
-0.37,
-0.38
-],
-"/c/031980[15]": [
-274.9,
-275.2
-],
-"/c/087010[15]": [
-323.1,
-323.2
-],
-"/c/034230[15]": [
-35.4,
-35.5
-],
-"/c/217330[15]": [
-1.9,
-2.0
-],
-"/c/336260[15]": [
-128.4,
-128.6
-],
-"/c/012450[15]": [
-1155.6,
-1155.8
-],
-"/c/402340[15]": [
-1870.5,
-1870.9
-],
-"/c/033790[15]": [
-62.7,
-62.8
-],
-"/c/304100[15]": [
-120.6,
-120.7
-],
-"/c/002840[13]": [
-0.55,
-0.56
-],
-"/c/011790[15]": [
-108.8,
-109.2
-],
-"/c/229640[15]": [
-632.2,
-632.6
-],
-"/c/298380[13]": [
-0.79,
-0.8
-],
-"/c/086040[13]": [
-51.3,
-51.34
-]
-}
-},
-"지금1-지금2": {
-"data/hist.json": {
-"/global/COMP/volume[132]": [
-17732168500.0,
-17507757200.0
-],
 "/made": [
-"2026-12-29T18:55:16+09:00",
-"2026-12-29T19:04:27+09:00"
-],
-"/global/COMP/volume[230]": [
-9086487600.0,
-8841204000.0
-],
-"/global/FX@KRW/close[259]": [
-1330.6,
-1330.3
-]
-},
-"flows/2026-12-29.json": {
-"/lists/foreign_sell_KOSPI[17]/volume": [
-78524.0,
-78529.0
-],
-"/lists/securities_sell_KOSDAQ[21]/price": [
-11540.0,
-11600.0
-],
-"/lists/pension_buy_KOSPI[27]/volume": [
-174291.0,
-174490.0
-],
-"/cum5/lists/pension_KOSPI[0]/close": [
-179900.0,
-180000.0
-],
-"/lists/invtrust_sell_KOSPI[9]/volume": [
-579277.0,
-579321.0
-],
-"/lists/foreign_buy_KOSDAQ[9]/price": [
-99700.0,
-99800.0
-],
-"/cum5/lists/foreign_KOSDAQ[9]/close": [
-104100.0,
-104200.0
-],
-"/lists/inst_buy_KOSDAQ[29]/volume": [
-469978.0,
-470272.0
-],
-"/lists/invtrust_buy_KOSPI[2]/volume": [
-876587.0,
-876837.0
-],
-"/cum5/lists/securities_KOSPI[1]/close": [
-1154000.0,
-1156000.0
-],
-"/lists/inst_sell_KOSDAQ[4]/volume": [
-2726036.0,
-2730981.0
-],
-"/lists/pension_buy_KOSDAQ[24]/change_pct": [
-1.68,
-1.87
-],
-"/lists/securities_buy_KOSPI[9]/volume": [
-366885.0,
-366987.0
-],
-"/lists/inst_sell_KOSPI[27]/volume": [
-523827.0,
-524597.0
-],
-"/lists/securities_buy_KOSDAQ[22]/price": [
-15400.0,
-15370.0
-],
-"/cum5/lists/securities_KOSPI[7]/close": [
-138400.0,
-138100.0
-],
-"/lists/inst_buy_KOSPI[24]/price": [
-778000.0,
-777000.0
-],
-"/cum5/lists/inst_KOSDAQ[6]/close": [
-152700.0,
-152800.0
-],
-"/lists/invtrust_buy_KOSDAQ[10]/volume": [
-174476.0,
-174610.0
-],
-"/lists/inst_sell_KOSDAQ[27]/price": [
-33200.0,
-33150.0
-],
-"/lists/invtrust_sell_KOSDAQ[24]/change_pct": [
-0.62,
-0.5
-],
-"/lists/foreign_buy_KOSPI[6]/volume": [
-452336.0,
-453169.0
-],
-"/lists/invtrust_buy_KOSPI[26]/price": [
-177800.0,
-177600.0
-],
-"/lists/invtrust_sell_KOSPI[15]/volume": [
-38483.0,
-38516.0
-],
-"/lists/inst_sell_KOSDAQ[27]/volume": [
-208165.0,
-209591.0
-],
-"/cum5/lists/invtrust_KOSPI[7]/close": [
-150300.0,
-150400.0
-],
-"/lists/pension_sell_KOSDAQ[20]/volume": [
-208165.0,
-209591.0
-],
-"/lists/foreign_sell_KOSDAQ[2]/volume": [
-834458.0,
-836190.0
-],
-"/lists/invtrust_sell_KOSDAQ[18]/change_pct": [
-2.86,
-3.01
-],
-"/lists/pension_sell_KOSPI[11]/volume": [
-523827.0,
-524597.0
-],
-"/lists/pension_buy_KOSDAQ[15]/change_pct": [
-22.85,
-23.05
-],
-"/lists/invtrust_buy_KOSPI[0]/change_pct": [
-0.67,
-0.73
-],
-"/lists/invtrust_buy_KOSPI[1]/volume": [
-2143494.0,
-2145994.0
-],
-"/cum5/lists/invtrust_KOSPI[18]/close": [
-778000.0,
-777000.0
-],
-"/lists/pension_buy_KOSPI[28]/change_pct": [
-1.26,
-1.44
-],
-"/lists/pension_buy_KOSDAQ[10]/change_pct": [
-14.03,
-14.62
-],
-"/lists/foreign_sell_KOSPI[25]/volume": [
-100134.0,
-100159.0
-],
-"/lists/foreign_sell_KOSDAQ[19]/price": [
-70800.0,
-71000.0
-],
-"/lists/invtrust_sell_KOSPI[5]/change_pct": [
--3.2,
--3.11
-],
-"/lists/inst_buy_KOSDAQ[16]/volume": [
-461899.0,
-462565.0
-]
-},
-"groups/2026-12-29.json": {
-"/groups[2]/stocks[0]/value_eok": [
-231.4,
-231.7
-],
-"/groups[36]/stocks[2]/value_eok": [
-335.4,
-335.6
-],
-"/groups[7]/stocks[8]/vol": [
-0.84,
-0.85
-],
-"/groups[21]/stocks[7]/value_eok": [
-25.0,
-25.1
-],
-"/groups[28]/stocks[2]/value_eok": [
-145.8,
-145.9
-],
-"/groups[9]/stocks[5]/value_eok": [
-651.6,
-652.1
-],
-"/groups[27]/stocks[3]/value_eok": [
-39.9,
-40.0
-],
-"/groups[43]/stocks[8]/value_eok": [
-14.7,
-14.8
-],
-"/groups[25]/stocks[9]/value_eok": [
-50.9,
-51.0
-],
-"/groups[24]/stocks[7]/vol": [
-2.22,
-2.23
-],
-"/groups[1]/stocks[6]/value_eok": [
-192.2,
-192.3
-],
-"/groups[17]/stocks[7]/value_eok": [
-40.8,
-40.9
-],
-"/groups[6]/stocks[0]/value_eok": [
-425.9,
-426.2
-],
-"/groups[38]/stocks[3]/value_eok": [
-45.5,
-45.7
-],
-"/groups[26]/stocks[6]/value_eok": [
-133.6,
-134.2
-],
-"/groups[2]/stocks[8]/vol": [
-0.73,
-0.74
-],
-"/groups[23]/stocks[3]/value_eok": [
-36.9,
-37.1
-],
-"/groups[0]/stocks[4]/value_eok": [
-1618.8,
-1619.6
-],
-"/groups[16]/stocks[4]/vol": [
-2.77,
-2.78
-],
-"/groups[6]/stocks[9]/vol": [
-1.32,
-1.33
-],
-"/groups[22]/stocks[5]/value_eok": [
-632.2,
-632.7
-],
-"/groups[4]/stocks[7]/value_eok": [
-134.5,
-134.9
-],
-"/groups[24]/stocks[7]/value_eok": [
-1272.0,
-1274.0
-],
-"/groups[36]/stocks[3]/value_eok": [
-4123.9,
-4125.2
-],
-"/groups[13]/stocks[4]/vol": [
-3.81,
-3.82
-],
-"/groups[21]/stocks[7]/vol": [
-0.31,
-0.32
-],
-"/groups[35]/stocks[5]/value_eok": [
-132.0,
-132.1
-],
-"/groups[10]/stocks[0]/value_eok": [
-40.6,
-40.7
-],
-"/groups[3]/stocks[4]/value_eok": [
-1542.7,
-1544.1
-],
-"/groups[1]/stocks[9]/vol": [
-0.64,
-0.65
-],
-"/groups[27]/stocks[1]/value_eok": [
-244.0,
-244.1
-],
-"/groups[22]/stocks[3]/value_eok": [
-130.2,
-130.3
-],
-"/groups[20]/stocks[6]/value_eok": [
-46.7,
-46.8
-],
-"/groups[0]/stocks[1]/value_eok": [
-211.8,
-212.0
-],
-"/groups[7]/stocks[1]/value_eok": [
-233.7,
-233.8
-],
-"/groups[25]/stocks[4]/value_eok": [
-30.5,
-30.6
-],
-"/groups[24]/stocks[3]/value_eok": [
-174.1,
-174.3
-],
-"/groups[41]/stocks[2]/value_eok": [
-42.8,
-43.0
-],
-"/groups[34]/stocks[2]/value_eok": [
-9.3,
-9.4
-],
-"/groups[9]/stocks[2]/value_eok": [
-73.0,
-73.7
-]
-},
-"ledger/bf/2026-12-29.csv.gz": {
-"_": "내용 다름"
-},
-"ledger/bo/2026-11-30.csv.gz": {
-"_": "내용 다름"
-},
-"ledger/f/2026-12-29.csv.gz": {
-"_": "내용 다름"
-},
-"mood/2026-12-29.json": {
-"/lists/pension[29]/chg": [
-5.5,
-5.3
-],
-"/lists/foreign[24]/px": [
-48850,
-48800
-],
-"/lists/both[20]/px": [
-47600,
-47500
-],
-"/lists/both[17]/px": [
-1464000,
-1463000
-],
-"/lists/invtrust[1]/chg": [
-18.3,
-18.4
-],
-"/lists/foreign[22]/px": [
-75100,
-75000
-],
-"/lists/pension[5]/px": [
-78500,
-78600
-],
-"/lists/invtrust[12]/chg": [
-1.9,
-1.7
-],
-"/lists/both[25]/chg": [
-8.2,
-7.9
-],
-"/lists/both[20]/chg": [
-13.2,
-13.0
-],
-"/lists/pension[13]/px": [
-79100,
-79200
-],
-"/lists/both[9]/px": [
-778000,
-777000
-],
-"/lists/pension[18]/chg": [
-6.5,
-6.4
-],
-"/lists/both[24]/chg": [
--1.5,
--1.3
-],
-"/lists/pension[8]/chg": [
-12.8,
-12.7
-],
-"/lists/pension[13]/chg": [
-20.6,
-20.7
-],
-"/lists/invtrust[18]/px": [
-356000,
-355500
-],
-"/lists/both[2]/chg": [
-3.3,
-3.5
-],
-"/lists/pension[20]/px": [
-44950,
-45000
-],
-"/lists/both[5]/px": [
-55800,
-55700
-],
-"/lists/pension[27]/chg": [
--28.4,
--28.3
-],
-"/lists/both[7]/px": [
-72900,
-72800
-],
-"/lists/pension[28]/px": [
-179900,
-180000
-],
-"/lists/both[1]/chg": [
-4.3,
-4.4
-],
-"/lists/invtrust[13]/chg": [
-14.3,
-14.1
-],
-"/lists/pension[15]/chg": [
-5.5,
-5.4
-],
-"/lists/both[18]/chg": [
-1.5,
-1.4
-],
-"/lists/foreign[7]/chg": [
-5.6,
-5.2
-],
-"/lists/both[17]/chg": [
-7.3,
-7.2
-],
-"/lists/foreign[20]/px": [
-23700,
-23650
-],
-"/lists/pension[15]/px": [
-27600,
-27550
-],
-"/lists/both[2]/px": [
-188400,
-188600
-],
-"/lists/pension[7]/px": [
-114900,
-114700
-],
-"/lists/both[9]/chg": [
-11.3,
-11.2
-],
-"/lists/pension[27]/px": [
-28300,
-28350
-],
-"/lists/both[26]/px": [
-33400,
-33450
-],
-"/lists/pension[5]/chg": [
-23.0,
-23.2
-],
-"/market/KOSDAQ/w/securities/v[19]": [
-60234,
-60544
-],
-"/lists/foreign[21]/chg": [
-3.6,
-3.5
-],
-"/lists/foreign[11]/chg": [
-10.5,
-10.2
-]
-},
-"mood/series.json": {
-"/usdkrw/v[361]": [
-1330.6,
-1330.3
-]
-},
-"movers/2026-12-29.json": {
-"/val[0][6]": [
-87.2,
-87.3
-],
-"/up[12][6]": [
-3.0,
-3.1
-],
-"/val[18][6]": [
-3.8,
-3.9
-],
-"/high[9][5]": [
-88.5,
-88.6
-],
-"/val[1][5]": [
-189.3,
-189.4
-],
-"/up[16][5]": [
-88.5,
-88.6
-],
-"/up[15][5]": [
-1272.0,
-1274.0
-],
-"/val[8][5]": [
-2507.6,
-2507.9
-],
-"/up[0][5]": [
-2507.6,
-2507.9
-],
-"/up[19][5]": [
-77.9,
-78.1
-],
-"/up[4][5]": [
-1270.0,
-1293.3
-],
-"/up[11][5]": [
-3487.0,
-3497.0
-],
-"/val[11][5]": [
-249.4,
-249.6
-],
-"/up[8][5]": [
-1401.6,
-1404.3
-],
-"/val[14][5]": [
-1272.0,
-1274.0
-],
-"/up[13][5]": [
-323.1,
-323.2
-],
-"/val[6][5]": [
-76.8,
-76.9
-],
-"/high[7][5]": [
-211.8,
-212.0
-],
-"/up[7][5]": [
-425.9,
-426.2
-],
-"/val[0][5]": [
-283.8,
-284.1
-],
-"/up[9][5]": [
-631.8,
-631.9
-],
-"/val[17][5]": [
-425.9,
-426.2
-],
-"/high[3][5]": [
-2663.4,
-2665.4
-],
-"/up[10][5]": [
-732.1,
-732.5
-],
-"/high[4][5]": [
-11.1,
-11.3
-],
-"/val[9][5]": [
-631.8,
-631.9
-],
-"/up[14][5]": [
-437.5,
-438.6
-],
-"/up[4][6]": [
-10.4,
-10.6
-],
-"/val[5][5]": [
-1270.0,
-1293.3
-],
-"/val[10][5]": [
-2663.4,
-2665.4
-],
-"/low[3][5]": [
-13.5,
-13.6
-],
-"/val[7][5]": [
-3487.0,
-3497.0
-],
-"/val[5][6]": [
-10.4,
-10.6
-],
-"/val[18][5]": [
-439.6,
-440.6
-],
-"/val[12][6]": [
-5.3,
-5.4
-],
-"/val[15][5]": [
-100.5,
-100.6
-],
-"/val[12][5]": [
-666.7,
-671.4
-],
-"/val[19][5]": [
-331.7,
-332.3
-],
-"/val[3][5]": [
-257.1,
-257.2
-]
-},
-"reports/2026-12-29.charts.json": {
-"/236200/v[119]": [
-15686,
-15719
-],
-"/003490/v[119]": [
-1976967,
-1977564
-],
-"/437730/v[119]": [
-503287,
-503557
-],
-"/036710/v[119]": [
-436263,
-437074
-],
-"/028050/v[119]": [
-1036089,
-1036402
-]
-},
-"reports/2026-12-29.json": {
-"/near[5]/value_eok": [
-211.8,
-212.0
-],
-"/near[31]/value_eok": [
-123.6,
-123.8
-],
-"/below[26]/value_eok": [
-26.8,
-26.9
-],
-"/near[17]/value_eok": [
-184.9,
-185.4
-],
-"/below[18]/value_eok": [
-335.4,
-335.6
-],
-"/near[48]/value_eok": [
-50.1,
-50.2
-],
-"/near[15]/value_eok": [
-88.5,
-88.6
-],
-"/wide[32]/value_eok": [
-1752,
-1753
-],
-"/near[38]/value_eok": [
-651.6,
-652.1
-],
-"/near[44]/value_eok": [
-110.9,
-111.2
-],
-"/seconds/total": [
-177,
-176
-],
-"/near[34]/value_eok": [
-396.4,
-397.2
-],
-"/near[36]/value_eok": [
-2253.0,
-2255.8
-],
-"/near[14]/value_eok": [
-161.8,
-162.0
-],
-"/near[29]/value_eok": [
-107.0,
-107.1
-],
-"/seconds/stages/종가 확인": [
-4.2,
-3.9
-],
-"/seconds/stages/지수 일봉": [
-3.2,
-2.5
-],
-"/near[33]/value_eok": [
-174.1,
-174.3
-],
-"/near[47]/value_eok": [
-209.1,
-209.4
-],
-"/near[45]/value_eok": [
-274.9,
-275.2
-],
-"/below[4]/value_eok": [
-174.1,
-174.3
-],
-"/wide[35]/value_eok": [
-553,
-554
-],
-"/picks[4]/value_eok": [
-403.6,
-403.9
-],
-"/below[36]/value_eok": [
-61.0,
-61.2
-],
-"/seconds/stages/종목 목록": [
-1.8,
-2.2
-],
-"/near[27]/value_eok": [
-313.9,
-314.9
-],
-"/below[10]/value_eok": [
-84.8,
-84.9
-],
-"/below[30]/value_eok": [
-437.5,
-438.6
-],
-"/seconds/stages/실적·수급 (네이버)": [
-3.3,
-4.2
-],
-"/below[12]/value_eok": [
-184.9,
-185.4
-],
-"/below[0]/value_eok": [
-88.5,
-88.6
-],
-"/near[12]/value_eok": [
-734.4,
-734.9
-],
-"/near[7]/value_eok": [
-1618.8,
-1619.6
-],
-"/below[22]/value_eok": [
-257.1,
-257.2
-],
-"/near[11]/value_eok": [
-191.1,
-191.3
-],
-"/below[15]/value_eok": [
-30.5,
-30.6
-],
-"/below[31]/value_eok": [
-71.6,
-71.7
-],
-"/near[10]/value_eok": [
-70.0,
-70.1
-],
-"/near[25]/value_eok": [
-125.1,
-125.2
-],
-"/below[16]/value_eok": [
-32.0,
-32.1
-]
-},
-"sectors/2026-12-29.json": {
-"/markets/KOSDAQ/sectors[0]/r3m": [
-6.5,
-17.71
-],
-"/markets/KOSDAQ/sectors[16]/change_pct": [
-1.33,
-1.8
-],
-"/markets/KOSDAQ/sectors[19]/of": [
-null,
-21
-],
-"/markets/KOSDAQ/sectors[0]/r1w": [
-2.97,
-2.99
-],
-"/markets/KOSDAQ/sectors[5]/name": [
-"섬유·의류",
-"의료·정밀기기"
-],
-"/markets/KOSDAQ/sectors[12]/close": [
-7905.57,
-65.53
-],
-"/markets/KOSDAQ/sectors[8]/ma50_pct": [
-0.97,
-7.33
-],
-"/markets/KOSDAQ/sectors[17]/rel1m": [
--13.06,
--7.03
-],
-"/markets/KOSDAQ/sectors[11]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[19]/value_mil": [
-null,
-1553.0
-],
-"/markets/KOSDAQ/sectors[15]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[4]/name": [
-"전기·전자",
-"일반서비스"
-],
-"/markets/KOSDAQ/sectors[13]/rel3m": [
--13.92,
-3.84
-],
-"/markets/KOSDAQ/sectors[8]/close": [
-2861.8,
-1348.54
-],
-"/markets/KOSDAQ/sectors[6]/rel3m": [
-6.2,
--5.94
-],
-"/markets/KOSDAQ/sectors[3]/close": [
-1539.15,
-1173.4
-],
-"/markets/KOSDAQ/sectors[13]/rel1m": [
--4.93,
--3.76
-],
-"/markets/KOSDAQ/sectors[7]/ma50_pct": [
-1.59,
--1.42
-],
-"/markets/KOSDAQ/sectors[4]/rank_prev": [
-5,
-4
-],
-"/markets/KOSDAQ/sectors[0]/name": [
-"운송장비·부품",
-"IT 서비스"
-],
-"/markets/KOSDAQ/sectors[19]/tier": [
-null,
-"약세"
-],
-"/markets/KOSDAQ/sectors[7]/change_pct": [
--2.09,
--0.41
-],
-"/markets/KOSDAQ/sectors[7]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[8]/rank_prev": [
-15,
-5
-],
-"/markets/KOSDAQ/sectors[10]/close": [
-3731.21,
-2861.8
-],
-"/markets/KOSDAQ/sectors[18]/name": [
-null,
-"유통"
-],
-"/markets/KOSDAQ/sectors[20]/value_mil": [
-null,
-24965.0
-],
-"/markets/KOSDAQ/sectors[12]/r1m": [
-2.53,
-4.25
-],
-"/markets/KOSDAQ/sectors[19]/r1w": [
-null,
-0.41
-],
-"/markets/KOSDAQ/sectors[5]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[8]/of": [
-18,
-21
-],
-"/markets/KOSDAQ/sectors[1]/change_pct": [
-4.92,
-2.46
-],
-"/markets/KOSDAQ/sectors[13]/tier": [
-"약세",
-"중립"
-],
-"/markets/KOSDAQ/sectors[1]/ma50_pct": [
-10.05,
-18.17
-],
-"/markets/KOSDAQ/sectors[3]/r1d": [
-3.6,
--0.5
-],
-"/markets/KOSDAQ/sectors[3]/r3m": [
--15.39,
-5.09
-],
-"/markets/KOSDAQ/sectors[20]/rank_prev": [
-null,
-14
-],
-"/markets/KOSDAQ/sectors[2]/rel3m": [
-3.68,
-1.01
-],
-"/markets/KOSDAQ/sectors[14]/rel1m": [
--7.03,
--4.57
-],
-"/markets/KOSDAQ/sectors[4]/r1w": [
--0.53,
-2.87
-]
-},
-"snap/detail.json": {
-"/c/373220[15]": [
-721.0,
-722.3
-],
-"/c/388050[15]": [
-26.3,
-26.4
-],
-"/c/054940[13]": [
-1.24,
-1.25
-],
-"/c/073490[15]": [
-123.6,
-123.8
-],
-"/c/086520[15]": [
-517.3,
-519.2
-],
-"/c/032580[15]": [
-9.3,
-9.4
-],
-"/c/173130[15]": [
-33.6,
-33.7
-],
-"/c/065440[15]": [
-2.6,
-2.7
-],
-"/c/052710[15]": [
-99.7,
-99.8
-],
-"/c/161580[15]": [
-19.3,
-19.4
-],
-"/c/138360[15]": [
-19.2,
-19.4
-],
-"/c/394800[15]": [
-99.1,
-99.2
-],
-"/c/330730[13]": [
-0.35,
-0.36
-],
-"/c/055550[15]": [
-486.4,
-486.6
-],
-"/c/109610[15]": [
-10.0,
-10.1
-],
-"/c/017900[13]": [
-0.21,
-0.22
-],
-"/c/023160[15]": [
-8.9,
-9.0
-],
-"/c/085620[15]": [
-20.9,
-21.0
-],
-"/c/031430[13]": [
-0.28,
-0.29
-],
-"/c/450080[13]": [
-1.93,
-1.94
-],
-"/c/053030[15]": [
-16.8,
-16.9
-],
-"/c/003280[13]": [
-1.42,
-1.45
-],
-"/c/322000[13]": [
-5.04,
-5.13
-],
-"/c/003490[15]": [
-589.1,
-589.3
-],
-"/c/096530[15]": [
-45.9,
-46.0
-],
-"/c/007390[15]": [
-53.2,
-53.5
-],
-"/c/094170[15]": [
-22.9,
-23.0
-],
-"/c/080580[15]": [
-35.6,
-35.7
-],
-"/c/465480[13]": [
-1.29,
-1.3
-],
-"/c/082740[15]": [
-116.6,
-116.9
-],
-"/c/131400[13]": [
-1.38,
-1.39
-],
-"/c/215600[13]": [
-0.66,
-0.67
-],
-"/c/052790[15]": [
-2.0,
-2.1
-],
-"/c/086960[15]": [
-10.8,
-10.9
-],
-"/c/004560[15]": [
-149.0,
-149.1
-],
-"/c/039030[15]": [
-353.7,
-353.8
-],
-"/c/468530[15]": [
-514.3,
-514.5
-],
-"/c/327260[15]": [
-356.7,
-356.8
-],
-"/c/012860[13]": [
-0.37,
-0.38
-],
-"/c/031980[15]": [
-274.9,
-275.2
-]
-}
-},
-"지금2-새것": {
-"data/hist.json": {
-"/global/COMP/volume[132]": [
-17507757200.0,
-17732168500.0
-],
-"/made": [
-"2026-12-29T19:04:27+09:00",
-"2026-12-29T18:58:41+09:00"
+"2026-12-29T19:16:32+09:00",
+"2026-12-29T19:20:12+09:00"
 ],
 "/global/FX@KRW/close[259]": [
 1330.3,
-1330.4
+1329.9
 ],
 "/global/COMP/volume[31]": [
 9411928500.0,
@@ -2377,327 +39,327 @@ null,
 ]
 },
 "flows/2026-12-29.json": {
-"/lists/foreign_sell_KOSPI[17]/volume": [
-78529.0,
-78527.0
+"/lists/foreign_sell_KOSPI[1]/volume": [
+2149450.0,
+2150893.0
 ],
-"/lists/securities_sell_KOSDAQ[21]/price": [
-11600.0,
-11610.0
+"/lists/foreign_buy_KOSDAQ[21]/volume": [
+564148.0,
+564772.0
 ],
-"/lists/pension_buy_KOSPI[27]/volume": [
-174490.0,
-174306.0
+"/lists/pension_buy_KOSPI[4]/price": [
+917000.0,
+918000.0
 ],
-"/lists/inst_sell_KOSPI[8]/change_pct": [
--0.12,
--0.18
+"/lists/invtrust_sell_KOSDAQ[18]/volume": [
+838889.0,
+839310.0
+],
+"/lists/foreign_buy_KOSPI[13]/volume": [
+289903.0,
+289904.0
+],
+"/cum5/lists/inst_KOSDAQ[4]/close": [
+12140.0,
+12150.0
+],
+"/lists/foreign_buy_KOSPI[7]/volume": [
+2534877.0,
+2536717.0
 ],
 "/cum5/lists/pension_KOSPI[0]/close": [
-180000.0,
-179900.0
+179900.0,
+179800.0
 ],
-"/lists/invtrust_sell_KOSPI[9]/volume": [
-579321.0,
-579279.0
+"/lists/securities_buy_KOSDAQ[19]/volume": [
+1590520.0,
+1592917.0
 ],
-"/lists/foreign_buy_KOSDAQ[9]/price": [
-99800.0,
-99700.0
+"/lists/foreign_sell_KOSPI[11]/change_pct": [
+6.53,
+6.34
+],
+"/lists/invtrust_buy_KOSDAQ[24]/price": [
+46050.0,
+46000.0
+],
+"/lists/pension_buy_KOSPI[6]/price": [
+459000.0,
+459500.0
+],
+"/lists/securities_buy_KOSPI[6]/change_pct": [
+-5.21,
+-5.01
+],
+"/lists/invtrust_buy_KOSDAQ[2]/volume": [
+191749.0,
+191783.0
+],
+"/lists/securities_sell_KOSDAQ[22]/change_pct": [
+7.33,
+7.54
+],
+"/lists/invtrust_sell_KOSDAQ[20]/price": [
+69500.0,
+69600.0
+],
+"/lists/invtrust_sell_KOSPI[22]/change_pct": [
+2.89,
+2.95
+],
+"/lists/securities_buy_KOSDAQ[23]/change_pct": [
+-1.07,
+-0.84
+],
+"/lists/securities_sell_KOSPI[9]/volume": [
+289903.0,
+289904.0
+],
+"/lists/invtrust_sell_KOSPI[6]/volume": [
+529409.0,
+529772.0
+],
+"/lists/foreign_sell_KOSPI[26]/volume": [
+400124.0,
+400127.0
+],
+"/lists/securities_sell_KOSDAQ[6]/price": [
+27000.0,
+27050.0
+],
+"/lists/pension_sell_KOSDAQ[15]/volume": [
+763307.0,
+765773.0
+],
+"/lists/securities_buy_KOSDAQ[25]/change_pct": [
+7.76,
+7.48
+],
+"/lists/securities_sell_KOSDAQ[16]/price": [
+32550.0,
+32500.0
 ],
 "/cum5/lists/foreign_KOSDAQ[9]/close": [
 104200.0,
-104100.0
+104300.0
 ],
-"/lists/inst_buy_KOSDAQ[29]/volume": [
-470272.0,
-470007.0
+"/lists/securities_sell_KOSPI[13]/price": [
+162500.0,
+162600.0
 ],
-"/lists/invtrust_buy_KOSPI[2]/volume": [
-876837.0,
-876744.0
+"/lists/securities_buy_KOSDAQ[12]/volume": [
+166378.0,
+166469.0
 ],
-"/cum5/lists/securities_KOSPI[1]/close": [
-1156000.0,
-1153000.0
+"/lists/invtrust_buy_KOSDAQ[26]/change_pct": [
+4.44,
+4.13
 ],
-"/lists/invtrust_sell_KOSDAQ[19]/change_pct": [
-11.46,
-11.39
+"/cum5/lists/foreign_KOSPI[17]/close": [
+329500.0,
+330000.0
 ],
-"/lists/inst_sell_KOSDAQ[4]/volume": [
-2730981.0,
-2727061.0
+"/lists/inst_buy_KOSPI[7]/price": [
+55700.0,
+55800.0
 ],
-"/lists/pension_buy_KOSDAQ[24]/change_pct": [
-1.87,
-1.68
+"/lists/pension_sell_KOSPI[11]/price": [
+80100.0,
+80300.0
 ],
-"/lists/pension_buy_KOSDAQ[21]/change_pct": [
-2.87,
-3.09
+"/lists/invtrust_buy_KOSPI[14]/price": [
+27500.0,
+27450.0
 ],
-"/lists/securities_buy_KOSPI[9]/volume": [
-366987.0,
-366935.0
+"/lists/securities_sell_KOSDAQ[4]/change_pct": [
+4.44,
+4.13
 ],
-"/lists/inst_sell_KOSPI[27]/volume": [
-524597.0,
-524066.0
+"/lists/pension_buy_KOSDAQ[29]/change_pct": [
+8.31,
+8.14
 ],
-"/lists/inst_sell_KOSPI[6]/price": [
-71400.0,
-71500.0
+"/lists/securities_sell_KOSDAQ[29]/change_pct": [
+3.75,
+4.0
 ],
-"/lists/securities_buy_KOSDAQ[22]/price": [
-15370.0,
-15400.0
+"/lists/invtrust_sell_KOSPI[12]/volume": [
+49033.0,
+49036.0
 ],
-"/lists/foreign_buy_KOSPI[20]/change_pct": [
-5.04,
-4.95
+"/lists/inst_buy_KOSDAQ[23]/volume": [
+495429.0,
+495773.0
 ],
-"/cum5/lists/securities_KOSPI[7]/close": [
-138100.0,
-138400.0
+"/lists/invtrust_sell_KOSDAQ[28]/change_pct": [
+2.38,
+2.49
 ],
-"/lists/inst_buy_KOSPI[24]/price": [
-777000.0,
-778000.0
-],
-"/cum5/lists/inst_KOSDAQ[6]/close": [
-152800.0,
-152600.0
-],
-"/lists/invtrust_buy_KOSDAQ[10]/volume": [
-174610.0,
-174510.0
-],
-"/lists/invtrust_sell_KOSDAQ[24]/change_pct": [
-0.5,
-0.62
-],
-"/lists/foreign_buy_KOSPI[6]/volume": [
-453169.0,
-452867.0
-],
-"/lists/invtrust_buy_KOSPI[26]/price": [
-177600.0,
-177700.0
-],
-"/lists/invtrust_sell_KOSPI[15]/volume": [
-38516.0,
-38483.0
-],
-"/lists/inst_sell_KOSDAQ[27]/volume": [
-209591.0,
-208259.0
-],
-"/cum5/lists/invtrust_KOSPI[7]/close": [
-150400.0,
-150300.0
-],
-"/lists/pension_sell_KOSDAQ[20]/volume": [
-209591.0,
-208259.0
-],
-"/lists/inst_sell_KOSPI[8]/price": [
-169800.0,
-169700.0
-],
-"/lists/foreign_sell_KOSDAQ[2]/volume": [
-836190.0,
-835059.0
-],
-"/lists/invtrust_sell_KOSDAQ[18]/change_pct": [
-3.01,
-2.86
-],
-"/lists/pension_sell_KOSPI[11]/volume": [
-524597.0,
-524066.0
-],
-"/lists/pension_buy_KOSDAQ[15]/change_pct": [
-23.05,
-22.85
-],
-"/lists/invtrust_buy_KOSPI[0]/change_pct": [
-0.73,
-0.67
-],
-"/lists/invtrust_buy_KOSPI[1]/volume": [
-2145994.0,
-2144118.0
-],
-"/cum5/lists/invtrust_KOSPI[18]/close": [
-777000.0,
-778000.0
-],
-"/lists/pension_buy_KOSDAQ[10]/change_pct": [
-14.62,
-14.72
+"/lists/inst_buy_KOSDAQ[12]/volume": [
+174875.0,
+174878.0
 ]
 },
 "groups/2026-12-29.json": {
-"/groups[2]/stocks[0]/value_eok": [
-231.7,
-231.6
-],
-"/groups[36]/stocks[2]/value_eok": [
-335.6,
-335.5
-],
-"/groups[21]/stocks[7]/value_eok": [
-25.1,
-25.0
+"/groups[21]/stocks[8]/vol": [
+0.48,
+0.49
 ],
 "/groups[28]/stocks[2]/value_eok": [
-145.9,
-145.8
+146.1,
+146.3
 ],
-"/groups[9]/stocks[5]/value_eok": [
-652.1,
-651.9
-],
-"/groups[27]/stocks[3]/value_eok": [
-40.0,
-39.9
-],
-"/groups[43]/stocks[8]/value_eok": [
-14.8,
-14.7
-],
-"/groups[25]/stocks[9]/value_eok": [
-51.0,
-50.9
-],
-"/groups[6]/stocks[0]/value_eok": [
-426.2,
-426.0
-],
-"/groups[26]/stocks[6]/value_eok": [
-134.2,
-133.6
-],
-"/groups[23]/stocks[3]/value_eok": [
-37.1,
-37.0
-],
-"/groups[0]/stocks[4]/value_eok": [
-1619.6,
-1619.4
-],
-"/groups[16]/stocks[4]/vol": [
-2.78,
-2.77
-],
-"/groups[22]/stocks[5]/value_eok": [
-632.7,
-632.6
-],
-"/groups[4]/stocks[7]/value_eok": [
-134.9,
-134.6
-],
-"/groups[24]/stocks[7]/value_eok": [
-1274.0,
-1273.7
-],
-"/groups[36]/stocks[3]/value_eok": [
-4125.2,
-4124.8
-],
-"/groups[10]/stocks[0]/value_eok": [
-40.7,
-40.6
-],
-"/groups[3]/stocks[4]/value_eok": [
-1544.1,
-1543.2
-],
-"/groups[1]/stocks[9]/vol": [
-0.65,
-0.64
-],
-"/groups[27]/stocks[1]/value_eok": [
-244.1,
-244.0
-],
-"/groups[22]/stocks[3]/value_eok": [
-130.3,
-130.2
-],
-"/groups[0]/stocks[1]/value_eok": [
-212.0,
-211.9
-],
-"/groups[25]/stocks[4]/value_eok": [
-30.6,
-30.5
-],
-"/groups[24]/stocks[3]/value_eok": [
-174.3,
-174.2
+"/groups[40]/stocks[4]/value_eok": [
+587.9,
+588.0
 ],
 "/groups[41]/stocks[2]/value_eok": [
 43.0,
-42.9
+43.2
 ],
-"/groups[34]/stocks[2]/value_eok": [
-9.4,
-9.3
+"/groups[39]/stocks[5]/value_eok": [
+309.8,
+309.9
 ],
-"/groups[9]/stocks[2]/value_eok": [
-73.7,
-73.4
+"/groups[2]/stocks[6]/value_eok": [
+261.5,
+261.7
 ],
-"/groups[20]/stocks[1]/value_eok": [
-137.4,
-137.1
+"/groups[40]/stocks[0]/value_eok": [
+78.3,
+78.4
+],
+"/groups[31]/stocks[0]/value_eok": [
+11.3,
+11.4
+],
+"/groups[9]/stocks[4]/value_eok": [
+440.0,
+440.2
+],
+"/groups[6]/stocks[1]/value_eok": [
+70.2,
+70.3
+],
+"/groups[34]/stocks[4]/value_eok": [
+1177.9,
+1179.9
 ],
 "/groups[16]/stocks[5]/value_eok": [
-257.2,
-257.1
+257.5,
+257.7
 ],
-"/groups[19]/stocks[4]/value_eok": [
-671.4,
-669.3
+"/groups[29]/stocks[1]/vol": [
+0.41,
+0.42
 ],
-"/groups[19]/stocks[1]/value_eok": [
-193.5,
-193.2
+"/groups[19]/stocks[2]/value_eok": [
+250.2,
+250.3
+],
+"/groups[35]/stocks[3]/value_eok": [
+79.9,
+80.0
+],
+"/groups[9]/stocks[5]/value_eok": [
+653.2,
+653.9
+],
+"/groups[16]/stocks[5]/vol": [
+8.01,
+8.02
+],
+"/groups[20]/stocks[9]/value_eok": [
+16.7,
+16.8
+],
+"/groups[22]/stocks[1]/value_eok": [
+234.0,
+236.3
+],
+"/groups[35]/stocks[6]/value_eok": [
+21.8,
+21.9
+],
+"/groups[12]/stocks[2]/value_eok": [
+7.3,
+7.4
+],
+"/groups[22]/stocks[2]/value_eok": [
+24.4,
+24.5
+],
+"/groups[26]/stocks[5]/value_eok": [
+1117.0,
+1117.3
+],
+"/groups[12]/stocks[4]/value_eok": [
+589.6,
+589.7
 ],
 "/groups[43]/stocks[2]/value_eok": [
-34.1,
-33.8
+34.6,
+35.0
 ],
-"/groups[3]/stocks[6]/value_eok": [
-2255.8,
-2255.3
+"/groups[12]/stocks[1]/value_eok": [
+150.3,
+150.5
 ],
-"/groups[25]/stocks[5]/value_eok": [
-122.0,
-121.8
+"/groups[29]/stocks[7]/value_eok": [
+402.2,
+402.3
 ],
-"/groups[0]/stocks[7]/value_eok": [
-659.8,
-659.5
+"/groups[13]/stocks[4]/vol": [
+3.83,
+3.84
 ],
-"/groups[36]/stocks[8]/value_eok": [
-722.3,
-721.8
+"/groups[24]/stocks[0]/value_eok": [
+34.7,
+34.8
 ],
-"/groups[2]/stocks[5]/value_eok": [
-184.2,
-184.0
+"/groups[31]/stocks[2]/vol": [
+0.9,
+0.91
 ],
-"/groups[13]/stocks[2]/value_eok": [
-397.2,
-396.9
+"/groups[43]/stocks[5]/value_eok": [
+35.6,
+35.7
 ],
-"/groups[30]/stocks[1]/value_eok": [
-44.8,
-44.7
+"/groups[7]/stocks[7]/value_eok": [
+898.5,
+898.7
+],
+"/groups[4]/stocks[3]/value_eok": [
+228.1,
+228.7
+],
+"/groups[19]/stocks[4]/vol": [
+3.66,
+3.68
+],
+"/groups[24]/stocks[4]/vol": [
+2.98,
+2.99
+],
+"/groups[23]/stocks[2]/value_eok": [
+21.9,
+22.0
+],
+"/groups[2]/stocks[0]/value_eok": [
+232.1,
+232.8
+],
+"/groups[2]/stocks[0]/vol": [
+1.4,
+1.41
+],
+"/groups[19]/stocks[3]/vol": [
+0.73,
+0.74
+],
+"/groups[38]/stocks[1]/value_eok": [
+89.2,
+89.3
 ]
 },
 "ledger/bf/2026-12-29.csv.gz": {
@@ -2710,635 +372,2681 @@ null,
 "_": "내용 다름"
 },
 "mood/2026-12-29.json": {
-"/lists/foreign[24]/px": [
-48800,
-48850
+"/lists/both[21]/chg": [
+12.5,
+12.4
 ],
-"/lists/both[20]/px": [
-47500,
-47600
+"/market/KOSPI/w/securities/v[19]": [
+-186619,
+-186620
 ],
-"/lists/invtrust[9]/chg": [
-12.3,
-12.5
+"/lists/both[21]/px": [
+90000,
+89900
 ],
-"/lists/foreign[22]/px": [
-75000,
-75100
+"/lists/foreign[18]/chg": [
+-4.0,
+-4.2
 ],
-"/lists/pension[5]/px": [
-78600,
-78500
-],
-"/lists/invtrust[12]/chg": [
-1.7,
-1.9
-],
-"/lists/both[25]/chg": [
-7.9,
-8.0
-],
-"/lists/both[20]/chg": [
-13.0,
-13.2
-],
-"/lists/pension[13]/px": [
-79200,
-79100
-],
-"/lists/both[9]/px": [
-777000,
-778000
-],
-"/lists/pension[18]/chg": [
-6.4,
-6.5
-],
-"/lists/both[24]/chg": [
+"/lists/pension[25]/chg": [
 -1.3,
--1.6
+-1.1
 ],
-"/lists/pension[13]/chg": [
-20.7,
-20.6
+"/lists/both[5]/chg": [
+7.3,
+7.5
 ],
-"/lists/invtrust[18]/px": [
-355500,
-356000
+"/market/KOSPI/w/foreign/v[19]": [
+-419432,
+-419451
 ],
-"/lists/both[2]/chg": [
-3.5,
-3.3
+"/lists/invtrust[10]/px": [
+48450,
+48500
 ],
-"/lists/pension[20]/px": [
-45000,
-44950
-],
-"/lists/both[5]/px": [
-55700,
-55800
-],
-"/lists/pension[27]/chg": [
--28.3,
--28.4
-],
-"/lists/pension[28]/px": [
-180000,
-179900
-],
-"/lists/both[1]/chg": [
-4.4,
+"/lists/both[13]/chg": [
+4.2,
 4.3
 ],
-"/lists/foreign[17]/chg": [
--0.9,
--1.0
+"/lists/foreign[9]/chg": [
+7.8,
+7.9
+],
+"/lists/invtrust[5]/chg": [
+-1.0,
+-0.9
 ],
 "/lists/invtrust[13]/chg": [
 14.1,
 14.3
 ],
-"/lists/pension[4]/px": [
-104300,
-104400
-],
-"/lists/pension[15]/chg": [
-5.4,
-5.7
-],
-"/lists/both[18]/chg": [
-1.4,
-1.6
-],
-"/lists/foreign[7]/chg": [
-5.2,
-5.3
-],
-"/lists/foreign[20]/px": [
-23650,
-23700
+"/lists/pension[5]/px": [
+78400,
+78200
 ],
 "/lists/pension[15]/px": [
-27550,
-27650
+27600,
+27550
 ],
-"/lists/both[2]/px": [
-188600,
-188300
+"/lists/foreign[29]/px": [
+230500,
+231000
 ],
-"/lists/foreign[23]/chg": [
-5.6,
-5.7
+"/lists/both[28]/chg": [
+0.9,
+0.8
 ],
-"/lists/foreign[18]/chg": [
--3.9,
--4.0
+"/lists/both[19]/chg": [
+2.6,
+2.7
 ],
-"/lists/pension[7]/px": [
-114700,
-114900
+"/lists/invtrust[10]/chg": [
+-2.4,
+-2.3
 ],
-"/lists/pension[4]/chg": [
-10.7,
-10.8
+"/lists/both[23]/px": [
+141600,
+141700
 ],
-"/lists/both[9]/chg": [
-11.2,
-11.3
+"/market/KOSDAQ/w/indiv/v[19]": [
+-186372,
+-185959
 ],
-"/lists/pension[27]/px": [
-28350,
-28300
+"/lists/foreign[27]/px": [
+226000,
+226500
 ],
-"/lists/both[26]/px": [
-33450,
-33400
+"/lists/pension[25]/px": [
+309500,
+310000
 ],
-"/lists/pension[5]/chg": [
-23.2,
-23.0
+"/market/KOSDAQ/w/inst/v[19]": [
+45818,
+45826
 ],
-"/market/KOSDAQ/w/securities/v[19]": [
-60544,
-60409
+"/lists/both[8]/px": [
+111400,
+111500
 ],
 "/lists/invtrust[9]/px": [
-152000,
-152300
+151900,
+151800
 ],
-"/lists/invtrust[7]/chg": [
-10.1,
-10.3
+"/lists/foreign[5]/px": [
+12830,
+12840
+],
+"/lists/invtrust[5]/px": [
+12140,
+12150
+],
+"/lists/pension[28]/px": [
+179900,
+179800
+],
+"/lists/foreign[0]/chg": [
+37.7,
+37.4
+],
+"/lists/pension[29]/chg": [
+5.5,
+5.3
+],
+"/lists/pension[24]/px": [
+55700,
+55800
+],
+"/lists/both[2]/px": [
+188400,
+188500
+],
+"/lists/foreign[16]/px": [
+111400,
+111500
+],
+"/lists/both[2]/chg": [
+3.3,
+3.4
+],
+"/market/KOSPI/w/indiv/v[19]": [
+527027,
+527059
+],
+"/lists/pension[1]/chg": [
+12.5,
+12.2
+],
+"/lists/pension[14]/px": [
+281000,
+281500
+],
+"/lists/invtrust[15]/chg": [
+49.5,
+49.7
+],
+"/lists/foreign[12]/chg": [
+-2.0,
+-2.1
+],
+"/lists/pension[24]/chg": [
+7.3,
+7.5
 ]
 },
 "movers/2026-12-29.json": {
-"/up[12][6]": [
-3.1,
-3.0
+"/val[19][4]": [
+0.65,
+-5.39
 ],
-"/up[16][5]": [
-88.6,
-88.5
+"/val[13][5]": [
+79.8,
+79.9
 ],
-"/up[15][5]": [
-1274.0,
-1273.7
+"/up[14][5]": [
+439.0,
+439.1
 ],
-"/val[8][5]": [
-2507.9,
-2507.8
+"/val[19][7]": [
+2427.0,
+2063.0
+],
+"/val[17][5]": [
+427.0,
+427.5
 ],
 "/up[0][5]": [
-2507.9,
-2507.8
+2508.2,
+2508.3
+],
+"/val[7][6]": [
+8.0,
+8.1
+],
+"/up[11][5]": [
+3514.7,
+3527.0
+],
+"/val[14][5]": [
+1276.6,
+1278.2
+],
+"/val[7][5]": [
+3514.7,
+3527.0
+],
+"/high[3][5]": [
+2667.4,
+2668.2
+],
+"/val[19][5]": [
+332.5,
+150.2
+],
+"/high[7][5]": [
+212.4,
+212.6
+],
+"/val[9][5]": [
+633.1,
+633.4
 ],
 "/up[19][5]": [
 78.1,
-78.0
-],
-"/up[4][5]": [
-1293.3,
-1272.1
-],
-"/up[11][5]": [
-3497.0,
-3491.6
-],
-"/val[11][5]": [
-249.6,
-249.5
+78.3
 ],
 "/up[8][5]": [
-1404.3,
-1403.8
-],
-"/val[14][5]": [
-1274.0,
-1273.7
-],
-"/high[7][5]": [
-212.0,
-211.9
-],
-"/up[7][5]": [
-426.2,
-426.0
-],
-"/val[0][5]": [
-284.1,
-284.0
-],
-"/up[9][5]": [
-631.9,
-631.8
-],
-"/val[17][5]": [
-426.2,
-426.0
-],
-"/high[3][5]": [
-2665.4,
-2664.0
-],
-"/up[10][5]": [
-732.5,
-732.3
-],
-"/val[9][5]": [
-631.9,
-631.8
-],
-"/up[14][5]": [
-438.6,
-438.5
-],
-"/up[4][6]": [
-10.6,
-10.4
-],
-"/val[5][5]": [
-1293.3,
-1272.1
+1405.6,
+1406.8
 ],
 "/val[10][5]": [
-2665.4,
-2664.0
-],
-"/val[7][5]": [
-3497.0,
-3491.6
+2667.4,
+2668.2
 ],
 "/val[5][6]": [
 10.6,
-10.4
+10.7
+],
+"/val[11][5]": [
+249.8,
+250.4
+],
+"/val[19][2]": [
+"건강관리기술",
+"철강"
 ],
 "/val[18][5]": [
-440.6,
-440.1
+441.8,
+442.5
 ],
-"/val[12][6]": [
-5.4,
-5.3
+"/up[9][5]": [
+633.1,
+633.4
 ],
-"/val[12][5]": [
-671.4,
-669.3
+"/val[19][3]": [
+4650.0,
+13680.0
 ],
-"/val[19][5]": [
-332.3,
-332.2
+"/val[5][5]": [
+1303.2,
+1312.2
+],
+"/up[10][5]": [
+733.0,
+733.8
+],
+"/up[15][5]": [
+1276.6,
+1278.2
+],
+"/up[4][6]": [
+10.6,
+10.7
+],
+"/val[15][5]": [
+100.9,
+101.2
+],
+"/up[7][5]": [
+427.0,
+427.5
+],
+"/val[6][5]": [
+77.0,
+77.1
+],
+"/high[4][5]": [
+11.3,
+11.4
+],
+"/val[0][6]": [
+87.4,
+87.5
+],
+"/val[0][5]": [
+284.3,
+284.8
+],
+"/val[19][0]": [
+"032620",
+"004560"
+],
+"/val[19][1]": [
+"GC메디아이",
+"현대비앤지스틸"
+],
+"/up[11][6]": [
+8.0,
+8.1
+],
+"/up[4][5]": [
+1303.2,
+1312.2
 ],
 "/val[3][5]": [
-257.2,
-257.1
+257.5,
+257.7
+],
+"/val[12][5]": [
+674.7,
+678.0
+],
+"/up[13][5]": [
+323.4,
+323.6
 ]
 },
 "reports/2026-12-29.charts.json": {
-"/003490/v[119]": [
-1977564,
-1977111
+"/036710/v[119]": [
+438369,
+438412
 ],
 "/437730/v[119]": [
-503557,
-503479
+503885,
+504126
 ],
-"/036710/v[119]": [
-437074,
-436263
+"/003490/v[119]": [
+1978552,
+1978863
 ],
 "/028050/v[119]": [
-1036402,
-1036275
+1036942,
+1037489
 ]
 },
 "reports/2026-12-29.json": {
-"/picks[0]/evidence/sections[6]/items[0]/value": [
-"일반서비스 · 2/18위 주도 · 지수 대비 1개월 +3.2%p · 지수 대비 3개월 +3.7%p",
-"일반서비스 · 4/21위 주도 · 지수 대비 1개월 +3.2%p · 지수 대비 3개월 +3.7%p"
+"/below[4]/value_eok": [
+174.3,
+174.5
+],
+"/near[24]/value_eok": [
+198.9,
+199.1
+],
+"/picks[1]/value_eok": [
+742.5,
+742.8
+],
+"/seconds/stages/RS·주도주·국면": [
+0.5,
+0.6
+],
+"/below[6]/value_eok": [
+74.8,
+74.9
+],
+"/seconds/stages/정규장 봉": [
+127.9,
+52.9
+],
+"/seconds/stages/지수 일봉": [
+3.1,
+3.2
 ],
 "/near[5]/value_eok": [
-212.0,
-211.9
+212.4,
+212.6
 ],
-"/near[31]/value_eok": [
-123.8,
-123.7
+"/near[12]/value_eok": [
+735.6,
+736.2
 ],
-"/picks[4]/sector/of": [
-18,
-21
+"/close_check/fixed/changed": [
+2242,
+2250
 ],
-"/below[26]/value_eok": [
-26.9,
-26.8
+"/near[7]/value_eok": [
+1622.4,
+1623.9
 ],
-"/below[18]/value_eok": [
-335.6,
-335.5
-],
-"/wide[32]/value_eok": [
-1753,
-1752
-],
-"/near[38]/value_eok": [
-652.1,
-651.9
+"/near[30]/value_eok": [
+2667.4,
+2668.2
 ],
 "/near[44]/value_eok": [
-111.2,
-111.0
+111.6,
+111.7
 ],
-"/seconds/total": [
-176,
-86
+"/below[21]/value_eok": [
+143.7,
+143.8
 ],
-"/near[34]/value_eok": [
-397.2,
-396.9
+"/seconds/stages/업종 강도": [
+17.3,
+17.4
 ],
-"/near[36]/value_eok": [
-2255.8,
-2255.3
+"/picks[3]/value_eok": [
+589.6,
+589.7
 ],
-"/picks[0]/sector/of": [
-18,
-21
+"/below[13]/value_eok": [
+441.8,
+442.5
 ],
-"/seconds/fetch": [
-151,
-61
+"/seconds/stages/셋업 분석": [
+1.3,
+1.4
+],
+"/near[27]/value_eok": [
+315.3,
+315.4
+],
+"/below[39]/value_eok": [
+30.7,
+30.9
+],
+"/seconds/stages/실적·수급 (네이버)": [
+4.7,
+3.7
+],
+"/below[37]/value_eok": [
+40.4,
+40.5
+],
+"/near[38]/value_eok": [
+653.2,
+653.9
+],
+"/below[18]/value_eok": [
+337.0,
+337.5
+],
+"/near[11]/value_eok": [
+192.3,
+192.4
 ],
 "/near[33]/value_eok": [
 174.3,
-174.2
+174.5
 ],
-"/near[47]/value_eok": [
-209.4,
-209.3
+"/generated_at": [
+"2026-12-29T19:13:45+09:00",
+"2026-12-29T19:18:28+09:00"
 ],
-"/below[4]/value_eok": [
-174.3,
-174.2
+"/near[3]/value_eok": [
+559.0,
+559.9
 ],
-"/picks[4]/evidence/sections[6]/items[0]/value": [
-"운송장비·부품 · 1/18위 주도 · 지수 대비 1개월 +13.0%p · 지수 대비 3개월 +16.5%p",
-"운송장비·부품 · 2/21위 주도 · 지수 대비 1개월 +13.0%p · 지수 대비 3개월 +16.5%p"
+"/near[39]/value_eok": [
+660.5,
+661.0
 ],
-"/picks[4]/value_eok": [
-403.9,
-403.8
+"/near[17]/value_eok": [
+185.9,
+186.3
 ],
-"/below[36]/value_eok": [
-61.2,
-61.1
+"/seconds/total": [
+177,
+89
 ],
-"/below[30]/value_eok": [
-438.6,
-438.5
+"/picks[1]/turnover_eok": [
+1146.3,
+1146.4
 ],
-"/seconds/stages/실적·수급 (네이버)": [
-4.2,
-2.7
+"/below[17]/value_eok": [
+45.1,
+45.2
 ],
-"/near[12]/value_eok": [
-734.9,
-734.8
-],
-"/near[7]/value_eok": [
-1619.6,
-1619.4
-],
-"/below[22]/value_eok": [
-257.2,
-257.1
-],
-"/below[15]/value_eok": [
-30.6,
-30.5
-],
-"/below[16]/value_eok": [
-32.1,
-32.0
-],
-"/near[42]/value_eok": [
-63.4,
-63.3
-],
-"/seconds/stages/정규장 봉": [
-125.1,
-51.9
-],
-"/picks[4]/sector/rank": [
-1,
-2
-],
-"/picks[0]/checklist/groups[7]/items[5]/value": [
-"일반서비스 2/18위 주도",
-"일반서비스 4/21위 주도"
-],
-"/below[13]/value_eok": [
-440.6,
-440.1
-],
-"/started[7]/vol_x": [
-5.1,
-5.0
-],
-"/picks[2]/sector/rank": [
-13,
-15
+"/near[19]/value_eok": [
+1002.7,
+1003.6
 ],
 "/below[3]/value_eok": [
-2665.4,
-2664.0
+2667.4,
+2668.2
 ],
-"/picks[0]/sector/rank": [
-2,
-4
-],
-"/picks[4]/checklist/groups[6]/items[5]/value": [
-"운송장비·부품 1/18위 주도",
-"운송장비·부품 2/21위 주도"
+"/seconds/stages/시장 체력": [
+1.2,
+1.3
 ],
 "/below[32]/value_eok": [
-426.3,
-425.8
+427.0,
+427.7
 ],
-"/seconds/stages/업종 강도": [
-17.4,
-18.8
+"/near[16]/value_eok": [
+74.8,
+74.9
 ],
-"/picks[3]/value_eok": [
-589.3,
-589.2
+"/near[13]/value_eok": [
+1550.4,
+1551.5
+],
+"/below[5]/value_eok": [
+1002.7,
+1003.6
 ]
 },
 "sectors/2026-12-29.json": {
 "/captured_at": [
-"2026-12-29 19:04 KST",
-"2026-12-29 18:58 KST"
+"2026-12-29 19:16 KST",
+"2026-12-29 19:20 KST"
 ]
 },
 "snap/detail.json": {
-"/c/373220[15]": [
-722.3,
-721.8
+"/c/006260[13]": [
+0.53,
+0.54
 ],
-"/c/073490[15]": [
-123.8,
-123.7
+"/c/054920[15]": [
+398.3,
+398.9
 ],
-"/c/086520[15]": [
-519.2,
-518.5
+"/c/089970[15]": [
+113.7,
+113.8
 ],
-"/c/032580[15]": [
-9.4,
-9.3
+"/c/460850[13]": [
+0.37,
+0.38
 ],
-"/c/173130[15]": [
-33.7,
-33.6
+"/c/277810[15]": [
+533.5,
+534.1
 ],
-"/c/065440[15]": [
-2.7,
-2.6
+"/c/282720[15]": [
+194.4,
+194.6
 ],
-"/c/052710[15]": [
-99.8,
-99.7
+"/c/042510[15]": [
+559.0,
+559.9
 ],
-"/c/055550[15]": [
-486.6,
-486.5
+"/c/0009K0[15]": [
+69.2,
+69.3
 ],
-"/c/023160[15]": [
-9.0,
-8.9
-],
-"/c/085620[15]": [
-21.0,
-20.9
-],
-"/c/031430[13]": [
-0.29,
-0.28
-],
-"/c/450080[13]": [
-1.94,
-1.93
-],
-"/c/322000[13]": [
-5.13,
-5.04
-],
-"/c/003490[15]": [
-589.3,
-589.2
-],
-"/c/007390[15]": [
-53.5,
-53.2
-],
-"/c/082740[15]": [
-116.9,
-116.7
-],
-"/c/215600[13]": [
-0.67,
-0.66
-],
-"/c/086960[15]": [
-10.9,
-10.8
-],
-"/c/039030[15]": [
-353.8,
-353.7
-],
-"/c/336260[15]": [
-128.7,
-128.6
-],
-"/c/012450[15]": [
-1156.6,
-1155.8
-],
-"/c/402340[15]": [
-1871.2,
-1870.9
-],
-"/c/304100[15]": [
-120.8,
-120.7
-],
-"/c/011790[15]": [
-109.3,
-109.2
-],
-"/c/229640[15]": [
-632.7,
-632.6
-],
-"/c/281740[13]": [
-0.96,
-0.95
-],
-"/c/078600[15]": [
-354.0,
-353.5
-],
-"/c/488280[15]": [
-398.9,
-398.8
+"/c/027410[13]": [
+2.98,
+2.99
 ],
 "/c/456010[15]": [
-652.1,
-651.9
+653.2,
+653.9
 ],
-"/c/004100[15]": [
+"/c/058470[15]": [
+110.3,
+110.4
+],
+"/c/034230[15]": [
+35.6,
+35.7
+],
+"/c/348350[13]": [
+0.29,
+0.3
+],
+"/c/437730[15]": [
+404.1,
+404.3
+],
+"/c/082270[13]": [
+0.59,
+0.6
+],
+"/c/174900[15]": [
+205.7,
+206.0
+],
+"/c/100120[15]": [
+5.8,
+5.9
+],
+"/c/013580[13]": [
+1.0,
+1.01
+],
+"/c/012330[15]": [
+1069.3,
+1069.6
+],
+"/c/027710[15]": [
+3.7,
+3.8
+],
+"/c/181710[15]": [
+119.9,
+120.0
+],
+"/c/189300[15]": [
+136.2,
+136.4
+],
+"/c/036460[15]": [
+41.8,
+42.0
+],
+"/c/012200[15]": [
+9.6,
+9.7
+],
+"/c/042370[15]": [
+15.7,
+15.8
+],
+"/c/011070[15]": [
+402.1,
+402.2
+],
+"/c/486990[15]": [
+633.1,
+633.4
+],
+"/c/361390[13]": [
+2.75,
+2.76
+],
+"/c/080160[13]": [
+0.16,
+0.17
+],
+"/c/092790[15]": [
+21.4,
+21.5
+],
+"/c/024060[15]": [
+249.8,
+250.4
+],
+"/c/087010[15]": [
+323.4,
+323.6
+],
+"/c/372170[15]": [
+0.8,
+0.9
+],
+"/c/064260[13]": [
+0.59,
+0.6
+],
+"/c/015760[15]": [
+419.0,
+419.2
+],
+"/c/117730[13]": [
+0.54,
+0.55
+],
+"/c/084670[15]": [
+11.5,
+11.6
+],
+"/c/311690[13]": [
+5.42,
+6.08
+],
+"/c/290690[15]": [
+13.3,
+13.4
+],
+"/c/332570[15]": [
+76.3,
+76.4
+]
+}
+},
+"지금1-지금2": {
+"data/hist.json": {
+"/global/COMP/volume[230]": [
+9086487600.0,
+8841204000.0
+],
+"/made": [
+"2026-12-29T19:16:32+09:00",
+"2026-12-29T19:26:08+09:00"
+],
+"/global/FX@KRW/close[259]": [
+1330.3,
+1330.1
+]
+},
+"flows/2026-12-29.json": {
+"/lists/foreign_sell_KOSPI[1]/volume": [
+2149450.0,
+2151457.0
+],
+"/lists/pension_sell_KOSPI[3]/change_pct": [
+0.85,
+0.68
+],
+"/lists/invtrust_sell_KOSPI[27]/price": [
+89000.0,
+89100.0
+],
+"/lists/foreign_buy_KOSDAQ[21]/volume": [
+564148.0,
+565097.0
+],
+"/lists/foreign_buy_KOSPI[11]/price": [
+705000.0,
+704000.0
+],
+"/lists/pension_buy_KOSDAQ[28]/price": [
+20900.0,
+20950.0
+],
+"/lists/pension_buy_KOSPI[4]/price": [
+917000.0,
+918000.0
+],
+"/lists/invtrust_sell_KOSDAQ[18]/volume": [
+838889.0,
+840126.0
+],
+"/cum5/lists/invtrust_KOSPI[2]/close": [
+315500.0,
+316000.0
+],
+"/lists/foreign_buy_KOSPI[13]/volume": [
+289903.0,
+289918.0
+],
+"/cum5/lists/inst_KOSDAQ[4]/close": [
+12140.0,
+12150.0
+],
+"/lists/foreign_buy_KOSPI[7]/volume": [
+2534877.0,
+2536947.0
+],
+"/lists/securities_buy_KOSDAQ[19]/volume": [
+1590520.0,
+1596402.0
+],
+"/lists/invtrust_buy_KOSDAQ[24]/price": [
+46050.0,
+46000.0
+],
+"/lists/pension_buy_KOSPI[6]/price": [
+459000.0,
+459500.0
+],
+"/lists/securities_buy_KOSPI[6]/change_pct": [
+-5.21,
+-5.01
+],
+"/lists/invtrust_buy_KOSDAQ[2]/volume": [
+191749.0,
+191820.0
+],
+"/lists/foreign_buy_KOSPI[20]/change_pct": [
+4.77,
+4.86
+],
+"/lists/securities_sell_KOSDAQ[22]/change_pct": [
+7.33,
+7.13
+],
+"/lists/invtrust_sell_KOSDAQ[20]/price": [
+69500.0,
+69600.0
+],
+"/lists/invtrust_sell_KOSPI[22]/change_pct": [
+2.89,
+2.95
+],
+"/lists/securities_buy_KOSDAQ[23]/change_pct": [
+-1.07,
+-0.84
+],
+"/lists/securities_sell_KOSPI[9]/volume": [
+289903.0,
+289918.0
+],
+"/lists/invtrust_sell_KOSPI[6]/volume": [
+529409.0,
+529951.0
+],
+"/lists/foreign_sell_KOSPI[26]/volume": [
+400124.0,
+400251.0
+],
+"/lists/securities_sell_KOSPI[5]/price": [
+705000.0,
+704000.0
+],
+"/lists/securities_sell_KOSDAQ[6]/price": [
+27000.0,
+27100.0
+],
+"/lists/pension_sell_KOSDAQ[15]/volume": [
+763307.0,
+767341.0
+],
+"/lists/securities_sell_KOSDAQ[25]/change_pct": [
+5.82,
+6.17
+],
+"/lists/securities_buy_KOSDAQ[25]/change_pct": [
+7.76,
+7.34
+],
+"/lists/securities_sell_KOSDAQ[16]/price": [
+32550.0,
+32450.0
+],
+"/cum5/lists/foreign_KOSDAQ[9]/close": [
+104200.0,
+104400.0
+],
+"/lists/securities_buy_KOSDAQ[12]/volume": [
+166378.0,
+166564.0
+],
+"/lists/pension_sell_KOSPI[0]/price": [
+1154000.0,
+1155000.0
+],
+"/lists/invtrust_sell_KOSPI[29]/price": [
+37050.0,
+37000.0
+],
+"/lists/invtrust_buy_KOSDAQ[26]/change_pct": [
+4.44,
+4.57
+],
+"/lists/pension_sell_KOSPI[11]/price": [
+80100.0,
+80200.0
+],
+"/lists/invtrust_buy_KOSPI[7]/change_pct": [
+3.92,
+3.73
+],
+"/lists/securities_sell_KOSDAQ[4]/change_pct": [
+4.44,
+4.57
+],
+"/lists/pension_buy_KOSDAQ[29]/change_pct": [
+8.31,
+8.14
+]
+},
+"groups/2026-12-29.json": {
+"/groups[21]/stocks[8]/vol": [
+0.48,
+0.49
+],
+"/groups[30]/stocks[3]/vol": [
+1.05,
+1.06
+],
+"/groups[13]/stocks[0]/vol": [
+2.6,
+2.61
+],
+"/groups[28]/stocks[2]/value_eok": [
+146.1,
+146.4
+],
+"/groups[6]/stocks[5]/value_eok": [
 31.3,
-31.2
+31.4
 ],
-"/c/190510[15]": [
-30.6,
-30.5
+"/groups[40]/stocks[4]/value_eok": [
+587.9,
+588.3
 ],
-"/c/082850[13]": [
-1.77,
-1.74
+"/groups[29]/stocks[8]/value_eok": [
+20.3,
+20.4
 ],
-"/c/005930[15]": [
-25659.1,
-25628.8
+"/groups[41]/stocks[2]/value_eok": [
+43.0,
+43.2
 ],
-"/c/065440[13]": [
-2.32,
-2.25
+"/groups[39]/stocks[5]/value_eok": [
+309.8,
+310.2
 ],
-"/c/183300[15]": [
-96.3,
-96.2
+"/groups[13]/stocks[6]/vol": [
+0.29,
+0.3
 ],
-"/c/014530[13]": [
-2.97,
-2.96
+"/groups[2]/stocks[6]/value_eok": [
+261.5,
+263.4
 ],
-"/c/358570[15]": [
-212.2,
-211.8
+"/groups[6]/stocks[3]/vol": [
+2.7,
+2.71
 ],
-"/c/389020[13]": [
-0.75,
-0.73
+"/groups[40]/stocks[0]/value_eok": [
+78.3,
+78.4
 ],
-"/c/357230[13]": [
-0.14,
-0.13
+"/groups[31]/stocks[0]/value_eok": [
+11.3,
+11.4
 ],
-"/c/003670[15]": [
-659.1,
-659.0
+"/groups[9]/stocks[4]/value_eok": [
+440.0,
+440.3
+],
+"/groups[6]/stocks[1]/value_eok": [
+70.2,
+70.3
+],
+"/groups[34]/stocks[4]/value_eok": [
+1177.9,
+1180.5
+],
+"/groups[16]/stocks[5]/value_eok": [
+257.5,
+257.8
+],
+"/groups[29]/stocks[1]/vol": [
+0.41,
+0.42
+],
+"/groups[19]/stocks[2]/value_eok": [
+250.2,
+250.4
+],
+"/groups[35]/stocks[3]/value_eok": [
+79.9,
+80.1
+],
+"/groups[23]/stocks[3]/value_eok": [
+37.2,
+37.3
+],
+"/groups[9]/stocks[5]/value_eok": [
+653.2,
+654.5
+],
+"/groups[16]/stocks[5]/vol": [
+8.01,
+8.02
+],
+"/groups[20]/stocks[9]/value_eok": [
+16.7,
+16.8
+],
+"/groups[22]/stocks[1]/value_eok": [
+234.0,
+237.0
+],
+"/groups[35]/stocks[6]/value_eok": [
+21.8,
+21.9
+],
+"/groups[12]/stocks[2]/value_eok": [
+7.3,
+7.4
+],
+"/groups[22]/stocks[2]/value_eok": [
+24.4,
+24.5
+],
+"/groups[26]/stocks[5]/value_eok": [
+1117.0,
+1117.5
+],
+"/groups[12]/stocks[4]/value_eok": [
+589.6,
+589.8
+],
+"/groups[43]/stocks[2]/value_eok": [
+34.6,
+35.3
+],
+"/groups[12]/stocks[1]/value_eok": [
+150.3,
+150.6
+],
+"/groups[29]/stocks[7]/value_eok": [
+402.2,
+402.6
+],
+"/groups[13]/stocks[4]/vol": [
+3.83,
+3.84
+],
+"/groups[29]/stocks[1]/value_eok": [
+2.7,
+2.8
+],
+"/groups[35]/stocks[7]/vol": [
+0.6,
+0.62
+],
+"/groups[24]/stocks[0]/value_eok": [
+34.7,
+34.8
+],
+"/groups[36]/stocks[1]/value_eok": [
+79.8,
+79.9
+],
+"/groups[31]/stocks[2]/vol": [
+0.9,
+0.91
+]
+},
+"ledger/bf/2026-12-29.csv.gz": {
+"_": "내용 다름"
+},
+"ledger/bo/2026-11-30.csv.gz": {
+"_": "내용 다름"
+},
+"ledger/f/2026-12-29.csv.gz": {
+"_": "내용 다름"
+},
+"mood/2026-12-29.json": {
+"/lists/both[21]/chg": [
+12.5,
+12.4
+],
+"/lists/pension[23]/px": [
+4160,
+4165
+],
+"/market/KOSPI/w/securities/v[19]": [
+-186619,
+-186620
+],
+"/lists/invtrust[26]/chg": [
+3.4,
+3.3
+],
+"/lists/both[21]/px": [
+90000,
+89900
+],
+"/lists/both[29]/px": [
+451000,
+451500
+],
+"/lists/pension[25]/chg": [
+-1.3,
+-1.1
+],
+"/lists/pension[7]/px": [
+114800,
+114700
+],
+"/market/KOSPI/w/foreign/v[19]": [
+-419432,
+-418537
+],
+"/lists/both[13]/chg": [
+4.2,
+4.4
+],
+"/lists/both[27]/px": [
+186700,
+186800
+],
+"/lists/invtrust[5]/chg": [
+-1.0,
+-0.9
+],
+"/lists/foreign[24]/chg": [
+6.2,
+6.1
+],
+"/lists/pension[19]/px": [
+113100,
+113200
+],
+"/lists/pension[5]/px": [
+78400,
+78300
+],
+"/lists/pension[15]/px": [
+27600,
+27550
+],
+"/lists/foreign[29]/px": [
+230500,
+231000
+],
+"/lists/both[28]/chg": [
+0.9,
+0.7
+],
+"/lists/invtrust[4]/chg": [
+2.2,
+1.9
+],
+"/lists/both[29]/chg": [
+-1.1,
+-1.0
+],
+"/lists/both[23]/px": [
+141600,
+141700
+],
+"/lists/foreign[14]/chg": [
+-4.9,
+-4.4
+],
+"/market/KOSDAQ/w/indiv/v[19]": [
+-186372,
+-185609
+],
+"/lists/foreign[27]/px": [
+226000,
+226500
+],
+"/lists/pension[25]/px": [
+309500,
+310000
+],
+"/lists/pension[11]/px": [
+104200,
+104100
+],
+"/market/KOSDAQ/w/inst/v[19]": [
+45818,
+45837
+],
+"/lists/both[8]/px": [
+111400,
+111500
+],
+"/lists/pension[9]/chg": [
+5.6,
+5.3
+],
+"/lists/pension[17]/chg": [
+28.1,
+28.2
+],
+"/lists/invtrust[9]/px": [
+151900,
+151800
+],
+"/lists/pension[4]/chg": [
+10.5,
+10.4
+],
+"/lists/pension[7]/chg": [
+14.9,
+14.8
+],
+"/lists/pension[10]/chg": [
+23.1,
+22.9
+],
+"/lists/pension[19]/chg": [
+13.6,
+13.7
+],
+"/lists/foreign[23]/px": [
+17680,
+17670
+],
+"/lists/foreign[5]/px": [
+12830,
+12820
+],
+"/lists/invtrust[5]/px": [
+12140,
+12150
+],
+"/lists/invtrust[2]/px": [
+114800,
+114700
+],
+"/lists/pension[9]/px": [
+30100,
+30000
+]
+},
+"mood/series.json": {
+"/usdkrw/v[361]": [
+1329.9,
+1330.5
+]
+},
+"movers/2026-12-29.json": {
+"/val[19][4]": [
+0.65,
+-5.39
+],
+"/high[9][5]": [
+88.7,
+88.8
+],
+"/val[13][5]": [
+79.8,
+79.9
+],
+"/up[14][5]": [
+439.0,
+439.5
+],
+"/val[19][7]": [
+2427.0,
+2063.0
+],
+"/val[17][5]": [
+427.0,
+427.6
+],
+"/up[0][5]": [
+2508.2,
+2508.5
+],
+"/val[7][6]": [
+8.0,
+8.1
+],
+"/up[11][5]": [
+3514.7,
+3529.8
+],
+"/val[14][5]": [
+1276.6,
+1278.5
+],
+"/val[7][5]": [
+3514.7,
+3529.8
+],
+"/high[3][5]": [
+2667.4,
+2669.0
+],
+"/val[19][5]": [
+332.5,
+150.2
+],
+"/high[7][5]": [
+212.4,
+212.8
+],
+"/val[9][5]": [
+633.1,
+633.6
+],
+"/up[19][5]": [
+78.1,
+78.3
+],
+"/up[8][5]": [
+1405.6,
+1407.2
+],
+"/val[10][5]": [
+2667.4,
+2669.0
+],
+"/val[5][6]": [
+10.6,
+10.7
+],
+"/val[11][5]": [
+249.8,
+250.9
+],
+"/val[19][2]": [
+"건강관리기술",
+"철강"
+],
+"/val[18][5]": [
+441.8,
+443.2
+],
+"/up[9][5]": [
+633.1,
+633.6
+],
+"/val[19][3]": [
+4650.0,
+13680.0
+],
+"/val[5][5]": [
+1303.2,
+1314.1
+],
+"/up[10][5]": [
+733.0,
+734.0
+],
+"/up[15][5]": [
+1276.6,
+1278.5
+],
+"/up[4][6]": [
+10.6,
+10.7
+],
+"/val[15][5]": [
+100.9,
+101.3
+],
+"/up[7][5]": [
+427.0,
+427.6
+],
+"/val[6][5]": [
+77.0,
+77.1
+],
+"/high[4][5]": [
+11.3,
+11.4
+],
+"/val[0][6]": [
+87.4,
+87.6
+],
+"/val[0][5]": [
+284.3,
+285.1
+],
+"/val[19][0]": [
+"032620",
+"004560"
+],
+"/val[19][1]": [
+"GC메디아이",
+"현대비앤지스틸"
+],
+"/up[11][6]": [
+8.0,
+8.1
+],
+"/up[16][5]": [
+89.0,
+89.1
+],
+"/up[4][5]": [
+1303.2,
+1314.1
+],
+"/val[3][5]": [
+257.5,
+257.8
+]
+},
+"reports/2026-12-29.charts.json": {
+"/036710/v[119]": [
+438369,
+438765
+],
+"/437730/v[119]": [
+503885,
+504368
+],
+"/003490/v[119]": [
+1978552,
+1979153
+],
+"/028050/v[119]": [
+1036942,
+1037920
+]
+},
+"reports/2026-12-29.json": {
+"/below[4]/value_eok": [
+174.3,
+174.5
+],
+"/near[24]/value_eok": [
+198.9,
+199.3
+],
+"/picks[1]/value_eok": [
+742.5,
+743.2
+],
+"/below[19]/value_eok": [
+87.7,
+87.9
+],
+"/below[26]/value_eok": [
+27.3,
+27.4
+],
+"/below[6]/value_eok": [
+74.8,
+74.9
+],
+"/seconds/stages/정규장 봉": [
+127.9,
+127.5
+],
+"/seconds/stages/지수 일봉": [
+3.1,
+3.0
+],
+"/near[5]/value_eok": [
+212.4,
+212.8
+],
+"/near[12]/value_eok": [
+735.6,
+737.3
+],
+"/close_check/fixed/changed": [
+2242,
+2236
+],
+"/near[7]/value_eok": [
+1622.4,
+1625.1
+],
+"/near[30]/value_eok": [
+2667.4,
+2669.0
+],
+"/near[44]/value_eok": [
+111.6,
+111.7
+],
+"/below[21]/value_eok": [
+143.7,
+143.8
+],
+"/seconds/stages/업종 강도": [
+17.3,
+17.1
+],
+"/picks[3]/value_eok": [
+589.6,
+589.8
+],
+"/below[13]/value_eok": [
+441.8,
+443.2
+],
+"/near[27]/value_eok": [
+315.3,
+315.6
+],
+"/below[39]/value_eok": [
+30.7,
+30.9
+],
+"/below[37]/value_eok": [
+40.4,
+40.5
+],
+"/near[38]/value_eok": [
+653.2,
+654.5
+],
+"/below[9]/value_eok": [
+137.3,
+137.4
+],
+"/below[18]/value_eok": [
+337.0,
+337.8
+],
+"/near[11]/value_eok": [
+192.3,
+192.5
+],
+"/near[33]/value_eok": [
+174.3,
+174.5
+],
+"/near[18]/value_eok": [
+52.9,
+53.0
+],
+"/generated_at": [
+"2026-12-29T19:13:45+09:00",
+"2026-12-29T19:23:23+09:00"
+],
+"/near[3]/value_eok": [
+559.0,
+560.1
+],
+"/near[39]/value_eok": [
+660.5,
+661.5
+],
+"/near[17]/value_eok": [
+185.9,
+186.4
+],
+"/below[0]/value_eok": [
+88.7,
+88.8
+],
+"/picks[1]/turnover_eok": [
+1146.3,
+1146.4
+],
+"/below[17]/value_eok": [
+45.1,
+45.3
+],
+"/near[19]/value_eok": [
+1002.7,
+1003.6
+],
+"/below[3]/value_eok": [
+2667.4,
+2669.0
+],
+"/near[8]/value_eok": [
+52.1,
+52.2
+],
+"/below[32]/value_eok": [
+427.0,
+427.9
+],
+"/near[16]/value_eok": [
+74.8,
+74.9
+],
+"/below[28]/value_eok": [
+629.8,
+629.9
+]
+},
+"sectors/2026-12-29.json": {
+"/captured_at": [
+"2026-12-29 19:16 KST",
+"2026-12-29 19:26 KST"
+]
+},
+"snap/detail.json": {
+"/c/006260[13]": [
+0.53,
+0.54
+],
+"/c/054920[15]": [
+398.3,
+399.2
+],
+"/c/089970[15]": [
+113.7,
+113.8
+],
+"/c/460850[13]": [
+0.37,
+0.38
+],
+"/c/277810[15]": [
+533.5,
+534.2
+],
+"/c/282720[15]": [
+194.4,
+194.7
+],
+"/c/452280[15]": [
+70.1,
+70.2
+],
+"/c/042660[13]": [
+0.47,
+0.48
+],
+"/c/383930[13]": [
+2.23,
+2.24
+],
+"/c/067290[15]": [
+20.0,
+20.1
+],
+"/c/042510[15]": [
+559.0,
+560.1
+],
+"/c/0009K0[15]": [
+69.2,
+69.3
+],
+"/c/027410[13]": [
+2.98,
+2.99
+],
+"/c/456010[15]": [
+653.2,
+654.5
+],
+"/c/058470[15]": [
+110.3,
+110.4
+],
+"/c/034230[15]": [
+35.6,
+35.7
+],
+"/c/348350[13]": [
+0.29,
+0.32
+],
+"/c/437730[15]": [
+404.1,
+404.5
+],
+"/c/082270[13]": [
+0.59,
+0.6
+],
+"/c/174900[15]": [
+205.7,
+206.1
+],
+"/c/100120[15]": [
+5.8,
+5.9
+],
+"/c/013580[13]": [
+1.0,
+1.01
+],
+"/c/059270[13]": [
+0.48,
+0.49
+],
+"/c/012330[15]": [
+1069.3,
+1069.6
+],
+"/c/027710[15]": [
+3.7,
+3.8
+],
+"/c/181710[15]": [
+119.9,
+120.0
+],
+"/c/189300[15]": [
+136.2,
+136.6
+],
+"/c/036460[15]": [
+41.8,
+42.0
+],
+"/c/012200[15]": [
+9.6,
+9.7
+],
+"/c/115180[15]": [
+37.4,
+37.5
+],
+"/c/042370[15]": [
+15.7,
+15.9
+],
+"/c/011070[15]": [
+402.1,
+402.2
+],
+"/c/486990[15]": [
+633.1,
+633.6
+],
+"/c/361390[13]": [
+2.75,
+2.76
+],
+"/c/080160[13]": [
+0.16,
+0.17
+],
+"/c/092790[15]": [
+21.4,
+21.5
+],
+"/c/024060[15]": [
+249.8,
+250.9
+],
+"/c/087010[15]": [
+323.4,
+323.7
+],
+"/c/372170[15]": [
+0.8,
+0.9
+],
+"/c/014940[13]": [
+0.51,
+0.52
+]
+}
+},
+"지금2-새것": {
+"data/hist.json": {
+"/made": [
+"2026-12-29T19:26:08+09:00",
+"2026-12-29T19:20:12+09:00"
+],
+"/global/FX@KRW/close[259]": [
+1330.1,
+1329.9
+],
+"/global/COMP/volume[31]": [
+9411928500.0,
+9565924400.0
+]
+},
+"flows/2026-12-29.json": {
+"/lists/foreign_sell_KOSPI[1]/volume": [
+2151457.0,
+2150893.0
+],
+"/lists/pension_sell_KOSPI[3]/change_pct": [
+0.68,
+0.85
+],
+"/lists/invtrust_sell_KOSPI[27]/price": [
+89100.0,
+89000.0
+],
+"/lists/foreign_buy_KOSDAQ[21]/volume": [
+565097.0,
+564772.0
+],
+"/lists/foreign_buy_KOSPI[11]/price": [
+704000.0,
+705000.0
+],
+"/lists/pension_buy_KOSDAQ[28]/price": [
+20950.0,
+20900.0
+],
+"/lists/invtrust_sell_KOSDAQ[18]/volume": [
+840126.0,
+839310.0
+],
+"/cum5/lists/invtrust_KOSPI[2]/close": [
+316000.0,
+315500.0
+],
+"/lists/foreign_buy_KOSPI[13]/volume": [
+289918.0,
+289904.0
+],
+"/lists/foreign_buy_KOSPI[7]/volume": [
+2536947.0,
+2536717.0
+],
+"/cum5/lists/pension_KOSPI[0]/close": [
+179900.0,
+179800.0
+],
+"/lists/securities_buy_KOSDAQ[19]/volume": [
+1596402.0,
+1592917.0
+],
+"/lists/foreign_sell_KOSPI[11]/change_pct": [
+6.53,
+6.34
+],
+"/lists/invtrust_buy_KOSDAQ[2]/volume": [
+191820.0,
+191783.0
+],
+"/lists/foreign_buy_KOSPI[20]/change_pct": [
+4.86,
+4.77
+],
+"/lists/securities_sell_KOSDAQ[22]/change_pct": [
+7.13,
+7.54
+],
+"/lists/securities_sell_KOSPI[9]/volume": [
+289918.0,
+289904.0
+],
+"/lists/invtrust_sell_KOSPI[6]/volume": [
+529951.0,
+529772.0
+],
+"/lists/foreign_sell_KOSPI[26]/volume": [
+400251.0,
+400127.0
+],
+"/lists/securities_sell_KOSPI[5]/price": [
+704000.0,
+705000.0
+],
+"/lists/securities_sell_KOSDAQ[6]/price": [
+27100.0,
+27050.0
+],
+"/lists/pension_sell_KOSDAQ[15]/volume": [
+767341.0,
+765773.0
+],
+"/lists/securities_sell_KOSDAQ[25]/change_pct": [
+6.17,
+5.82
+],
+"/lists/securities_buy_KOSDAQ[25]/change_pct": [
+7.34,
+7.48
+],
+"/lists/securities_sell_KOSDAQ[16]/price": [
+32450.0,
+32500.0
+],
+"/cum5/lists/foreign_KOSDAQ[9]/close": [
+104400.0,
+104300.0
+],
+"/lists/securities_sell_KOSPI[13]/price": [
+162500.0,
+162600.0
+],
+"/lists/securities_buy_KOSDAQ[12]/volume": [
+166564.0,
+166469.0
+],
+"/lists/pension_sell_KOSPI[0]/price": [
+1155000.0,
+1154000.0
+],
+"/lists/invtrust_sell_KOSPI[29]/price": [
+37000.0,
+37050.0
+],
+"/lists/invtrust_buy_KOSDAQ[26]/change_pct": [
+4.57,
+4.13
+],
+"/cum5/lists/foreign_KOSPI[17]/close": [
+329500.0,
+330000.0
+],
+"/lists/inst_buy_KOSPI[7]/price": [
+55700.0,
+55800.0
+],
+"/lists/pension_sell_KOSPI[11]/price": [
+80200.0,
+80300.0
+],
+"/lists/invtrust_buy_KOSPI[14]/price": [
+27500.0,
+27450.0
+],
+"/lists/invtrust_buy_KOSPI[7]/change_pct": [
+3.73,
+3.92
+],
+"/lists/securities_sell_KOSDAQ[4]/change_pct": [
+4.57,
+4.13
+],
+"/lists/pension_buy_KOSDAQ[6]/change_pct": [
+3.01,
+2.93
+],
+"/lists/invtrust_sell_KOSPI[12]/volume": [
+49039.0,
+49036.0
+],
+"/lists/inst_buy_KOSDAQ[23]/volume": [
+495940.0,
+495773.0
+]
+},
+"groups/2026-12-29.json": {
+"/groups[30]/stocks[3]/vol": [
+1.06,
+1.05
+],
+"/groups[13]/stocks[0]/vol": [
+2.61,
+2.6
+],
+"/groups[28]/stocks[2]/value_eok": [
+146.4,
+146.3
+],
+"/groups[6]/stocks[5]/value_eok": [
+31.4,
+31.3
+],
+"/groups[40]/stocks[4]/value_eok": [
+588.3,
+588.0
+],
+"/groups[29]/stocks[8]/value_eok": [
+20.4,
+20.3
+],
+"/groups[39]/stocks[5]/value_eok": [
+310.2,
+309.9
+],
+"/groups[13]/stocks[6]/vol": [
+0.3,
+0.29
+],
+"/groups[2]/stocks[6]/value_eok": [
+263.4,
+261.7
+],
+"/groups[6]/stocks[3]/vol": [
+2.71,
+2.7
+],
+"/groups[9]/stocks[4]/value_eok": [
+440.3,
+440.2
+],
+"/groups[34]/stocks[4]/value_eok": [
+1180.5,
+1179.9
+],
+"/groups[16]/stocks[5]/value_eok": [
+257.8,
+257.7
+],
+"/groups[19]/stocks[2]/value_eok": [
+250.4,
+250.3
+],
+"/groups[35]/stocks[3]/value_eok": [
+80.1,
+80.0
+],
+"/groups[23]/stocks[3]/value_eok": [
+37.3,
+37.2
+],
+"/groups[9]/stocks[5]/value_eok": [
+654.5,
+653.9
+],
+"/groups[22]/stocks[1]/value_eok": [
+237.0,
+236.3
+],
+"/groups[26]/stocks[5]/value_eok": [
+1117.5,
+1117.3
+],
+"/groups[12]/stocks[4]/value_eok": [
+589.8,
+589.7
+],
+"/groups[43]/stocks[2]/value_eok": [
+35.3,
+35.0
+],
+"/groups[12]/stocks[1]/value_eok": [
+150.6,
+150.5
+],
+"/groups[29]/stocks[7]/value_eok": [
+402.6,
+402.3
+],
+"/groups[29]/stocks[1]/value_eok": [
+2.8,
+2.7
+],
+"/groups[35]/stocks[7]/vol": [
+0.62,
+0.6
+],
+"/groups[36]/stocks[1]/value_eok": [
+79.9,
+79.8
+],
+"/groups[33]/stocks[1]/value_eok": [
+527.0,
+526.9
+],
+"/groups[8]/stocks[4]/vol": [
+1.71,
+1.7
+],
+"/groups[4]/stocks[3]/value_eok": [
+228.8,
+228.7
+],
+"/groups[11]/stocks[3]/value_eok": [
+21.2,
+21.1
+],
+"/groups[23]/stocks[2]/value_eok": [
+22.2,
+22.0
+],
+"/groups[13]/stocks[2]/vol": [
+1.22,
+1.21
+],
+"/groups[26]/stocks[7]/vol": [
+0.91,
+0.9
+],
+"/groups[17]/stocks[5]/value_eok": [
+53.0,
+52.9
+],
+"/groups[25]/stocks[2]/value_eok": [
+2669.0,
+2668.2
+],
+"/groups[25]/stocks[5]/value_eok": [
+123.0,
+122.9
+],
+"/groups[0]/stocks[7]/value_eok": [
+661.5,
+661.0
+],
+"/groups[41]/stocks[3]/value_eok": [
+63.6,
+63.5
+],
+"/groups[23]/stocks[7]/vol": [
+52.4,
+52.35
+],
+"/groups[25]/stocks[4]/value_eok": [
+30.8,
+30.7
+]
+},
+"ledger/bf/2026-12-29.csv.gz": {
+"_": "내용 다름"
+},
+"ledger/bo/2026-11-30.csv.gz": {
+"_": "내용 다름"
+},
+"ledger/f/2026-12-29.csv.gz": {
+"_": "내용 다름"
+},
+"mood/2026-12-29.json": {
+"/lists/pension[23]/px": [
+4165,
+4160
+],
+"/lists/invtrust[26]/chg": [
+3.3,
+3.4
+],
+"/lists/both[29]/px": [
+451500,
+451000
+],
+"/lists/foreign[18]/chg": [
+-4.0,
+-4.2
+],
+"/lists/pension[7]/px": [
+114700,
+114800
+],
+"/lists/both[5]/chg": [
+7.3,
+7.5
+],
+"/market/KOSPI/w/foreign/v[19]": [
+-418537,
+-419451
+],
+"/lists/invtrust[10]/px": [
+48450,
+48500
+],
+"/lists/both[13]/chg": [
+4.4,
+4.3
+],
+"/lists/both[27]/px": [
+186800,
+186700
+],
+"/lists/foreign[9]/chg": [
+7.8,
+7.9
+],
+"/lists/invtrust[13]/chg": [
+14.1,
+14.3
+],
+"/lists/foreign[24]/chg": [
+6.1,
+6.2
+],
+"/lists/pension[19]/px": [
+113200,
+113100
+],
+"/lists/pension[5]/px": [
+78300,
+78200
+],
+"/lists/both[28]/chg": [
+0.7,
+0.8
+],
+"/lists/both[19]/chg": [
+2.6,
+2.7
+],
+"/lists/invtrust[4]/chg": [
+1.9,
+2.2
+],
+"/lists/invtrust[10]/chg": [
+-2.4,
+-2.3
+],
+"/lists/both[29]/chg": [
+-1.0,
+-1.1
+],
+"/lists/foreign[14]/chg": [
+-4.4,
+-4.9
+],
+"/market/KOSDAQ/w/indiv/v[19]": [
+-185609,
+-185959
+],
+"/lists/pension[11]/px": [
+104100,
+104200
+],
+"/market/KOSDAQ/w/inst/v[19]": [
+45837,
+45826
+],
+"/lists/pension[9]/chg": [
+5.3,
+5.6
+],
+"/lists/pension[17]/chg": [
+28.2,
+28.1
+],
+"/lists/pension[4]/chg": [
+10.4,
+10.5
+],
+"/lists/pension[7]/chg": [
+14.8,
+14.9
+],
+"/lists/pension[10]/chg": [
+22.9,
+23.1
+],
+"/lists/pension[19]/chg": [
+13.7,
+13.6
+],
+"/lists/foreign[23]/px": [
+17670,
+17680
+],
+"/lists/foreign[5]/px": [
+12820,
+12840
+],
+"/lists/invtrust[2]/px": [
+114700,
+114800
+],
+"/lists/pension[28]/px": [
+179900,
+179800
+],
+"/lists/pension[9]/px": [
+30000,
+30100
+],
+"/lists/foreign[22]/chg": [
+6.5,
+6.4
+],
+"/lists/pension[12]/px": [
+316000,
+315500
+],
+"/lists/pension[29]/chg": [
+5.5,
+5.3
+],
+"/lists/pension[24]/px": [
+55700,
+55800
+],
+"/lists/both[2]/px": [
+188600,
+188500
+]
+},
+"mood/series.json": {
+"/usdkrw/v[361]": [
+1330.5,
+1329.9
+]
+},
+"movers/2026-12-29.json": {
+"/high[9][5]": [
+88.8,
+88.7
+],
+"/up[14][5]": [
+439.5,
+439.1
+],
+"/val[17][5]": [
+427.6,
+427.5
+],
+"/up[0][5]": [
+2508.5,
+2508.3
+],
+"/up[11][5]": [
+3529.8,
+3527.0
+],
+"/val[14][5]": [
+1278.5,
+1278.2
+],
+"/val[7][5]": [
+3529.8,
+3527.0
+],
+"/high[3][5]": [
+2669.0,
+2668.2
+],
+"/high[7][5]": [
+212.8,
+212.6
+],
+"/val[9][5]": [
+633.6,
+633.4
+],
+"/up[8][5]": [
+1407.2,
+1406.8
+],
+"/val[10][5]": [
+2669.0,
+2668.2
+],
+"/val[11][5]": [
+250.9,
+250.4
+],
+"/val[18][5]": [
+443.2,
+442.5
+],
+"/up[9][5]": [
+633.6,
+633.4
+],
+"/val[5][5]": [
+1314.1,
+1312.2
+],
+"/up[10][5]": [
+734.0,
+733.8
+],
+"/up[15][5]": [
+1278.5,
+1278.2
+],
+"/val[15][5]": [
+101.3,
+101.2
+],
+"/up[7][5]": [
+427.6,
+427.5
+],
+"/val[0][6]": [
+87.6,
+87.5
+],
+"/val[0][5]": [
+285.1,
+284.8
+],
+"/up[16][5]": [
+89.1,
+89.0
+],
+"/up[4][5]": [
+1314.1,
+1312.2
+],
+"/val[3][5]": [
+257.8,
+257.7
+],
+"/val[12][5]": [
+678.9,
+678.0
+],
+"/up[13][5]": [
+323.7,
+323.6
+],
+"/val[8][5]": [
+2508.5,
+2508.3
+]
+},
+"reports/2026-12-29.charts.json": {
+"/036710/v[119]": [
+438765,
+438412
+],
+"/437730/v[119]": [
+504368,
+504126
+],
+"/003490/v[119]": [
+1979153,
+1978863
+],
+"/028050/v[119]": [
+1037920,
+1037489
+]
+},
+"reports/2026-12-29.json": {
+"/near[24]/value_eok": [
+199.3,
+199.1
+],
+"/picks[1]/value_eok": [
+743.2,
+742.8
+],
+"/below[19]/value_eok": [
+87.9,
+87.7
+],
+"/seconds/stages/RS·주도주·국면": [
+0.5,
+0.6
+],
+"/below[26]/value_eok": [
+27.4,
+27.3
+],
+"/seconds/stages/정규장 봉": [
+127.5,
+52.9
+],
+"/seconds/stages/지수 일봉": [
+3.0,
+3.2
+],
+"/near[5]/value_eok": [
+212.8,
+212.6
+],
+"/near[12]/value_eok": [
+737.3,
+736.2
+],
+"/close_check/fixed/changed": [
+2236,
+2250
+],
+"/near[7]/value_eok": [
+1625.1,
+1623.9
+],
+"/near[30]/value_eok": [
+2669.0,
+2668.2
+],
+"/seconds/stages/업종 강도": [
+17.1,
+17.4
+],
+"/picks[3]/value_eok": [
+589.8,
+589.7
+],
+"/below[13]/value_eok": [
+443.2,
+442.5
+],
+"/seconds/stages/셋업 분석": [
+1.3,
+1.4
+],
+"/near[27]/value_eok": [
+315.6,
+315.4
+],
+"/seconds/stages/실적·수급 (네이버)": [
+4.7,
+3.7
+],
+"/near[38]/value_eok": [
+654.5,
+653.9
+],
+"/below[9]/value_eok": [
+137.4,
+137.3
+],
+"/below[18]/value_eok": [
+337.8,
+337.5
+],
+"/near[11]/value_eok": [
+192.5,
+192.4
+],
+"/near[18]/value_eok": [
+53.0,
+52.9
+],
+"/generated_at": [
+"2026-12-29T19:23:23+09:00",
+"2026-12-29T19:18:28+09:00"
+],
+"/near[3]/value_eok": [
+560.1,
+559.9
+],
+"/near[39]/value_eok": [
+661.5,
+661.0
+],
+"/near[17]/value_eok": [
+186.4,
+186.3
+],
+"/seconds/total": [
+177,
+89
+],
+"/below[0]/value_eok": [
+88.8,
+88.7
+],
+"/below[17]/value_eok": [
+45.3,
+45.2
+],
+"/below[3]/value_eok": [
+2669.0,
+2668.2
+],
+"/seconds/stages/시장 체력": [
+1.2,
+1.3
+],
+"/near[8]/value_eok": [
+52.2,
+52.1
+],
+"/below[32]/value_eok": [
+427.9,
+427.7
+],
+"/below[28]/value_eok": [
+629.9,
+629.8
+],
+"/near[13]/value_eok": [
+1552.4,
+1551.5
+],
+"/below[34]/value_eok": [
+212.7,
+212.6
+],
+"/price_source/한투": [
+181,
+89
+],
+"/near[9]/value_eok": [
+85.5,
+85.4
+],
+"/near[15]/value_eok": [
+88.8,
+88.7
+]
+},
+"sectors/2026-12-29.json": {
+"/captured_at": [
+"2026-12-29 19:26 KST",
+"2026-12-29 19:20 KST"
+]
+},
+"snap/detail.json": {
+"/c/054920[15]": [
+399.2,
+398.9
+],
+"/c/277810[15]": [
+534.2,
+534.1
+],
+"/c/282720[15]": [
+194.7,
+194.6
+],
+"/c/452280[15]": [
+70.2,
+70.1
+],
+"/c/042660[13]": [
+0.48,
+0.47
+],
+"/c/383930[13]": [
+2.24,
+2.23
+],
+"/c/067290[15]": [
+20.1,
+20.0
+],
+"/c/042510[15]": [
+560.1,
+559.9
+],
+"/c/456010[15]": [
+654.5,
+653.9
+],
+"/c/348350[13]": [
+0.32,
+0.3
+],
+"/c/437730[15]": [
+404.5,
+404.3
+],
+"/c/174900[15]": [
+206.1,
+206.0
+],
+"/c/059270[13]": [
+0.49,
+0.48
+],
+"/c/189300[15]": [
+136.6,
+136.4
+],
+"/c/115180[15]": [
+37.5,
+37.4
+],
+"/c/042370[15]": [
+15.9,
+15.8
+],
+"/c/486990[15]": [
+633.6,
+633.4
+],
+"/c/024060[15]": [
+250.9,
+250.4
+],
+"/c/087010[15]": [
+323.7,
+323.6
+],
+"/c/014940[13]": [
+0.52,
+0.51
+],
+"/c/006910[15]": [
+17.0,
+16.9
+],
+"/c/311690[13]": [
+6.2,
+6.08
+],
+"/c/014950[15]": [
+16.0,
+15.9
+],
+"/c/332570[15]": [
+76.5,
+76.4
+],
+"/c/204270[15]": [
+123.0,
+122.9
+],
+"/c/294570[15]": [
+137.4,
+137.3
+],
+"/c/232140[15]": [
+103.6,
+103.5
+],
+"/c/010120[15]": [
+733.8,
+733.3
+],
+"/c/004000[15]": [
+11.6,
+11.5
+],
+"/c/052710[15]": [
+100.4,
+100.2
+],
+"/c/122350[13]": [
+2.71,
+2.7
+],
+"/c/014280[13]": [
+0.44,
+0.43
+],
+"/c/060280[15]": [
+15.3,
+15.2
+],
+"/c/014970[15]": [
+0.3,
+0.2
+],
+"/c/060720[15]": [
+2669.0,
+2668.2
+],
+"/c/006400[15]": [
+4129.0,
+4128.4
+],
+"/c/443670[15]": [
+206.3,
+206.2
+],
+"/c/389650[13]": [
+0.6,
+0.59
+],
+"/c/047310[15]": [
+6.5,
+6.4
+],
+"/c/388870[15]": [
+23.7,
+23.6
 ]
 }
 }
