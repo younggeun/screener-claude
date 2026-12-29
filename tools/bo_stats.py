@@ -76,7 +76,10 @@ def exits_report(t: pd.DataFrame) -> dict:
         return {}
     t = dedupe(t)
     t = t[t["risk_pct"].notna() & (t["risk_pct"].astype(str) != "")]
-    mid = sorted(t["date"].unique())[len(t["date"].unique()) // 2]
+    if t.empty:
+        return {}
+    dates = sorted(t["date"].unique())
+    mid = dates[len(dates) // 2]
     passed = t[t["status"].isin(["C", "P", "W", "N"]) & (t["dropped"] == 0)]
     out = {"period": [str(t["date"].min()), str(t["date"].max())], "split": str(mid), "rules": RULE_NAMES, "sets": {}}
     for name, s in (("전체 돌파", t), ("스캐너 통과", passed)):
@@ -90,6 +93,10 @@ def exits_report(t: pd.DataFrame) -> dict:
     return out
 
 
+def _format_optional(value: float | None, digits: int) -> str:
+    return "—" if value is None else f"{value:+.{digits}f}"
+
+
 def show_exits(ex: dict) -> None:
     if not ex:
         print("청산 비교 결과 없음")
@@ -101,8 +108,10 @@ def show_exits(ex: dict) -> None:
             x = d[r]
             if not x["n"]:
                 continue
-            print(f"  {lab:<34} n={x['n']:5d} {x['avgR']:+.3f} ({x['early']:+.3f}/{x['late']:+.3f}) · {x['pnl']:+.2f}% · "
-                  f"{x['win']:4.1f}% · {x['avg_win']:+.2f}/{x['avg_loss']:+.2f} · {x['pf']} · {x['big3r']:4.1f}% · {x['hold']}일")
+            early, late = (_format_optional(x[k], 3) for k in ("early", "late"))
+            win, loss = (_format_optional(x[k], 2) for k in ("avg_win", "avg_loss"))
+            print(f"  {lab:<34} n={x['n']:5d} {x['avgR']:+.3f} ({early}/{late}) · {x['pnl']:+.2f}% · "
+                  f"{x['win']:4.1f}% · {win}/{loss} · {x['pf']} · {x['big3r']:4.1f}% · {x['hold']}일")
         for g, v in d["by_regime"].items():
             print(f"  국면 {g:<4} n={v['n']:5d} " + " · ".join(f"{r} {v[r]:+.3f}" for r in ex["rules"] if v.get(r) is not None))
 

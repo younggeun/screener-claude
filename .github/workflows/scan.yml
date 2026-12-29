@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       auto:
-        description: "자동 호출 (scan-wake): 오늘 결과가 있으면 건너뜀"
+        description: "자동 호출: 오늘 결과가 있으면 스캔 생략, 필요 시 Pages만 재배포"
         type: boolean
         default: false
       fresh:
@@ -31,23 +31,36 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements.txt
+      - name: 이전 결과(gh-pages) 받기
+        run: |
+          git fetch origin gh-pages:gh-pages 2>/dev/null && git worktree add site gh-pages \
+            || { git worktree add --orphan -b gh-pages site; }
+      - name: 기존 스캔 결과와 공개 Pages 확인
+        id: done
+        if: github.event_name == 'schedule' || inputs.auto
+        run: |
+          today=$(python -m screener.day)   # 자정 넘어 늦게 온 예약이면 전날 장 날짜
+          report="reports/$today.json"
+          if [ ! -f "site/$report" ]; then exit 0; fi
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          published="$RUNNER_TEMP/published-report.json"
+          url="https://screener-claude.pages.dev/$report?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if curl -fsS --max-time 15 -o "$published" "$url" && cmp -s "site/$report" "$published"; then
+            echo "$today 결과가 Pages에 있음 → 종료"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            echo "$today 결과가 Pages에 반영되지 않았거나 확인할 수 없음 → Pages만 배포"
+          fi
+      - name: 스캔 의존성 설치
+        if: steps.done.outputs.skip != 'true'
+        run: pip install -r requirements.txt
       - name: 일봉 캐시 복원 (매일 최근 10봉만 새로 받기 위해)
+        if: steps.done.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: cache
           key: ohlcv-${{ github.run_id }}
           restore-keys: ohlcv-
-      - name: 이전 결과(gh-pages) 받기
-        run: |
-          git fetch origin gh-pages:gh-pages 2>/dev/null && git worktree add site gh-pages \
-            || { git worktree add --orphan -b gh-pages site; }
-      - name: 오늘 결과가 이미 있으면 예비 예약·자동 호출은 건너뜀 (같은 날 두 번 게시·텔레그램 방지)
-        id: done
-        if: github.event_name == 'schedule' || inputs.auto
-        run: |
-          today=$(python -m screener.day)   # 자정 넘어 늦게 온 예약이면 전날 장 날짜
-          if [ -f "site/reports/$today.json" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "$today 결과 있음 → 건너뜀"; fi
       - name: 돌파 장부 비용 맞추기 (보통은 할 일 없음)
         if: steps.done.outputs.skip != 'true'
         run: python -m screener.costfix --site site
@@ -119,7 +132,7 @@ jobs:
           git push origin gh-pages
       - name: Cloudflare Pages 배포 (실패해도 게시는 그대로)
         continue-on-error: true
-        if: steps.done.outputs.skip != 'true'
+        if: steps.done.outputs.skip != 'true' || steps.done.outputs.deploy == 'true'
         uses: ./.github/actions/cf-pages
         with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
       - name: 스캔 실패 알림 (텔레그램)
