@@ -8,7 +8,7 @@ preview_urls = false
 [triggers]
 # 요일은 이름으로 적는다: Cloudflare 는 1 이 일요일이라 1-5 는 일~목이다 (GitHub 예약은 1 이 월요일)
 crons = [
-  "*/10 * * * *",   # Render MCP 서버 깨워 두기 (/healthz). 평일 15:40·15:50 KST 에는 정규장 봉 저장(close-snap.yml), 10:30·13:00·14:50 에는 장중 화면(intraday.yml)도 부름
+  "*/10 * * * *",   # Render MCP 서버 깨워 두기 (/healthz). 평일 15:40·15:50 KST 에는 정규장 봉 저장(close-snap.yml), 10:30·13:00·14:50 에는 장중 화면(intraday.yml), 16:20·17:40·20:30·07:20 에는 차트 갱신도 부름 (src/index.js)
   "10 9 * * MON-FRI",   # 18:10 KST 평일: 야간 스캔 실행 요청 (휴장일 판단은 스캔이 함)
   "10 10 * * MON-FRI",  # 19:10 KST 예비: 18:10 요청이 실패했을 때 대비 (오늘 결과가 있으면 스캔이 스스로 건너뜀)
 ]
@@ -19,4 +19,6 @@ GH_REPO = "younggeun/screener-claude"
 GH_WORKFLOW = "scan.yml"
 GH_SNAP = "close-snap.yml"
 GH_INTRADAY = "intraday.yml"
-# 비밀값 GH_DISPATCH_TOKEN (fine-grained, screener-claude 한 저장소, Actions 읽기·쓰기) 은 wrangler secret 으로만
+GH_CHART_REPO = "younggeun/Chart"
+GH_CHART = "data.yml"
+# 비밀값 GH_DISPATCH_TOKEN (fine-grained, screener-claude 와 Chart 두 저장소, Actions 읽기·쓰기) 은 wrangler secret 으로만
