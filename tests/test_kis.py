@@ -244,6 +244,55 @@ def test_quick_today_appends_bar_and_skips_adjusted(monkeypatch, tmp_path):
     assert "000001" not in slow and data.SERVED["한투 묶음"] == 1 and not failed
 
 
+def test_load_all_short_history_and_no_bars(monkeypatch, tmp_path):
+    """상장한 지 얼마 안 된 종목은 오늘 봉만 붙이고, 오후에 일봉이 없던 종목은 그날만 안 묻는다."""
+    import pandas as pd
+    import kis as kis_pkg
+    from screener import data
+    days = pd.bdate_range("2026-12-01", periods=10)
+    old = pd.DataFrame({k: 100.0 for k in ("open", "high", "low", "close", "volume")}, index=days[:-1])
+    f = tmp_path / "c.pkl.gz"
+    data.save_cache({"000001": old}, f)
+    r = {"open": 101, "high": 105, "low": 99, "close": 104, "volume": 5000, "value": 1, "prev_close": 100}
+    monkeypatch.setattr(kis_pkg, "get_client", lambda: type("F", (), {"multi_price": lambda self, c: {"000001": r}})())
+    monkeypatch.setattr(data, "_kis_ready", lambda: True)
+    monkeypatch.delenv("SCREENER_SOURCE", raising=False)
+    monkeypatch.setattr(data, "_quick_matches_daily", lambda *a: True)
+    monkeypatch.setattr(data, "NO_BARS", set())
+    asked = []
+    monkeypatch.setattr(data, "ohlcv", lambda code, n=0: asked.append(code) or old.iloc[:0])
+    data.save_no_bars(f, ["000009"], days[-1])
+    out, failed = data.load_all(["000001", "000008", "000009"], f, days)
+    assert len(out["000001"]) == 10 and out["000001"]["close"].iloc[-1] == 104
+    assert asked == ["000008"] and failed == ["000008", "000009"] and data.NO_BARS == {"000008", "000009"}
+    monkeypatch.setattr(data, "NO_BARS", set())
+    data.save_no_bars(f, ["000009"], days[-2])                    # 어제 적은 것은 쓰지 않음
+    asked.clear()
+    data.load_all(["000009"], f, days)
+    assert asked == ["000009"]
+
+
+def test_multi_price_keeps_every_chunk(monkeypatch, tmp_path):
+    from kis.client import KisClient
+    c = KisClient("k", "s", cache_dir=tmp_path)
+    monkeypatch.setattr(c, "get", lambda path, p: ({"output": [{"inter_shrn_iscd": v} for k, v in p.items() if "ISCD" in k]}, {}))
+    codes = [f"{i:06d}" for i in range(95)]
+    assert list(c.multi_price(codes)) == codes
+
+
+def test_sector_rows_handed_over(tmp_path, monkeypatch):
+    import datetime as dt
+    from kis import sectors
+    raw = {"KOSPI": {"index": {"r1m": 1.23}, "sectors": [{"name": "전기", "r1m": None}]}}
+    sectors.keep_rows(tmp_path, raw)
+    assert sectors.kept_rows(tmp_path) == raw
+    p = tmp_path / "sector-rows.json"
+    j = json.loads(p.read_text())
+    j["at"] = (dt.datetime.now(sectors.KST) - dt.timedelta(minutes=sectors.ROWS_MIN + 1)).isoformat()
+    p.write_text(json.dumps(j))
+    assert sectors.kept_rows(tmp_path) == {} and sectors.kept_rows(tmp_path / "x") == {}
+
+
 def test_quick_today_dropped_when_daily_disagrees(monkeypatch, tmp_path):
     import pandas as pd
     from screener import data

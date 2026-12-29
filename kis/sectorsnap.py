@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from .client import KST, KisClient, KisError
-from .sectors import asof, rank
+from .sectors import asof, kept_rows, rank
 
 MARKET_INDEX = {"KOSPI": "KOSPI", "KOSDAQ": "KOSDAQ"}
 # 업종이 아닌 지수(규모별·KRX·코스피200 계열 등)는 뺀다
@@ -121,10 +121,10 @@ def main(argv=None) -> int:
             print(f"## {m} keep {len(keep)}: {', '.join(keep)}")
             print(f"## {m} drop {len(drop)}: {', '.join(drop)}")
         return 0
-    markets, errors = {}, {}
+    markets, errors, kept = {}, {}, {} if a.force else kept_rows(c.cache_dir)
     for m in ("KOSPI", "KOSDAQ"):
         try:
-            markets[m] = sector_rows(c, m)
+            markets[m] = kept.get(m) or sector_rows(c, m)
         except KisError as e:
             errors[m] = f"{e.msg_cd} {e.msg1}"
     if not markets:
