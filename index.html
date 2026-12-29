@@ -452,6 +452,7 @@ footer p{margin:4px 0}
 .mine .row{grid-template-columns:1fr auto}.mine .myl,.mine .myc{grid-column:1/-1}.mine .myl{margin-top:4px;font-size:13px}.mine .myc{min-height:0;margin:6px 0}.mine .tags .wn{margin-left:0}.mine .tags .mute{font-size:12.5px}
 .mine .spark{grid-column:1/-1;width:100%;height:56px;margin:6px 0 2px}
 .mine .hist{grid-column:1/-1;font-size:12.5px;color:var(--mute);line-height:1.5}
+.mine .msb{margin-top:2px;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .mine .hist b{color:var(--ink);font-weight:600}
 .stp{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--wash);color:var(--mute);white-space:nowrap}
 .stp.P{background:#E24B4A;color:#fff}.stp.W{background:#BA7517;color:#fff}.stp.N{background:#3FA79B;color:#fff}.stp.B{background:#7F77DD;color:#fff}
@@ -1053,7 +1054,7 @@ const MYC=MySync.client({url:'https://screener-alert.screener-83c803.workers.dev
 const MYP=MyPush.client({nav:navigator,Notification:window.Notification,PushManager:window.PushManager,linked:()=>MYC.linked(),call:MYC.call,
   home:navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}});
 const wlRead=()=>MySync.view(MYC.rows()).live;
-let WL=wlRead(),SN={},mord='added';
+let WL=wlRead(),SN={};
 const wlCount=()=>{const n=$('#n-mine');if(n)n.textContent=WL.length?' '+WL.length:''};
 /* 저장은 담고 뺄 때만, 그 직전에 다시 읽어서: 다른 창에서 담은 것을 옛 목록으로 덮어쓰지 않게 */
 const wlSave=rows=>{MYC.save(rows);WL=MySync.view(rows).live;wlCount();mySoon()};
@@ -1147,24 +1148,31 @@ function mChart(w,pts){const M={};
    ${ia<ds.length-1?`<polyline fill="none" stroke="${last>=w.px?'var(--up)':'var(--dn)'}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pl(ia,ds.length-1)}"/>`:''}
    <circle cx="${xa}" cy="${ya}" r="2.6" fill="var(--ink)"/></svg>`}
 function mTrans(pts){const o=[];for(let i=1;i<pts.length;i++)if(pts[i].st==='P'&&pts[i-1].st!=='P')o.push(md(pts[i].d));return o}   // 담은 뒤 오늘 픽이 된 날
-function mineView(){const loading=snapLoad();histLoad();if(WL.some(w=>flowRow(w.code)))wbLoad();
+/* MY 정렬. 값이 없는 종목은 맨 아래, 값이 같으면 나중에 담은 것부터. 이미 뚫은 종목은 뚫을 자리가 없으니 아직인 종목 뒤 */
+const MO={added:'최근 담은 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',chg:'오늘 많이 오른 순',value:'거래대금 순',mcap:'시총 큰 순',ret:'수익률 순',name:'이름 순'};
+let mord=(()=>{try{const k=localStorage.getItem('mord');return MO[k]?k:'added'}catch(e){return'added'}})();
+const mKey={added:()=>0,top:r=>r.x?(r.x.st==='오늘 돌파'?1e3:0)+Math.abs(r.x.top/r.x.close-1):null,sup:r=>r.x&&r.x.st!=='오늘 돌파'&&r.x.sup?r.x.close/r.x.sup-1:null,
+  chg:r=>r.chg!=null?-r.chg:null,value:r=>r.val!=null?-r.val:null,mcap:r=>r.cap?-r.cap:null,ret:r=>-r.r,name:()=>0};
+const mSorted=l=>{const k=mKey[mord];return l.map(r=>[k(r),r]).sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]||(mord==='name'?a[1].w.name.localeCompare(b[1].w.name,'ko'):0)||b[1].w.added.localeCompare(a[1].w.added)||(b[1].w.t||0)-(a[1].w.t||0)).map(x=>x[1])};
+const mSub=r=>mord==='chg'&&r.chg!=null?`오늘 <span class="${updn(r.chg)}">${pct(r.chg)}</span>`:mord==='value'&&r.val!=null?'거래대금 '+big(r.val):mord==='mcap'&&r.cap?'시총 '+big(r.cap):'';
+function mineView(){const loading=snapLoad();histLoad();
+  if(WL.length&&(mord==='mcap'&&GMAP==null||mord==='value'&&!DT))(mord==='mcap'?mapLoad():dtLoad()).then(()=>{if(tab==='mine'&&(mord==='mcap'?GMAP:DT))render()});if(WL.some(w=>flowRow(w.code)))wbLoad();
   if(!WL.length)return empty('아직 담은 종목이 없어요','맨 위 돋보기로 찾거나 목록에서, 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요.')+myBox();
   const rows=WL.map(w=>{const pts=mSeries(w),now=pts[pts.length-1],r=(now.c/w.px-1)*100;
-    const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100}});
-  const so={added:(a,b)=>b.w.added.localeCompare(a.w.added),ret:(a,b)=>b.r-a.r,name:(a,b)=>a.w.name.localeCompare(b.w.name,'ko')}[mord];
-  rows.sort(so);
-  return `<div class="sortbar" role="group" aria-label="MY 정렬"><span class="lb">정렬</span>${[['added','담은 순'],['ret','수익률 순'],['name','이름 순']].map(([k,l])=>`<button data-mord="${k}" aria-pressed="${k===mord}">${l}</button>`).join('')}</div>
+    const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));const cur=now.d===R.date,x=cur?flowRow(w.code):null,sn=SN[now.d]&&SN[now.d].c&&SN[now.d].c[w.code],mp=GMAP&&GMAP.c[w.code];
+    return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100,cur,x,chg:sn?sn[2]:x?x.change_pct:null,val:x?x.value_eok:DT&&DT.date===now.d?(dtRow(w.code)||{}).value_eok:null,cap:x&&x.mcap_eok||(mp?mp[1]:null)}});
+  return `<div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
-  <div class="list cards mine">${rows.map(({w,pts,now,r,hi,lo})=>{const tr=mTrans(pts),a=now.tr||(now.d===R.date?trOf(w.code):null),wd=now.d===R.date?wide(w.code,w.added):'',cur=now.d===R.date,x=cur&&flowRow(w.code),cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
+  <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(now.d===R.date?trOf(w.code):null),wd=now.d===R.date?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="tags">${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
-   <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span></div>
+   <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span>${sb?`<div class="msb">${sb}</div>`:''}</div>
    ${x?`<div class="ws myl">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct((x.top/x.close-1)*100,1)})`}${x.st!=='오늘 돌파'&&x.sup?` · 지지 <b>${f(x.sup)}</b>`:''}</div>`:''}
    ${cd?`<div class="wc myc">${cd}</div>`:wd?`<div class="wide">${wd}</div>`:mChart(w,pts)}${HI||cd?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 저녁 7시쯤) 뒤부터 그려져요.'}</p>`}
    <div class="hist">${md(w.added)} ${f(w.px)}원에 담음${wd&&!cd?' (점선)':''}${pts.length>1?` · ${pts.length-1}거래일 · 최고 ${pct(hi)} · 최저 ${pct(lo)}`:''}<span data-al="${w.code}"></span>${tr.length?`<br><b>오늘 픽</b>에 오른 날 ${tr.slice(-3).join(', ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
   <p class="note">%는 담은 가격 대비예요. ${MYC.linked()||MYC.away?'':'기기를 바꾸기 전에 연동하거나 내보내기로 복사해 두세요. '}★를 누르면 빠져요.</p>${myBox()}`}
 function bindMine(){myBind();
-  document.querySelectorAll('[data-mord]').forEach(b=>b.onclick=()=>{mord=b.dataset.mord;render()});
+  document.querySelectorAll('[data-mord]').forEach(s=>s.onchange=()=>{mord=s.value;try{localStorage.setItem('mord',mord)}catch(e){}const y=scrollY;render();scrollTo(0,y)});
   const x=$('#wlx');if(x)x.onclick=async()=>{const s=JSON.stringify(WL);try{await navigator.clipboard.writeText(s);alert('MY '+WL.length+'종목을 복사했어요. 메모 등에 붙여 두세요.')}catch(e){prompt('아래 글을 복사해 두세요',s)}};
   const i=$('#wli');if(i)i.onclick=()=>{const s=prompt('내보내기로 복사한 글을 붙여 넣어 주세요 (지금 목록에 더해요)');if(!s)return;
     try{const a=JSON.parse(s);if(!Array.isArray(a))throw 0;let rows=MYC.rows(),n=0;WL=MySync.view(rows).live;a.forEach(w=>{if(w&&/^\w{6}$/.test(w.code)&&w.added&&+w.px>0&&!inWL(w.code)){rows=MySync.add(rows,{code:w.code,name:String(w.name||w.code),added:String(w.added),px:+w.px,st:String(w.st||'')},Date.now());WL=MySync.view(rows).live;n++}});wlSave(rows);render();alert(n+'종목을 더했어요')}catch(e){alert('형식이 맞지 않아요')}}}
@@ -1535,7 +1543,7 @@ let DT,DOPEN=null;
 let OB;const ownLoad=()=>OB!==undefined?Promise.resolve():(OB=null,j('mood/own.json').then(x=>{OB=x}).catch(()=>{OB=false}));
 function ownBox(c){const o=OB&&OB.c&&OB.c[c];if(!o)return'';return `<div class="obx"><h3>수급 20일</h3>${[['외국인',0],['연기금',1],['투신',2]].map(([t,i])=>{const v=o[i],n=runOf(v),q=v.reduce((a,b)=>a+b,0);return `<div><b>${t}</b><span class="rn ${updn(n)}">${runTx(n)}</span>${bars(v)}<em class="${updn(q)}">${jo(q)}</em></div>`}).join('')}</div>`}
 const runOf=v=>{const z=v.at(-1);if(!z)return 0;let n=0;for(let i=v.length-1;i>=0&&v[i]*z>0;i--)n++;return n*Math.sign(z)};
-function dtLoad(){if(DT!==undefined)return Promise.resolve();DT=null;return j('snap/detail.json').then(x=>{DT=x}).catch(()=>{DT=false})}
+let DTP;function dtLoad(){if(DTP)return DTP;DT=null;return DTP=j('snap/detail.json').then(x=>{DT=x}).catch(()=>{DT=false})}
 function dtRow(code){if(!DT||!DT.c[code])return null;const o={};DT.k.forEach((k,i)=>o[k]=DT.c[code][i]);return o}
 function detFrom(o){const l=o.close,w=x=>f(x)+'원',r=(a,b)=>b?(a/b-1)*100:null;
   const it=[['주가 > 150·200일선',`종가 ${w(l)} · 150일 ${w(o.ma150)} · 200일 ${w(o.ma200)}`,l>o.ma150&&l>o.ma200],
