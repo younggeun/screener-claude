@@ -276,7 +276,7 @@ details.more[open]>summary:after{transform:rotate(-135deg) translateY(-1px)}
 .er q{quotes:none;flex:none;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:8px;background:var(--wash);color:var(--mute)}.er q.w{background:var(--r-cau-wash);color:var(--r-cau)}.er q.e{background:var(--dn-wash);color:var(--dn)}.emo{display:block;width:100%;border:0;background:none;color:var(--mute);font-size:13.5px;padding:11px 0}
 .cbx{margin:12px 0 2px;padding:8px 14px;border-radius:14px;background:var(--wash);font-size:13.5px}.cbx>div{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:3px 0}.cbx b{white-space:nowrap}.cbx span{font-weight:600;white-space:nowrap}.cbx em{font-style:normal;color:var(--mute);text-align:right}
 .mkbar{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding:4px 16px}.mkbar::-webkit-scrollbar{display:none}.mkbar button{flex:none;border:0;border-radius:999px;background:var(--surface);color:var(--mute);font:inherit;font-size:13px;letter-spacing:-.02em;font-weight:600;padding:8px 10px;cursor:pointer}.mkbar [aria-selected=true]{background:var(--ink);color:var(--surface)}
-.iw{background:var(--wash);border-radius:12px;padding:10px 12px;font-size:13px;margin:0 0 12px}.ig{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic{background:var(--surface);border-radius:16px;padding:14px;min-width:0;font-size:13px}.ic>b{display:block;color:var(--mute);margin-bottom:6px}.ic>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0}.ic span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ic i{font-style:normal;font-weight:700;flex:none}.ic>.big{font-size:20px;font-weight:800;padding:0}.ic>.ib{gap:2px;padding:8px 0 4px}.ib u{height:6px;border-radius:3px}.ih{font-size:16px;margin:22px 2px 8px}.ih small{font-weight:500;font-size:12px;color:var(--mute);margin-left:8px}
+.iw{background:var(--wash);border-radius:12px;padding:12px 14px;font-size:13px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}.iw p{margin:0;min-width:0}.iw p b{display:block;font-size:14px}.iw p span{color:var(--mute)}.iw p span.up{color:var(--up)}.iw button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--surface);color:var(--accent);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.iw button:disabled{color:var(--mute);font-weight:600;cursor:default}.ig{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ic{background:var(--surface);border-radius:16px;padding:14px;min-width:0;font-size:13px}.ic>b{display:block;color:var(--mute);margin-bottom:6px}.ic>div{display:flex;justify-content:space-between;gap:6px;padding:4px 0}.ic span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ic i{font-style:normal;font-weight:700;flex:none}.ic>.big{font-size:20px;font-weight:800;padding:0}.ic>.ib{gap:2px;padding:8px 0 4px}.ib u{height:6px;border-radius:3px}.ih{font-size:16px;margin:22px 2px 8px}.ih small{font-weight:500;font-size:12px;color:var(--mute);margin-left:8px}
 .one{min-width:0;overflow:hidden}.sl{display:flex;align-items:center;gap:6px;height:46px;padding:0 16px;border-top:1px solid var(--rule);font-size:14px;min-width:0}.sl em{font-style:normal;font-size:12px;color:var(--mute);width:22px;flex:none}.sl .sv{flex:none;width:44px;height:30px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-right:4px}.sl .sv>*{max-width:44px;max-height:30px}.sl .sn{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl .star{margin-left:0;flex:none}.sl small{margin-left:auto;color:var(--mute);font-size:13px;flex:none}.sl b{width:58px;text-align:right;flex:none}@media(max-width:359px){.sl small{display:none}.sl b{margin-left:auto}}
 .ifold{display:block;width:100%;height:44px;border:0;border-top:1px solid var(--rule);background:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .mvn{display:flex;align-items:baseline;gap:10px;margin:14px 2px 2px}.mvn b{font-size:20px;font-weight:700}.mvn span{font-size:14px;color:var(--mute)}
@@ -683,7 +683,7 @@ const rr=(n,d=2)=>n==null||isNaN(n)?'-':(n>0?'+':n<0?'−':'')+Math.abs(+n).toFi
 const md=d=>{const [y,m,dd]=d.split('-');return `${+m}월 ${+dd}일`};
 const MORDER=['미너비니','오닐','쿨라메기','와인스타인','터틀'];
 const KORDER=['돌파','눌림','대기'];
-const KDESC={돌파:'오늘 종가로 피벗을 넘음',눌림:'오르던 종목이 10·20일선까지 내려왔다 반등',대기:'피벗 아래 5% 안, 넘으면 진입','눌림 대기':'손절폭만 8%를 넘어 픽에서 빠짐, 표시한 구간까지 눌리면 진입'};
+const KDESC={돌파:'오늘 종가로 피벗을 넘음',눌림:'오르던 종목이 10일선까지 쉬었다 반등',대기:'피벗 아래 5% 안, 넘으면 진입','눌림 대기':'손절폭만 8%를 넘어 픽에서 빠짐, 표시한 구간까지 눌리면 진입'};
 const KLEG=[...KORDER,'눌림 대기'];const atrTag=r=>r&&String(r.stop_basis||'').includes('ATR')?` (${esc(r.stop_basis)})`:'';const kcls=k=>'k-'+k.replace(/ /g,'');
 const kindsOf=p=>p.kinds||KORDER.filter(k=>(p.setups||[]).some(x=>x.kind===k));
 const kbadges=ks=>ks.map(k=>`<span class="kd ${kcls(k)}">${k}</span>`).join('');
@@ -1265,12 +1265,27 @@ const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',flow:'외�
 /* 장중: intraday/now.json 하나 (평일 10:30·13:00·14:50, screener/intraday.py). 그날 저녁 스캔이 올라오면 사라짐. 픽·흐름과 무관 */
 let IN=null,INt=0;
 const inOn=()=>IN&&CUR===DATES[0]&&IN.date>DATES[0]&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10);
-function inGet(){if(Date.now()-INt<3e5)return;INt=Date.now();j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&tab==='flow'&&inOn())render()}).catch(()=>{})}
+function inGet(now){if(!now&&Date.now()-INt<3e5)return;INt=Date.now();return j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&tab==='flow'&&inOn())render()}).catch(()=>{})}
+/* 새로 받기: 연동된 기기만, 평일 9:05~15:30, 5분에 한 번 (서버가 정함: cloudflare/alert/src/look.js). 1~2분 뒤 now.json 이 바뀐다 */
+let LK=null,LKt=0,lkBusy=0,lkErr=0,lkTm=0;
+const LKGAP=3e5,kst=t=>new Date((t||Date.now())+324e5).toISOString(),lkHour=()=>{const h=kst().slice(11,16);return h>='09:05'&&h<='15:30'};
+const lkOn=()=>!!LK&&LK.open&&LK.day===kst().slice(0,10)&&lkHour()&&MYC.linked()&&CUR===DATES[0]&&LK.day>DATES[0];
+const lkSet=x=>{LK={open:x.open,day:x.day,asked:x.ago==null?0:Date.now()-x.ago};lkGo()};
+/* wait 받는 중 · rest 방금 받음 · fail 5분이 지나도 안 옴 · '' 누를 수 있음 */
+const lkState=()=>{if(lkBusy)return'wait';if(lkErr)return'fail';const a=LK.asked;if(!a)return'';const got=inOn()&&IN.at>=kst(a).slice(11,16),in5=Date.now()-a<LKGAP;return got?in5?'rest':'':in5?'wait':Date.now()-a<4*LKGAP?'fail':''};
+const lkBtn=()=>{if(!lkOn())return'';const s=lkState();return `<button type="button" id="look"${s==='wait'||s==='rest'?' disabled':''}>${s==='wait'?'받는 중…':s==='rest'?Math.ceil((LK.asked+LKGAP-Date.now())/6e4)+'분 뒤 가능':'↻ 새로 받기'}</button>`};
+const lkSay=()=>{const s=lkOn()?lkState():'';return s==='wait'?'1~2분 걸려요. 다른 화면을 봐도 돼요':s==='fail'?'못 받았어요. 다시 눌러 주세요':inOn()?'종가 아님, 마감까지 바뀔 수 있어요':'누르면 지금 시장을 받아 와요'};
+const lkHead=()=>`<div class="iw"><p><b>${inOn()?`오늘 ${IN.at} 기준`:'아직 오늘 자료가 없어요'}</b><span${lkOn()&&lkState()==='fail'?' class="up"':''}>${lkSay()}</span></p>${lkBtn()}</div>`;
+function lkPaint(){const e=$('#view .iw');if(!e||mk!=='now')return;if(!inOn()&&!lkOn())return render();e.outerHTML=lkHead();lkBind()}
+function lkBind(){const b=$('#look');if(b)b.onclick=async()=>{if(lkBusy)return;lkBusy=1;lkErr=0;lkPaint();try{const x=await MYC.call('POST','/v1/look',{});lkBusy=0;lkSet(x)}catch(e){lkBusy=0;lkErr=1}lkPaint()}}
+function lkGo(){clearTimeout(lkTm);if(!LK||!LK.asked||Date.now()-LK.asked>LKGAP+2e4)return;lkTm=setTimeout(async()=>{if(document.visibilityState==='visible'){if(lkState()==='wait')await inGet(1);if(tab==='flow')lkPaint()}lkGo()},1e4)}
+function lkGet(){if(!lkHour()||!MYC.linked()||MYC.away||Date.now()-LKt<6e4)return;LKt=Date.now();MYC.call('GET','/v1/look').then(x=>{const was=lkOn();lkSet(x);if(tab==='flow'&&lkOn()!==was)render();else lkPaint()}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){inGet();lkGet()}});
 const inRow=(x,i,sub)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(x[1],'',x[0],x[3])}<div><div class="name" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}</div><div class="sub">${sub(x)}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></div>`;
 const inSlim=(x,i)=>`<div class="sl"><em>${i+1}</em><span class="sv">${av(x[1],'',x[0],x[3])}</span><span class="name sn" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}</span>${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}<small>${f(x[3])}</small><b class="${updn(x[4])}">${pct(x[4],1)}</b></div>`;
 const inSec=(t,n,L,sub)=>`<h3 class="ih">${t}${n?`<small>${n}개</small>`:''}</h3>${L.length?`<div class="list rows">${L.slice(0,5).map((x,i)=>inRow(x,i,sub)).join('')}${L.length>5?`<details class="mo30 one"><summary>${L.length-5}개 더 보기</summary>${L.slice(5).map((x,i)=>inSlim(x,i+5)).join('')}<button type="button" class="ifold">접기</button></details>`:''}</div>`:'<p class="lead">지금은 없어요</p>'}`;
-function nowView(){histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>${L.map(x=>`<div><span>${esc(x[0])}</span><i class="${updn(x[1])}">${pct(x[1],1)}</i></div>`).join('')}</div>`;
-  return `<p class="iw"><b>오늘 ${J.at} 기준</b> · 종가 아님, 마감까지 바뀔 수 있어요</p>
+function nowView(){if(!inOn())return lkHead();histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>${L.map(x=>`<div><span>${esc(x[0])}</span><i class="${updn(x[1])}">${pct(x[1],1)}</i></div>`).join('')}</div>`;
+  return `${lkHead()}
   <div class="ig">${[['KOSPI','코스피'],['KOSDAQ','코스닥']].map(([k,n])=>{const [u,z,d]=J.updown[k];return `<div class="ic"><b>${n}</b><div class="big ${updn(J.index[k])}">${pct(J.index[k],2)}</div><div class="ib" aria-hidden="true"><u style="flex:${u};background:var(--up)"></u><u style="flex:${z};background:var(--faint)"></u><u style="flex:${d};background:var(--dn)"></u></div><div><span class="up">▲ ${f(u)}</span><span class="dn">▼ ${f(d)}</span></div></div>`}).join('')}
   ${sl('강한 업종',J.strong)}${sl('약한 업종',J.weak)}</div>
   ${inSec('지금 뚫는 중',J.breaks.length,J.breaks,x=>`뚫은 자리 ${f(x[6])}`)}${inSec('급등주',J.up_n,J.up,x=>dots(x[2]?esc(x[2]):'',big(x[6])))}${inSec('거래대금 상위',0,J.value,x=>'거래대금 '+big(x[6]))}`}
@@ -1278,7 +1293,7 @@ function nowView(){histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>$
 function inBind(){const all=[...document.querySelectorAll('.one')];all.forEach(d=>{const last=d.previousElementSibling;
   d.querySelector('summary').onclick=e=>{e.preventDefault();const y=last.getBoundingClientRect().top;all.forEach(x=>x.open=x===d);scrollBy(0,last.getBoundingClientRect().top-y)};
   d.querySelector('.ifold').onclick=()=>{d.open=false;const h=d.closest('.list').previousElementSibling,y=h.getBoundingClientRect().top;if(y<60)scrollBy(0,y-60)}})}
-const marketView=()=>{inGet();const on=inOn();if(on&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `<div class="mkbar" role="tablist" aria-label="시장 보기">${[...(on?[['now','장중']]:[]),...Object.entries(MVK)].map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView}[mk]||moverView)()}`};
+const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `<div class="mkbar" role="tablist" aria-label="시장 보기">${[...(on?[['now','장중']]:[]),...Object.entries(MVK)].map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView}[mk]||moverView)()}`};
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
@@ -1668,7 +1683,7 @@ function wrView(){if(!T)return empty('실제 승률 기록이 아직 없어요',
     ${exitCmp(m)}
     <p class="mute" style="font-size:13px"><b>10일선</b>(지금 카드의 청산): 종가가 10일선 아래면 다음 날 시가. <b>CHoCH</b>: 종가가 마지막 스윙 저점(좌우 5봉 최저, 새로 생기면 올림) 아래면 다음 날 시가. <b>절반씩</b>: 두 규칙에 절반씩. 1R = 진입가에서 손절가까지.
     과거 1.3 신호(2021-07~2026-12): 10일선 건당 +0.03R · CHoCH +0.16R · 2025 상승장 +0.35R vs +0.89R · 2022 하락장 −0.38R vs −0.46R. 실제 픽으로 쌓아서 정해요.</p></div>
-   ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요. 픽이 하루 10개라 대략 몇 주 걸려요.</p>`:''}
+   ${m.small?`<p class="note">${m.n?`결과가 난 픽이 ${m.n}건뿐이라 한두 건에도 승률이 크게 흔들려요. `:''}30건쯤 쌓이면 기준과 비교할 만해요.</p>`:''}
    ${wFold('live','따라가는 중',live.length+'건',live.length?live.map(recLine).join(''):'<p class="mute" style="font-size:13.5px">지금 따라가는 종목이 없어요.</p>')}
    ${wFold('by','나눠 보기','기법·진입·업종·수급별',`<div class="sec"><h3>기법별</h3><div class="brk hd"><span></span><span></span><span>승률</span><span>승/채점</span></div>${MORDER.map(k=>brk(`<span class="tag t-${k}">${k}</span>`,G.by_method[k],L)).join('')}</div>
    <div class="sec"><h3>진입 종류별</h3>${KORDER.map(k=>brk(`<span class="kd k-${k}">${k}</span>`,G.by_kind[k],L)).join('')}</div>
@@ -1712,37 +1727,52 @@ function btSector(){
 
 /* ---------- 기준 ---------- */
 function guide(){return `<div class="panel guide">
- <h3>다섯 가지 기법을 함께 적용해요</h3>
- <ul><li><b>미너비니</b>: 상승 추세가 확실한 종목(트렌드 템플릿 8조건 중 7개 이상)이 흔들림을 점점 줄이며(VCP, 마지막 수축 때 거래량도 줄어듦) 고점을 넘는 자리.</li>
- <li><b>오닐 (CAN SLIM)</b>: RS 80 이상 강한 종목이 30% 넘게 오른 뒤 만든 컵앤핸들·플랫베이스를 넘는 자리. 분기·연간 EPS 25% 이상, 매출 25% 이상, 기관 순매수는 점수에 반영해요.</li>
- <li><b>쿨라메기</b>: 1·3·6개월 수익률 상위 10%이면서 하루 변동폭(ADR) 3.5% 이상인 주도주가 10·20일선까지 쉬었다 다시 오르는 자리, 짧게 쉰 깃발을 넘는 자리, 거래량 3배·+10% 급등(EP).</li>
- <li><b>와인스타인</b>: 주가는 바닥 다지기 → 상승 → 천장 → 하락 4단계를 돌아요. 30주선(150일선) 근처에서 몇 달 옆으로 기던 종목이, 30주선이 꺾이지 않고 시장보다 강할 때, 평소 2배 거래량으로 그 박스를 뚫고 2단계(상승)로 들어서는 날을 잡아요.</li>
- <li><b>터틀</b>: 종가가 최근 55거래일 최고가를 넘으면 산다는 단순한 추세 추종 규칙이에요. 손절은 진입가에서 하루 평균 변동폭(ATR 20일)의 2배 아래예요.</li></ul>
+ <h3>목표</h3>
+ <p>지수보다 낫고, 크게 잃지 않기. 아직 증명된 것은 아니에요. 스캐너는 넓게 뽑고, 업종과 테마를 보고 고르는 것은 직접 해요.</p>
+ <h3>어디에 무엇이 나오나</h3>
+ <ul><li><b>오늘 픽</b>: 아래 조건을 모두 통과한 종목. 점수순으로 최대 10개, 없는 날도 있어요.</li>
+ <li><b>관심</b>: 11~40위와 '눌림 대기'(손절폭만 8%를 넘은 종목).</li>
+ <li><b>지난 픽</b>: 종가가 손절 자리를 깨기 전까지 계속 보여 줘요.</li>
+ <li><b>흐름</b>: 크게 오른 뒤 버티는 종목 전부. 매수 신호가 아니라 직접 고르는 목록이에요.</li>
+ <li><b>시장 · 업종 · 일정</b>: 참고용이에요. 픽과 흐름을 뽑는 데는 쓰지 않아요. 업종 강도만 픽 점수에 ±5점 들어가요.</li></ul>
+ <h3>오늘 픽 조건</h3>
+ <ul><li><b>거래대금</b>: 20일 평균 코스피 100억, 코스닥 30억 이상</li>
+ <li><b>위치</b>: 1년 최고가에서 15% 안</li>
+ <li><b>거래량</b>: 평소의 5배를 넘으면 과열로 보고 뺌</li>
+ <li><b>손절폭</b>: 3~8%. 주도주(RS 90 이상, 트렌드 템플릿 8/8)의 돌파는 8%를 넘으면 1.5 ATR로 다시 재요</li>
+ <li><b>자리</b>: 아래 다섯 기법 중 하나 이상</li></ul>
+ <h3>다섯 기법</h3>
+ <ul><li><b>미너비니</b>: 오르던 종목의 흔들림이 점점 줄다가 고점을 넘는 자리</li>
+ <li><b>오닐</b>: RS 80 이상 종목이 컵앤핸들·플랫베이스를 넘는 자리</li>
+ <li><b>쿨라메기</b>: 1·3·6개월 상승률 상위 10% 종목이 10일선까지 쉬었다 오르거나, 짧은 깃발을 넘는 자리</li>
+ <li><b>와인스타인</b>: 몇 달 옆으로 기던 종목이 거래량 2배로 박스를 뚫는 자리</li>
+ <li><b>터틀</b>: 55일 최고가를 종가로 넘는 자리</li></ul>
  <h3>진입 종류</h3>
- <ul><li><b>돌파</b>: ${KDESC.돌파}. 다음 날 시가 근처가 진입 자리예요.</li>
- <li><b>눌림</b>: ${KDESC.눌림}.</li>
- <li><b>대기</b>: ${KDESC.대기}. 아직 진입 전이에요.</li>
- <li><b>주도주 ATR 손절</b>: 주도주이면서 RS 90 이상·트렌드 템플릿 8/8인 종목의 돌파는, 구조 손절이 8%를 넘으면 손절을 진입가 − 1.5 ATR(20일)로 다시 잡아요. 그게 3~8% 안이면 돌파 당일 픽 후보가 되고, 실제 승률도 그 손절로 R을 세요. 손절 옆에 (1.5 ATR)로 표시해요.</li>
- <li><b>눌림 대기</b> (관심에만): 다른 조건은 모두 통과했는데 손절폭만 8%를 넘어 픽에서 빠진 종목이에요. 손절가는 그대로 두고, 손절폭이 3~8% 안에 드는 가격 구간(위쪽 끝 = 손절폭 8%, 아래쪽 끝 = 돌파 기준선)을 보여줘요. 그 구간까지 눌리면 진입 자리예요. 아직 진입 신호가 아니라서 실제 승률에는 넣지 않아요.</li></ul>
- <h3>과거 검증으로 뺀 신호 (전략 1.3)</h3>
- <ul><li>2023년 9월~2026년 12월 모든 신호를 다시 채점해 성적이 나빴던 자리를 뺐어요: 52주 고점에서 15% 넘게 떨어진 종목, 손절폭 3% 미만, 신호일 거래량이 평소 5배를 넘는 과열, 쿨라메기 EP 당일 추격·20일선 눌림, 트렌드 템플릿 7개 미만의 10일선 눌림.</li>
- <li>2021년 7월~2026년 12월(2022 금리인상 하락장 포함)로 다시 검증하면, 1.3은 거르기 없는 1.1보다 하락장 손실을 75~90% 줄이고(매매 수 1/5), 2025 상승장에서는 남긴 종목만으로 +276R을 냈어요(1.1은 −19R). 같은 기간 데이터로 고른 규칙이라 앞으로도 같다는 보장은 없어요.</li>
- <li><b>청산은 '종가가 10일선 아래면 다음 날 시가'</b>예요. 같은 신호로 10일선 청산 +98R, 3R 목표 −189R, 2R 절반 익절 −33R이었어요. 성과가 소수의 +50% 종목에서 나오기 때문에 고정 목표에서 끊지 않아요. 2R·3R은 손익비를 가늠하는 참고 눈금이에요.</li>
- <li><b>하락장 경고</b>: 지수가 200일선 아래면 카드에 표시하고, 신규 비중을 국면 비중의 절반으로 줄여요(주의 50% → 25%). 현금도 포지션이에요. 2021 하반기~2022에는 어떤 필터·청산으로도 건당 −0.2~−0.4R이었어요. 진입은 하되 손절을 꼭 지키세요.</li></ul>
- <h3>실패한 돌파</h3>
- <p>돌파 기준선은 신호일 전날까지의 고가예요 (EP 급등은 제외). 돌파 다음 거래일 <b>확정 종가가 기준선 아래로 내려오면 실패</b>로 표시하고, 저녁 스캔에서 확정해요. 장중 값은 MCP에서 미리 보기로만 보여요.</p>
- <h3>주수 계산</h3>
- <p>오늘 픽 위 '주수 계산'에 한 종목 손실 한도를 넣으면, 손절가에 팔 때 잃는 돈이 그 한도를 넘지 않는 주수를 보여 줘요. 주당 손실 = 진입가 − 손절가 + 진입가 × 왕복 비용(기본 0.25%, 고정 수수료 없음).</p>
- <h3>리스크 먼저</h3>
- <ul><li>손절은 마지막 수축·손잡이·깃발·박스 저점 아래예요 (터틀은 2ATR). 손절폭이 8%를 넘는 자리는 빼요 (EP는 기본 −8%).</li>
- <li>한 종목 비중은 계좌 10% × 시장 국면 비중(공격 100% · 주의 50% · 방어 0%)이에요.</li>
- <li>2R·3R은 손절폭의 2배·3배 위 가격이에요.</li></ul>
- <h3>승률은 이렇게 세요</h3>
- <p>과거 데이터로 다시 돌린 결과가 아니라, 이 페이지에 실제로 올라간 픽을 그날부터 따라가요. 돌파·눌림은 다음 날 시가, 대기는 진입가를 넘는 날 산 것으로 보고, <b>손절가보다 +2R에 먼저 닿으면 승</b>이에요. 목표는 30% 이상이에요. 자세한 규칙은 승률 탭 아래에 있어요.</p>
+ <ul><li><b>돌파</b>: ${KDESC.돌파}</li>
+ <li><b>눌림</b>: ${KDESC.눌림}</li>
+ <li><b>대기</b>: ${KDESC.대기}</li></ul>
+ <h3>흐름 조건</h3>
+ <ul><li>40일 안에 30% 넘게 오름</li>
+ <li>오른 폭의 60% 넘게 되돌리지 않음</li>
+ <li>60일 최고가에서 15% 안, 50일선 위</li>
+ <li>거래대금 기준은 오늘 픽과 같음</li>
+ <li><b>강한 종목</b>: RS와 추세는 좋은데 위 조건에는 안 걸린 종목</li></ul>
  <h3>점수 100점</h3>
- <p>추세 20 · RS 20 · 셋업 20 · 거래량·변동성 수축 15 · 실적 10 · 수급 5 · 타점·손익비 10, 여기에 업종 강도 ±5 (주도 업종 +5, 약세 업종 −5, 100점 넘으면 100). 실적·수급을 확인하지 못하면 중립 점수를 주고 '미확인'으로 보여요. 항목별 점수는 각 종목의 '차트와 근거 전체'에 있어요.</p>
- <h3>보는 법</h3>
- <p>✓는 조건 통과, ✗는 미통과, ·는 참고 값이에요. 조건 체크표의 ?는 데이터가 없어 판정 못 한 조건이고, 통과로 세지 않아요. 색은 국장 관례대로 빨강이 상승·목표, 파랑이 하락·손절이에요.</p></div>`}
+ <p>추세 20 · RS 20 · 자리 20 · 거래량과 변동폭 15 · 실적 10 · 손절폭 10 · 수급 5, 업종 강도 ±5. 실적이나 수급을 모르면 중간 점수를 줘요.</p>
+ <h3>시장 국면과 비중</h3>
+ <ul><li>한 종목은 계좌의 10%를 기준으로 <b>공격 100% · 주의 50% · 방어 0%</b></li>
+ <li>지수가 200일선 아래면 그 절반 (주의 50% → 25%)</li>
+ <li>방어여도 픽은 보여 줘요. 새로 사지 않는 때라는 뜻이에요.</li></ul>
+ <h3>실제 승률</h3>
+ <p>12월 15일부터 이 페이지에 올라간 픽을 그대로 따라가요. <b>손절가보다 2R에 먼저 닿으면 승</b>이에요. 1R은 진입가에서 손절가까지, 2R은 그 두 배 위예요. 2R은 재는 눈금일 뿐, 팔라는 뜻이 아니에요. 카드의 '청산'(종가가 10일선 아래면 다음 날 시가)도 따로 재고 있어요.</p>
+ <h3>시험해서 알게 된 것</h3>
+ <ul><li>조건을 통과한 돌파를 계좌처럼 사 보면 두 기간 모두 코스피에 졌어요. 연수익 2016~2022년 −5.1% (코스피 +2.2%), 2022~2026년 +5.6% (코스피 +20.4%).</li>
+ <li>실적과 수급까지 본 오늘 픽은 과거로 시험한 적이 없어요. 실제 승률로 확인하는 중이에요.</li>
+ <li>비중을 줄이고 쉬는 방법은 도움이 됐어요.</li>
+ <li>차트 모양으로 더 고르는 시험은 모두 기준에 못 미쳤어요.</li>
+ <li>흐름 목록에 있다고 훨씬 잘 오르지는 않아요. 고르는 눈이 중요해요.</li>
+ <li>그래서 규칙은 과거가 아니라 앞으로 쌓이는 실제 기록을 보고 바꿔요.</li></ul>
+ <p>지금 전략 ${esc(R.strategy_version)}</p></div>`}
 
 /* ---------- 공통 ---------- */
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
@@ -1786,7 +1816,7 @@ function render(){
   document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const g=b.dataset.cf;CF[g]=!CF[g];try{localStorage.setItem('cf',JSON.stringify(CF))}catch(e){}render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()});
   if(tab==='mine')bindMine();
-  if(tab==='flow'&&mk==='now')inBind();
+  if(tab==='flow'&&mk==='now'){inBind();lkBind()}
   bindSizer();
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
