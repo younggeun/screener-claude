@@ -1,21 +1,22 @@
-"""코스닥 업종 수가 18/21 로 갈리는 까닭: 같은 조회를 메인·v2 코드로 번갈아 여러 번."""
-import subprocess, sys, json, time
-subprocess.run("git fetch -q origin main:refs/remotes/origin/main claude/v2:refs/remotes/origin/claude/v2 && git worktree add -q --detach /tmp/a origin/main && git worktree add -q --detach /tmp/b origin/claude/v2", shell=True, check=True)
+"""코스닥 업종 18/21: 메인·메인 복사본·v2 를 섞어 표본 늘리기. 묶음(구분값)마다 몇 개 오는지도."""
+import subprocess, sys, json, os, random
+from collections import Counter, defaultdict
+subprocess.run("git fetch -q origin main:refs/remotes/origin/main claude/v2:refs/remotes/origin/claude/v2 && for t in a b; do git worktree add -q --detach /tmp/$t origin/main; done; git worktree add -q --detach /tmp/c origin/claude/v2; echo '## 다른 파일(kis, 업종 조회에 쓰는 것)'; git diff --stat origin/main origin/claude/v2 -- kis/client.py kis/sectorsnap.py kis/__init__.py", shell=True, check=True)
 P = """
 import kis, json
 from kis import sectorsnap as S
-c = kis.get_client(); P = '/uapi/domestic-stock/v1/quotations/inquire-index-category-price'
-for _ in range(4):
-    q = c.sector_quotes('KOSDAQ'); k = [x['name'] for x in q if S.is_industry(x['code'], x['name'], 'KOSDAQ')]
-    print('Q', len(q), len(k), json.dumps(k, ensure_ascii=False))
-r = S.sector_rows(c, 'KOSDAQ')['sectors']; print('R', len(r), json.dumps([x['name'] for x in r], ensure_ascii=False))
+c = kis.get_client(); g = c.get; L = []
+def get(p, a, *x, **k):
+    r = g(p, a, *x, **k); L.append((a['FID_BLNG_CLS_CODE'], len(r[0].get('output2') or []), sum(S.is_industry(z.get('bstp_cls_code') or '', z.get('hts_kor_isnm'), 'KOSDAQ') for z in r[0].get('output2') or []))); return r
+c.get = get
+for _ in range(5):
+    L.clear(); q = c.sector_quotes('KOSDAQ'); print('Q', sum(S.is_industry(x['code'], x['name'], 'KOSDAQ') for x in q), L)
 """
-import os
-seen = []
-for i in range(3):
-    for t in "ab":
-        o = subprocess.run([sys.executable, "-c", P], cwd=f"/tmp/{t}", env={**os.environ, "PYTHONPATH": f"/tmp/{t}"}, capture_output=True, text=True)
-        for l in o.stdout.splitlines() + o.stderr.splitlines()[-2:]:
-            if l[:2] in ("Q ", "R "): seen.append(set(json.loads(l[l.index("["):]))); print("##", "메인" if t == "a" else "v2", l[:l.index("[")], flush=True)
-            else: print("## ?", l[:200], flush=True)
-al = set().union(*seen); print("## 들쭉날쭉한 업종", {n: sum(n in s for s in seen) for n in sorted(al) if not all(n in s for s in seen)}, "/", len(seen))
+N = {"a": "메인", "b": "메인복사", "c": "v2"}; order = list("abc") * 7; random.seed(1); random.shuffle(order); C = defaultdict(Counter); pat = Counter()
+for t in order:
+    o = subprocess.run([sys.executable, "-c", P], cwd=f"/tmp/{t}", env={**os.environ, "PYTHONPATH": f"/tmp/{t}"}, capture_output=True, text=True)
+    if o.returncode: print("## 실패", N[t], o.stderr[-150:]); continue
+    for l in o.stdout.splitlines():
+        if l[:2] == "Q ": _, n, d = l.split(" ", 2); C[N[t]][n] += 1; pat[(n, d)] += 1
+print("## 업종 수", {k: dict(v) for k, v in C.items()})
+for k, v in pat.most_common(12): print("##", v, k)
