@@ -9,6 +9,7 @@ import json
 import math
 import os
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -585,15 +586,17 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
+        snap["y"] = outside(live, prices, meta, data.LEFT_OUT, session)   # c 와 따로: 히트맵·순위는 c 만 본다
         write_snap(out, snap)
-        write_hist(out, live, report["date"])
+        write_hist(out, live | young(prices, live, session), report["date"])
+        print(f"[snap] {len(snap['c'])}종목 · 스캔 밖 {len(snap['y'])}종목 {dict(Counter(x[4] for x in snap['y'].values()))}")
     except Exception as e:  # noqa: BLE001
         print(f"[snap] 건너뜀: {e!r}")
         snap = None
     try:  # 전 종목 근거 숫자 (사이트 종목 근거 창). 실패해도 스캔은 계속
         from . import groups
         groups.write_detail(out, live, rs, report["date"])
-        n = groups.write_charts(out.parent / "cfonly" / "charts", live)
+        n = groups.write_charts(out.parent / "cfonly" / "charts", live | young(prices, live, session))
         print(f"[detail] {len(live)}종목 저장 · 차트 파일 {n}개 (Cloudflare 전용)")
     except Exception as e:  # noqa: BLE001
         print(f"[detail] 건너뜀: {e!r}")
@@ -784,6 +787,27 @@ def next_rank(rest: list[dict], nears: list[dict]) -> list[dict]:
 
 
 SNAP_KEEP = 250
+
+
+def young(prices: dict, live: dict, session: pd.Timestamp) -> dict:
+    """스캔에는 못 들지만 오늘 봉은 있는 종목 (상장 1년 미만 등). 검색·차트에만 쓴다."""
+    return {k: d for k, d in prices.items() if k not in live and len(d) and d.index[-1] == session}
+
+
+def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timestamp) -> dict:
+    """스캔 밖 종목도 검색에는 다 나오게: code → [이름, 종가, 등락률, '', 왜 스캔에 없나]. 가격이 없으면 None."""
+    out = {}
+    for k, m in meta.items():
+        if k in live:
+            continue
+        d = prices.get(k)
+        if d is None or not len(d):
+            out[k] = [m["name"], None, None, "", "일봉을 못 받음"]
+            continue
+        c, now = d["close"], d.index[-1] == session
+        why = "오늘 거래 없음" if not now else "상장 1년 미만" if d.index[0] > session - pd.Timedelta(days=400) else "거래한 날이 1년보다 적음"
+        out[k] = [m["name"], round(float(c.iloc[-1]), 2), round(float((c.iloc[-1] / c.iloc[-2] - 1) * 100), 2) if now and len(c) > 1 else None, "", why]
+    return out | {k: [n, None, None, "", why] for k, (n, why) in left.items() if k not in live}
 
 
 def snapshot(report: dict, live: dict, meta: dict, liquid: set, why: dict) -> dict:

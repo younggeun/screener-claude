@@ -95,9 +95,22 @@ def _num(x) -> float | None:
         return None
 
 
+LEFT_OUT: dict[str, list] = {}         # 스캔에서 빼는 종목: 코드 → [이름, 이유]. 사이트 검색에만 쓴다
+
+
+def _left_out(code: str, name: str) -> str:
+    if "스팩" in name or "SPAC" in name:
+        return "스팩"
+    if NOT_STOCK.search(name):
+        return "ETN" if "ETN" in name else "인프라 펀드" if "인프라" in name else "리츠"
+    return "우선주"
+
+
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop_duplicates("code")
     mask = [_is_common_stock(c, n) for c, n in zip(df["code"], df["name"])]
+    LEFT_OUT.clear()
+    LEFT_OUT.update({c: [n, _left_out(c, n)] for c, n, ok in zip(df["code"], df["name"], mask) if not ok})
     return df[mask].reset_index(drop=True)
 
 
