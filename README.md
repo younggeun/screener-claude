@@ -3,10 +3,10 @@
 미너비니(트렌드 템플릿·VCP) · 오닐(CAN SLIM·컵핸들·플랫베이스) · 쿨라메기(주도 모멘텀주 눌림·하이타이트 플래그·EP) ·
 와인스타인(30주선 위 2단계 돌파) · 터틀(55일 신고가)을 한 번에 스캔하고, 시장 국면(오닐의 M)과 손절폭(최대 8%)으로 걸러 하루 10개만 보여준다.
 
-- 매 거래일 18:10 KST 실행: Cloudflare Worker(`cloudflare/worker`, 배포는 `cf-worker.yml`)가 `scan.yml`을 부름 (19:10 Worker 예비, GitHub 19:40·20:30 예비, 21:05 누락 감시). Render MCP 10분 깨우기도 Worker
+- 매 거래일 18:10 KST 실행: Cloudflare Worker(`cloudflare/worker`, 배포는 `cf-worker.yml`)가 `scan.yml`을 부름 (19:10 Worker 예비, GitHub 19:40·20:30 예비, 21:05 누락 감시). Render MCP 10분 깨우기와 차트(Chart 저장소) 시세 갱신 요청도 Worker
 - 결과는 같은 저장소 gh-pages 브랜치(데이터 보관) → Cloudflare Pages https://screener-claude.pages.dev 로 배포 (`.github/actions/cf-pages`). GitHub Pages는 2026-12-22에 끔
   - 종목별 캔들 차트 파일은 매일 전부 바뀌어 gh-pages 대신 `cfdata` 브랜치(커밋 하나로 덮어씀)에 두고 Cloudflare 배포 때만 얹음
-- 시크릿: KIS_APP_KEY/SECRET, 텔레그램, CLOUDFLARE_API_TOKEN/ACCOUNT_ID, GH_DISPATCH_TOKEN(Worker의 스캔 요청용, fine-grained·이 저장소 Actions만·만료 없음)
+- 시크릿: KIS_APP_KEY/SECRET, 텔레그램, CLOUDFLARE_API_TOKEN/ACCOUNT_ID, GH_DISPATCH_TOKEN(Worker의 스캔·차트 갱신 요청용, fine-grained·이 저장소와 Chart의 Actions만·만료 없음)
 - 데이터: 한투(KIS) 일봉(KRX 종가·수정주가, 키 없거나 실패하면 네이버 일봉), 종목 목록 FinanceDataReader → 네이버(코스피·코스닥, 코스닥 글로벌 포함. 우선주·스팩·리츠·인프라 펀드·코넥스 제외), 실적·수급은 후보 종목만 네이버 금융
   - 네이버 일봉은 넥스트레이드 시간외 거래가 섞여 종가가 KRX 공식 종가와 대부분 날짜에서 다르다 (평균 0.9%, 최대 약 4%). 그래서 2026-12-17부터 한투를 먼저 쓴다. 리포트 `price_source`에 출처별 건수
   - 한투도 KRX 애프터마켓(2026-09-14 시작, 16:00~20:00) 뒤에는 오늘 종가·고가·저가에 애프터마켓 가격이 섞이고, 그날 밤까지 돌아오지 않는다 (2026-12-28 20:04 확인, 다음 날 아침엔 정규장 값). 그래서 15:40~15:59 에 정규장 봉을 저장해 두고(`close-snap.yml`) 스캔이 그 값을 쓴다. 같은 때 지난 날 일봉도 새로 맞춰 두어 저녁 스캔은 오늘 봉만 붙인다. 저장분이 없으면 1분봉으로 되살린다 (`screener/regular.py`, 스캔이 15분쯤 더 걸림). 마지막에 15:30 분봉과 다시 맞춰 본다 (`screener/closecheck.py`). 거래량은 한투 값 그대로 (지난 날 거래량에도 애프터마켓이 들어 있음)
