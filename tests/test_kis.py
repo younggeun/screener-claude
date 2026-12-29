@@ -425,3 +425,25 @@ def test_krx_close_fix_replaces_naver_today_bar(monkeypatch):
     data.SERVED["한투"] += 5
     data.SERVED["네이버"] += 1
     assert "1건은 오늘 봉을 한투 정규장 시세로 교체" in data.source_note()
+
+
+def test_kosdaq_sectors_always_include_the_three_often_missing(monkeypatch):
+    c = KisClient.__new__(KisClient)
+    row = lambda k, n: {"bstp_cls_code": k, "hts_kor_isnm": n, "bstp_nmix_prpr": "10", "bstp_nmix_prdy_ctrt": "1", "acml_tr_pbmn": "5", "acml_tr_pbmn_rlim": "1"}  # noqa: E731
+    rows, asked, down = [row("1006", "일반서비스"), row("1010", "건설")], [], set()
+
+    def daily(code, count):
+        asked.append(code)
+        if code in down:
+            raise KisError("x", None, "E", "m")
+        return pd.DataFrame({"close": [100.0, 102.0], "value": [1.0, 7.0]}, index=pd.to_datetime(["2026-12-28", "2026-12-29"]))
+    monkeypatch.setattr(c, "get", lambda *a, **k: ({"output2": rows}, None), raising=False)
+    monkeypatch.setattr(c, "index_daily", daily, raising=False)
+    q = {x["code"]: x for x in c.sector_quotes("KOSDAQ")}
+    assert set(q) == {"1006", "1010", "1032", "1033"} and asked == ["1032", "1033"]          # 온 것은 다시 안 물음
+    assert q["1033"] == {"code": "1033", "name": "IT 서비스", "close": 102.0, "change_pct": 2.0, "value_mil": 7.0, "value_share_pct": None}
+    down.add("1032")
+    assert {x["code"] for x in c.sector_quotes("KOSDAQ")} == {"1006", "1010", "1033"}
+    asked.clear()
+    c.sector_quotes("KOSPI")
+    assert not asked

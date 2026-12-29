@@ -61,6 +61,8 @@ ALLOWED_GET = {
 }
 MULTI_KEYS = {"open": "inter2_oprc", "high": "inter2_hgpr", "low": "inter2_lwpr", "close": "inter2_prpr",
               "volume": "acml_vol", "value": "acml_tr_pbmn", "prev_close": "inter2_prdy_clpr"}
+# 코스닥 업종 목록 조회가 부를 때마다 넣었다 뺐다 하는 업종 (목록이 100개에서 잘림) → 빠지면 지수 일봉으로 채운다
+KOSDAQ_OFTEN_MISSING = {"1010": "건설", "1032": "통신", "1033": "IT 서비스"}
 INDEX_CODE = {"KOSPI": "0001", "KOSDAQ": "1001", "KOSPI200": "2001"}
 RATE_LIMIT_MSG = {"EGW00201"}         # 초당 거래건수 초과
 TOKEN_EXPIRED_MSG = {"EGW00123", "EGW00121"}
@@ -486,6 +488,19 @@ class KisClient:
                 out.append({"code": code, "name": r.get("hts_kor_isnm"), "close": _num(r.get("bstp_nmix_prpr")),
                             "change_pct": _num(r.get("bstp_nmix_prdy_ctrt")), "value_mil": _num(r.get("acml_tr_pbmn")),
                             "value_share_pct": _num(r.get("acml_tr_pbmn_rlim"))})
+        for code, name in (KOSDAQ_OFTEN_MISSING if mk == "Q" else {}).items():
+            if code in seen:
+                continue
+            try:
+                d = self.index_daily(code, 2)
+            except KisError as e:
+                print(f"[업종] {name} 못 받음 ({e.msg_cd})")
+                continue
+            if len(d) == 2:
+                last, before = d.iloc[-1], d["close"].iloc[-2]
+                out.append({"code": code, "name": name, "close": float(last["close"]),
+                            "change_pct": round((float(last["close"]) / float(before) - 1) * 100, 2),
+                            "value_mil": _num(last["value"]), "value_share_pct": None})
         return out
 
     # ---------- 해외 지수·환율 ----------
