@@ -1,14 +1,15 @@
-"""고친 뒤: 코스닥 업종이 늘 21개인가, 채운 값이 목록 값과 같은가."""
-import os, subprocess, sys, json
+"""지수 일봉으로 채운 값 = 목록 값? (늘 오는 업종 + 세 업종이 목록에 올 때까지)"""
+import subprocess, sys
 subprocess.run("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD", shell=True, check=True); sys.path.insert(0, "/tmp/m")
 import kis
-from kis import client as K, sectorsnap as S, sectors
-c = kis.get_client(); n = []; real = {}; fill = {}
-for _ in range(10):
-    q = c.sector_quotes("KOSDAQ"); k = [x for x in q if S.is_industry(x["code"], x["name"], "KOSDAQ")]; n.append((len(k), len({x["code"] for x in k})))
-    for x in k:
-        if x["code"] in K.KOSDAQ_OFTEN_MISSING: (fill if x["value_share_pct"] is None else real)[x["code"]] = x
-print("## 업종 수(중복 없이)", n); print("## 목록에서 온 것", real); print("## 일봉으로 채운 것", fill)
-r = S.sector_rows(c, "KOSDAQ")["sectors"]; print("## 표", len(r), [(x["name"], x["rank"], x["of"], x["tier"], x["change_pct"], x["r1d"]) for x in r if x["code"] in K.KOSDAQ_OFTEN_MISSING]); json.dumps(r)
-print("## 코스피", len(S.sector_rows(c, "KOSPI")["sectors"]))
-x = sectors.scan_context(["036010"], None, c); print("## 스캔용", {m: len(v) for m, v in x["markets"].items()}, x["map"])
+from kis import client as K, sectorsnap as S
+c = kis.get_client(); seen = {}
+for _ in range(25):
+    for x in c.sector_quotes("KOSDAQ"):
+        if S.is_industry(x["code"], x["name"], "KOSDAQ") and x["value_share_pct"] is not None: seen[x["code"]] = x
+    if set(K.KOSDAQ_OFTEN_MISSING) <= set(seen): break
+bad = 0
+for k, x in seen.items():
+    d = c.index_daily(k, 2); y = (float(d["close"].iloc[-1]), round((d["close"].iloc[-1] / d["close"].iloc[0] - 1) * 100, 2), float(d["value"].iloc[-1])); ok = abs(y[0] - x["close"]) < .01 and abs(y[1] - x["change_pct"]) <= .011 and abs(y[2] / x["value_mil"] - 1) < .01; bad += not ok
+    if not ok or k in K.KOSDAQ_OFTEN_MISSING: print("##", ok, x["code"], x["name"].encode("unicode_escape").decode()[:20], "list", x["close"], x["change_pct"], x["value_mil"], "daily", y)
+print("## compared", len(seen), "bad", bad)
