@@ -1,9 +1,7 @@
-"""장중 화면 (claude/v2 코드) 실제 값 + 미리보기 자료. 게시(메인)는 안 함. 저녁이면 --force 와 오늘 스캔을 뺀 날짜표로 '장중인 척'."""
-import json, os, subprocess, sys
-from datetime import datetime, timedelta, timezone
+"""장중 화면 미리보기만 (저장해 둔 test/out/now.json, 한투 조회 없음). 미리보기에서만 '오늘 자료' 조건을 풀어 자정 뒤에도 보임."""
+import json, subprocess
 from pathlib import Path
-sh = lambda c, **k: subprocess.run(c, shell=True, check=True, **k)
-sh("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD")
-sh(f"cd /tmp/m && python -u -m screener.intraday --out {os.getcwd()}/cfonly --cache {os.getcwd()}/cache/ohlcv-krx.pkl.gz --force", env={**os.environ, "PYTHONPATH": "/tmp/m"})
-sh("mkdir -p test/out && cp cfonly/intraday/now.json test/out/now.json && git fetch -q --depth 1 origin gh-pages:gh-pages && git worktree add -q site gh-pages && cp -r /tmp/m/docs/. site/")
-t = f"{datetime.now(timezone(timedelta(hours=9))):%Y-%m-%d}"; f = Path("site/dates.json"); d = json.loads(f.read_text()); f.write_text(json.dumps([x for x in d if x != t])); print("## 날짜표", d[:2], "→", json.loads(f.read_text())[:2])
+sh = lambda c: subprocess.run(c, shell=True, check=True)
+sh("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD && mkdir -p cfonly/intraday && cp test/out/now.json cfonly/intraday/ && git fetch -q --depth 1 origin gh-pages:gh-pages && git worktree add -q site gh-pages && cp -r /tmp/m/docs/. site/")
+t = json.loads(Path("test/out/now.json").read_text())["date"]; f = Path("site/dates.json"); f.write_text(json.dumps([x for x in json.loads(f.read_text()) if x < t]))
+p = Path("site/index.html"); s = p.read_text(); a = "&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10)"; assert s.count(a) == 1; p.write_text(s.replace(a, ""))
