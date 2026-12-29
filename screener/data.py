@@ -49,7 +49,7 @@ def _get(url: str, params: dict, tries: int = 3) -> requests.Response:
 
 # ---------- 종목 목록 ----------
 # 스팩·리츠·인프라 펀드. 글자만 겹치는 회사(메리츠금융지주·블리츠웨이·NICE인프라·아인스팩씨엔에스)는 빼지 않는다
-NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|맥쿼리인프라|발해인프라")
+NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|기업인수목적|맥쿼리인프라|발해인프라")
 
 
 def _is_common_stock(code: str, name: str) -> bool:
@@ -99,7 +99,7 @@ LEFT_OUT: dict[str, list] = {}         # 스캔에서 빼는 종목: 코드 → 
 
 
 def _left_out(code: str, name: str) -> str:
-    if "스팩" in name or "SPAC" in name:
+    if "스팩" in name or "SPAC" in name or "기업인수목적" in name:
         return "스팩"
     if NOT_STOCK.search(name):
         return "ETN" if "ETN" in name else "인프라 펀드" if "인프라" in name else "리츠"

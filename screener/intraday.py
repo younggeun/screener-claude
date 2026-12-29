@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config as C, data, movers, wide
+from . import data, movers, wide
 from .day import KST
 
 FROM, TO = time(9, 5), time(15, 40)      # 이 밖이면 하지 않음 (늦게 온 예약)
@@ -28,7 +28,7 @@ def attach(cache: dict[str, pd.DataFrame], quotes: dict[str, dict], day: pd.Time
         if d is None or not q.get("volume") or any(not q.get(k) for k in ("open", "high", "low", "close", "prev_close")):
             continue
         b = d[d.index < day]
-        if len(b) < C.MIN_CANDLES - 1 or b.index[-1] != prev or abs(b["close"].iloc[-1] / q["prev_close"] - 1) >= .001:
+        if not len(b) or b.index[-1] != prev or abs(b["close"].iloc[-1] / q["prev_close"] - 1) >= .001:
             continue
         out[code] = pd.concat([b, pd.DataFrame([{k: float(q[k]) for k in COLS}], index=[day])])
     return out
