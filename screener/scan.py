@@ -791,7 +791,7 @@ SNAP_KEEP = 250
 
 
 def young(prices: dict, live: dict, session: pd.Timestamp) -> dict:
-    """스캔에는 못 들지만 오늘 봉은 있는 종목 (상장 1년 미만 등). 검색·차트에만 쓴다."""
+    """스캔에는 못 들지만 오늘 봉은 있는 종목 (새로 상장했거나 거래가 오래 멈췄던 종목). 검색·차트에만 쓴다."""
     return {k: d for k, d in prices.items() if k not in live and len(d) and d.index[-1] == session}
 
 
@@ -806,7 +806,7 @@ def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timest
             out[k] = [m["name"], None, None, "", "거래 정지 등으로 일봉 없음"]
             continue
         c, now = d["close"], d.index[-1] == session
-        why = "오늘 거래 없음" if not now else "상장 1년 미만" if d.index[0] > session - pd.Timedelta(days=400) else "거래한 날이 1년보다 적음"
+        why = "오늘 거래 없음" if not now else "거래 기록 1년 미만"
         out[k] = [m["name"], round(float(c.iloc[-1]), 2), round(float((c.iloc[-1] / c.iloc[-2] - 1) * 100), 2) if now and len(c) > 1 else None, "", why]
     return out | {k: [n, None, None, "", why] for k, (n, why) in left.items() if k not in live}
 

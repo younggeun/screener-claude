@@ -38,9 +38,9 @@ def test_outside_lists_every_stock_with_reason():
               "F": pd.DataFrame({"close": [1.0, 2.0]}, index=[pd.Timestamp("2025-01-02"), s])}
     meta = {k: {"name": k + "사"} for k in "ABCDEF"}
     y = outside({"A": prices["A"]}, prices, meta, {"G": ["G우", "우선주"]}, s)
-    assert y["B"] == ["B사", 110.0, 10.0, "", "상장 1년 미만"] and y["D"] == ["D사", 110.0, None, "", "상장 1년 미만"]
+    assert y["B"] == ["B사", 110.0, 10.0, "", "거래 기록 1년 미만"] and y["D"] == ["D사", 110.0, None, "", "거래 기록 1년 미만"]
     assert y["C"][1:] == [110.0, None, "", "오늘 거래 없음"] and y["E"][1:] == [None, None, "", "거래 정지 등으로 일봉 없음"]
-    assert y["F"][4] == "거래한 날이 1년보다 적음" and y["G"] == ["G우", None, None, "", "우선주"]
+    assert y["F"][4] == "거래 기록 1년 미만" and y["G"] == ["G우", None, None, "", "우선주"]
     assert set(y) | {"A"} == set("ABCDEFG")                       # 하나도 안 빠짐
     assert set(young(prices, {"A": 1}, s)) == {"B", "D", "F"}
 
