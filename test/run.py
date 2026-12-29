@@ -1,4 +1,4 @@
-"""장중 스캔 맛보기: 지금 값으로 분위기만. 게시 없음, 픽·흐름·기록은 안 건드림. 결과는 test/out/intraday.json"""
+"""장중 스캔 맛보기 (새 일봉으로 다시): 지금 값으로 분위기만. 게시 없음, 픽·흐름·기록은 안 건드림. 결과는 test/out/intraday.json"""
 import json, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
