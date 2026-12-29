@@ -802,7 +802,7 @@ def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timest
             continue
         d = prices.get(k)
         if d is None or not len(d):
-            out[k] = [m["name"], None, None, "", "일봉을 못 받음"]
+            out[k] = [m["name"], None, None, "", "거래 정지 등으로 일봉 없음"]
             continue
         c, now = d["close"], d.index[-1] == session
         why = "오늘 거래 없음" if not now else "상장 1년 미만" if d.index[0] > session - pd.Timedelta(days=400) else "거래한 날이 1년보다 적음"
