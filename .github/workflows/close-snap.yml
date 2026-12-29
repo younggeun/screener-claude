@@ -37,12 +37,12 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: regular, key: "regular-bars-${{ steps.day.outputs.d }}" }
       - name: 일봉 캐시 복원
-        if: steps.have.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.have.outputs.cache-hit != 'true' }}
         uses: actions/cache/restore@v4
         with: { path: cache, key: "ohlcv-${{ github.run_id }}", restore-keys: ohlcv- }
       - name: 지난 날 일봉 새로 맞추기 (실패해도 저녁 스캔이 알아서 받음)
         id: past
-        if: steps.have.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.have.outputs.cache-hit != 'true' }}   # 위 저장이 실패해도 일봉은 맞춰 둔다
         continue-on-error: true
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -50,7 +50,7 @@ jobs:
           KIS_ENV: prod
           KIS_CACHE_DIR: ${{ runner.temp }}/kis
         run: python -u -m screener.regular --refresh cache/ohlcv-krx.pkl.gz
-      - if: steps.past.outcome == 'success' && hashFiles('cache/ohlcv-krx.pkl.gz') != ''
+      - if: ${{ !cancelled() && steps.past.outcome == 'success' && hashFiles('cache/ohlcv-krx.pkl.gz') != '' }}
         uses: actions/cache/save@v4
         with: { path: cache, key: "ohlcv-${{ github.run_id }}" }
       - if: always() && steps.have.outputs.cache-hit != 'true'

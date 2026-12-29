@@ -40,8 +40,10 @@ def snap(client, codes: list[str], now: datetime | None = None) -> dict:
     if end.time() >= UNTIL:
         raise ValueError(f"받는 사이 {end:%H:%M} 이 됨 — 애프터마켓이 섞일 수 있어 버림")
     n, bad = closecheck.against(client, now.date(), {c: b[3] for c, b in bars.items()})
-    if bad or n < closecheck.NEED:
+    if bad:
         raise ValueError(f"15:30 분봉과 {n}종목 비교 · 다름 {len(bad)} {bad[:3]}")
+    if n < closecheck.NEED:                      # 분봉이 아직 안 나옴. 시각은 맞으니 저장하고, 저녁 스캔이 쓰기 전에 확인한다 (trusted)
+        print(f"[정규장 봉] 15:30 분봉을 {n}종목만 비교함 → 저장하고 저녁에 확인")
     return {"date": now.date().isoformat(), "at": now.isoformat(timespec="seconds"), "bars": bars}
 
 
@@ -52,6 +54,17 @@ def load(path: Path, session: pd.Timestamp) -> dict[str, list[float]]:
     except (OSError, ValueError):
         return {}
     return j.get("bars", {}) if j.get("date") == session.date().isoformat() else {}
+
+
+def trusted(client, saved: dict[str, list[float]], session: pd.Timestamp) -> dict[str, list[float]]:
+    """저장분의 종가가 15:30 분봉과 맞을 때만 그대로. 다르거나 확인할 수 없으면 빈 것 → 분봉으로 되살린다."""
+    if not saved:
+        return {}
+    n, bad = closecheck.against(client, session.date(), {c: b[3] for c, b in saved.items()})
+    if bad or n < closecheck.NEED:
+        print(f"[정규장 봉] 저장분을 쓰지 않음 (비교 {n} · 다름 {len(bad)}) → 분봉으로", flush=True)
+        return {}
+    return saved
 
 
 def from_minutes(client, code: str, day, high: float, low: float) -> tuple[float, float, float] | None:

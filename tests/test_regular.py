@@ -141,3 +141,24 @@ def test_refresh_keeps_only_finished_days(tmp_path, monkeypatch):
     assert R.refresh(["A"], f, S) == (1, 0)
     got = data.load_cache(f)["A"]
     assert got.index[-1] == y and got["volume"].iloc[-1] == 70
+
+
+def test_snap_saves_when_minutes_are_late_and_evening_checks_first(monkeypatch):
+    late = Snap()
+    late.f = {}                                                       # 15:40 에 분봉이 아직 안 나옴
+    assert len(R.snap(late, [*K.CODES], at(15, 40))["bars"]) == 10
+    good = {c: [100, 120, 90, 98] for c in K.CODES}
+    assert R.trusted(Snap(), good, S) is good and R.trusted(Snap(), {}, S) == {}
+    assert R.trusted(Snap(), {c: [100, 120, 90, 97] for c in K.CODES}, S) == {} and R.trusted(late, good, S) == {}
+
+
+def test_today_minutes_fill_in_when_past_day_query_is_empty():
+    now = datetime.now(KST).date()
+
+    class Today:
+        def minute_day(self, code, day, pages=1):
+            return minutes({})
+
+        def minute_today(self, code, until, pages):
+            return pd.DataFrame({"close": [98.0]}, index=pd.to_datetime([f"{now} 15:30"]))
+    assert K.against(Today(), now, {"005930": 98.0, "000660": 97.0})[0] == 2

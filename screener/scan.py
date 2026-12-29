@@ -429,7 +429,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         failed = [c for c in failed if c in data.NO_BARS or c in bad2]
     data.krx_close_fix(prices, session)                 # 네이버로 채운 종목도 오늘 봉은 KRX 15:30 종가로
     if client and bad:                                  # 오늘 봉에 애프터마켓 가격이 섞임 → 정규장 값으로 바꾸고 다시 확인
-        got = regular.fix(prices, session, client, regular.load(REGULAR, session))
+        got = regular.fix(prices, session, client, regular.trusted(client, regular.load(REGULAR, session), session))
         n, bad = closecheck.against(client, session.date(), {c: d["close"].iloc[-1] for c, d in prices.items()
                                                             if c in closecheck.CODES and d.index[-1] == session})
         if bad:
