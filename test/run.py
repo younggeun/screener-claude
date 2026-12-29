@@ -8,3 +8,8 @@ for i in range(10):
     time.sleep(10)
 print("## site same as main:", g == w, w[:8]); print("## dates", json.loads(get("https://screener-claude.pages.dev/dates.json"))[:2], "levels", json.loads(get("https://screener-claude.pages.dev/levels/latest.json"))["date"])
 # 작은 차트 배포 확인
+# 알림 서버: 연동 안 된 요청은 /v1/look 도 거절하나
+import urllib.error
+for m in ("GET", "POST"):
+    try: print("## look", m, urllib.request.urlopen(urllib.request.Request("https://screener-alert.screener-83c803.workers.dev/v1/look", method=m, headers={"origin": "https://screener-claude.pages.dev", "user-agent": "Mozilla/5.0"}), timeout=15).status)
+    except urllib.error.HTTPError as e: print("## look", m, e.code)
