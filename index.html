@@ -923,7 +923,7 @@ function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.gro
 /* 업종 가나다순일 때만 같은 업종 앞에 작은 제목 */
 function wRows(l,row){let g=null;return wSort(l).map(x=>{const n=x.group||'업종 정보 없음',h=wOrd==='group'&&n!==g?`<li class="wgh">${esc(n)} <b>${l.filter(y=>(y.group||'업종 정보 없음')===n).length}</b></li>`:'';g=n;return h+row(x)}).join('')}
 /* 흐름 한 줄 (흐름 탭과 종목 찾기가 같이 씀). tag: 이름 옆에 붙일 상태 표시 */
-function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${tag||(x.new?chip('새로','n'):'')+(fxHot(x.code)?chip('외인 상위','fx'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}</div>
+function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,q?q.st:'')}${tag||(x.new?chip('새로','n'):'')+(fxHot(x.code)?chip('외인 상위','fx'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}${x.ipo?chip('신규상장'):''}</div>
     <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
     <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
     ${x.wall?`<div class="ws">1년 최고가 <b>${f(x.wall)}</b> (${pct((x.wall/x.close-1)*100,1)})</div>`:''}
@@ -948,6 +948,7 @@ const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=t=>t.r
 /* 0 똑같음 · 1 앞부분 · 2 안에 있음 · 3 첫소리 · 4 업종 · -1 아님 */
 function sHit(name,code,group,q){const n=wNorm(name),c=code.toLowerCase();if(n===q||c===q)return 0;if(n.startsWith(q)||c.startsWith(q))return 1;if(n.includes(q))return 2;
   if(/^[ㄱ-ㅎ]+$/.test(q)&&cho(n).includes(q))return 3;return group&&wNorm(group).includes(q)?4:-1}
+const yShort=x=>x[4]==='신규상장'||x[4]==='거래 기록 1년 미만';
 function sFind(){const o=$('#sres'),q=wNorm($('#sq').value),d=R&&R.date;
   if(!q||!R){o.innerHTML='<p class="wqn">종목명, 코드, 업종으로 찾아요. 첫소리도 돼요. (ㅅㅅㅈㅈ → 삼성전자)</p>';return}
   if(SN[d]===undefined){SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine')render();if(!$('#srch').hidden)sFind()})}
@@ -956,9 +957,12 @@ function sFind(){const o=$('#sres'),q=wNorm($('#sq').value),d=R&&R.date;
   const s=SN[d];if(s)Object.entries(s.c).forEach(([c,x])=>{if(M.has(c))return;const h=sHit(x[0],c,'',q);if(h<0)return;const p=R.picks.some(y=>y.code===c);
     L.push({h,o:p?0:3,n:x[0],w:()=>`<li class="so" data-code="${c}" data-nm="${esc(x[0])}"><div class="wl"><div class="name">${esc(x[0])}${star({code:c,name:x[0],close:x[1]},x[3]==='L'?'':x[3],d)}${whereTags(c,x[3])}</div>
      <div class="wp"><b>${f(x[1])}</b> <span class="${updn(x[2])}">${pct(x[2],1)}</span></div>${x[3]==='L'&&hasFlow()?'<div class="ws">거래대금 부족</div>':''}</div></li>`})});
+  /* 1년치 기록이 없는 종목(흐름까지만 봄)과 스캔 밖 종목(거래 없음·우선주·스팩·리츠): 이름은 다 나오고, 가격이 있으면 가격도 */
+  if(s&&s.y)Object.entries(s.y).forEach(([c,x])=>{if(M.has(c))return;const h=sHit(x[0],c,'',q);if(h>=0)L.push({h,o:x[1]==null?5:4,n:x[0],w:()=>`<li class="so" data-code="${c}" data-nm="${esc(x[0])}"><div class="wl"><div class="name">${esc(x[0])}${x[1]!=null?star({code:c,name:x[0],close:x[1]},'',d):''}${yShort(x)?whereTags(c,''):chip('스캔 밖')}${x[4]==='신규상장'?chip('신규상장'):''}</div>
+     ${x[1]!=null?`<div class="wp"><b>${f(x[1])}</b>${x[2]!=null?` <span class="${updn(x[2])}">${pct(x[2],1)}</span>`:''}</div>`:''}${x[4]==='신규상장'?'':`<div class="ws">${esc(x[4])}</div>`}</div></li>`})});
   L.sort((a,b)=>(a.h>1)-(b.h>1)||a.o-b.o||a.h-b.h||a.n.length-b.n.length||a.n.localeCompare(b.n,'ko'));
   o.innerHTML=(L.length?`<p class="wqn">${L.length}종목${L.length>30?' 중 30개. 더 자세히 써 보세요':''}${s===null?' · 더 찾는 중…':''}</p><div class="wg"><ul>${L.slice(0,30).map(x=>x.w()).join('')}</ul></div>`
-    :`<p class="wqn">${s===null?'찾는 중…':s?'맞는 종목이 없어요. 새로 상장한 종목, 우선주, 스팩, 리츠는 스캔에서 빠져 있어요.':'이 날짜는 전 종목 기록이 없어 목록에 있는 종목만 찾을 수 있어요.'}</p>`);
+    :`<p class="wqn">${s===null?'찾는 중…':s&&s.y?'맞는 종목이 없어요.':s?'맞는 종목이 없어요. 이 날짜에는 새로 상장한 종목, 우선주, 스팩, 리츠가 빠져 있어요.':'이 날짜는 전 종목 기록이 없어 목록에 있는 종목만 찾을 수 있어요.'}</p>`);
   o.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()})}
 function sOpen(){$('#srch').hidden=false;document.body.classList.add('noscroll');const i=$('#sq');i.focus();i.select();sFind()}
 function sClose(){$('#srch').hidden=true;if(!DOPEN)document.body.classList.remove('noscroll');$('#sbtn').focus()}
@@ -1129,7 +1133,7 @@ function snapLoad(){const need=snapNeed().filter(d=>SN[d]===undefined);if(!need.
   need.forEach(d=>{SN[d]=null;j(`snap/${d}.json`).then(x=>{SN[d]=x}).catch(()=>{SN[d]=false}).then(()=>{if(tab==='mine'&&snapNeed().every(z=>SN[z]!==null))render()})});return true}
 function inReport(c){for(const [k,s] of [['picks','P'],['watch','W'],['below','B'],['near','N']]){const p=(R[k]||[]).find(x=>x.code===c);if(p)return{close:p.close,st:s}}return null}
 function mSeries(w){const pts=[];
-  for(const d of snapNeed().slice().reverse()){const r=SN[d]&&SN[d].c&&SN[d].c[w.code];if(d>=w.added&&r)pts.push({d,c:r[1],st:r[3],why:r[4],tr:r[5]})}
+  for(const d of snapNeed().slice().reverse()){const r=snRow(d,w.code);if(d>=w.added&&r&&r[1]!=null)pts.push({d,c:r[1],st:r[3],why:r[4],tr:r[5]})}
   if(!pts.length||pts[0].d!==w.added)pts.unshift({d:w.added,c:w.px,st:w.st,why:''});
   if(pts.length===1&&R.date>w.added){const q=inReport(w.code);if(q)pts.push({d:R.date,c:q.close,st:q.st,why:''})}
   return pts}
@@ -1163,7 +1167,7 @@ function mineView(){const loading=snapLoad();histLoad();
   if(WL.length&&(mord==='mcap'&&GMAP==null||mord==='value'&&!DT))(mord==='mcap'?mapLoad():dtLoad()).then(()=>{if(tab==='mine'&&(mord==='mcap'?GMAP:DT))render()});if(WL.some(w=>flowRow(w.code)))wbLoad();
   if(!WL.length)return empty('아직 담은 종목이 없어요','맨 위 돋보기로 찾거나 목록에서, 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요.')+myBox();
   const rows=WL.map(w=>{const pts=mSeries(w),now=pts[pts.length-1],r=(now.c/w.px-1)*100;
-    const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));const cur=now.d===R.date,x=cur?flowRow(w.code):null,sn=SN[now.d]&&SN[now.d].c&&SN[now.d].c[w.code],mp=GMAP&&GMAP.c[w.code];
+    const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));const cur=now.d===R.date,x=cur?flowRow(w.code):null,sn=snRow(now.d,w.code),mp=GMAP&&GMAP.c[w.code];
     return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100,cur,x,chg:sn?sn[2]:x?x.change_pct:null,val:x?x.value_eok:DT&&DT.date===now.d?(dtRow(w.code)||{}).value_eok:null,cap:x&&x.mcap_eok||(mp?mp[1]:null)}});
   return `<div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
@@ -1590,12 +1594,18 @@ function detFrom(o){const l=o.close,w=x=>f(x)+'원',r=(a,b)=>b?(a/b-1)*100:null;
    ['52주 고점 -25% 이내',`고점 ${w(o.hi52)} 대비 ${pct(r(l,o.hi52),1)}`,l>=o.hi52*.75],
    ['RS 70 이상',o.rs!=null?'RS '+o.rs:'미확인',o.rs!=null&&o.rs>=70]].map(([a,b,c])=>[a,b,o.ma200==null&&c!==undefined&&a!=='RS 70 이상'?null:!!c]);
   return{...o,tt:it.filter(x=>x[2]).length,tt_items:it,hi52:r(l,o.hi52),lo52:r(l,o.lo52),ma:Object.fromEntries(['10','20','50','150','200'].map(k=>[k,r(l,o['ma'+k])]))}}
+const snRow=(d,c)=>{const s=SN[d];return s&&(s.c&&s.c[c]||s.y&&s.y[c])||null};   // y: 스캔 밖 종목 (검색·MY·상세에서만)
 function scanSt(code){const q=inReport(code);if(q)return{st:q.st,why:''};const s=SN[CUR]&&SN[CUR].c&&SN[CUR].c[code];return s?{st:s[3]==='L'?'':s[3],why:s[3]==='L'?'거래대금 부족':s[4]}:{st:'',why:''}}
 async function openDet(code,name){DOPEN=code;const sh=$('#dsh');$('#dshbg').hidden=false;sh.hidden=false;document.body.classList.add('noscroll');
   sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div><div class="skel" style="height:120px;margin-top:12px"></div>`;
   bindDet();
   if(SN[CUR]===undefined){SN[CUR]=null;j(`snap/${CUR}.json`).then(x=>{SN[CUR]=x}).catch(()=>{SN[CUR]=false})}
   await Promise.all([dtLoad(),mapLoad(),ownLoad(),calLoad()]);if(DOPEN!==code)return;const o=dtRow(code),mp=GMAP&&GMAP.c[code];
+  const y=!o&&SN[CUR]&&SN[CUR].y&&SN[CUR].y[code];
+  if(y){sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}${y[1]!=null?star({code,name,close:y[1]},'',CUR):''}</div><div class="sub">${code}</div></div>
+    <div class="r">${y[1]!=null?`<b>${f(y[1])}</b><br><span class="${updn(y[2])}">${y[2]!=null?pct(y[2]):''}</span>`:''}</div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
+   ${calBox(code)}<div class="gchart"></div><p class="note"><b>${yShort(y)?'':'스캔 밖 · '}${esc(y[4])}</b><br>${yShort(y)?'흐름에는 들어갈 수 있고, 오늘 픽은 1년치 기록이 쌓인 뒤부터 봐요.':'오늘 픽과 흐름에서는 빠져요.'}</p>`;
+    bindDet();sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();toggleStar(b);if(tab==='mine')render()});stockChart(sh.querySelector('.gchart'),code);return}
   if(!o){sh.innerHTML=`<div class="dh"><div><div class="name" id="dsht">${esc(name)}</div><div class="sub">${code}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
     ${empty(DT===false?'근거 숫자가 아직 없어요':'이 종목 숫자가 없어요',DT===false?'전 종목 근거는 다음 스캔(평일 저녁 7시쯤) 뒤부터 나와요.':'스캔 대상(거래대금·상장 기간)에서 빠진 종목이에요.')}`;bindDet();return}
   const s={...detFrom(o),code,name,...scanSt(code)};
