@@ -39,6 +39,7 @@ class Client:
 @pytest.fixture
 def site(tmp_path, monkeypatch):
     codes = [f"{i:06d}" for i in range(12)]
+    monkeypatch.setattr(data, "newly_listed", lambda day: set())
     monkeypatch.setattr(data, "universe", lambda: pd.DataFrame({"code": codes, "name": [f"종목{c[-2:]}" for c in codes], "market": ["KOSPI"] * 6 + ["KOSDAQ"] * 6, "mcap_eok": 1000.0}))
     cache = tmp_path / "cache" / "ohlcv-krx.pkl.gz"
     cache.parent.mkdir()
@@ -54,11 +55,13 @@ def test_run_writes_one_small_file_and_leaves_cache_alone(site):
     data.save_cache({c: bars() for c in codes}, cache)
     before = {p: p.read_bytes() for p in cache.parent.iterdir()}
     r = I.run(out, cache, Client({c: q(112.0 if i < 6 else 98.0) for i, c in enumerate(codes)}), NOW)
-    assert [str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()] == ["intraday/now.json"]
+    assert [str(p.relative_to(out)) for p in sorted(out.rglob("*")) if p.is_file()] == ["intraday/flow.json", "intraday/now.json"]
     assert {p: p.read_bytes() for p in cache.parent.iterdir()} == before
     assert json.loads((out / "intraday/now.json").read_text()) == json.loads(json.dumps(r, default=float))
     assert r["date"] == "2026-12-30" and r["index"] == {"KOSPI": 2.0, "KOSDAQ": -1.0} and r["updown"] == {"KOSPI": [6, 0, 0], "KOSDAQ": [0, 0, 6]}
     assert r["strong"] == [["가", 12.0]] and r["weak"] == [["나", -2.0]] and r["up_n"] == 0                      # 거래대금 10억 미만은 급등주 아님
+    now = json.loads((out / "intraday/flow.json").read_text())
+    assert (now["date"], now["at"][2]) == ("2026-12-30", ":") and now["px"]["000000"][:2] == [112, 12.0] and len(now["px"]) == 12
     assert r["value"][0][:6] == ["000000", "종목00", "가", 112.0, 12.0, 100.0] and len(r["value"]) == 12
 
 
@@ -84,5 +87,5 @@ def test_attach_skips_split_adjusted_and_untraded():
 def test_every_riser_is_kept():
     codes = [f"{i:06d}" for i in range(30)]
     quotes = {c: q(115.0 + i / 10, vol=2e8) for i, c in enumerate(codes)}
-    r = I.build(I.attach({c: bars() for c in codes}, quotes, DAY, PREV), quotes, {c: {"name": c, "market": "KOSPI"} for c in codes}, {}, {"KOSPI": 0.}, DAY, "10:30")
+    r, _ = I.build(I.attach({c: bars() for c in codes}, quotes, DAY, PREV), quotes, {c: {"name": c, "market": "KOSPI"} for c in codes}, {}, {"KOSPI": 0.}, DAY, "10:30")
     assert (r["up_n"], len(r["up"]), len(r["value"])) == (30, 30, 20)
