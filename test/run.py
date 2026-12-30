@@ -1,15 +1,22 @@
-"""한투 공개 종목 파일(kospi/kosdaq_code.mst)에서 상장일 자리 찾기. 로그인·토큰 없음."""
-import io, re, time, zipfile, requests
+"""신규상장 표시까지 붙인 최종 코드(claude/v2)를 저장된 일봉으로 돌려 봄. 한투 조회·게시 없음."""
+import json, subprocess, sys
 from collections import Counter
-KNOW = {"005930": "19750611", "000660": "19961226", "035720": "19991111"}
-for m, tail in (("kospi", 228), ("kosdaq", 222)):
-    t = time.time(); b = requests.get(f"https://new.real.download.dws.co.kr/common/master/{m}_code.mst.zip", timeout=30).content
-    z = zipfile.ZipFile(io.BytesIO(b)); L = [x.rstrip(b"\r") for x in z.read(z.namelist()[0]).split(b"\n") if x.strip()]
-    print("##", m, len(b), len(L), Counter(len(x) for x in L), round(time.time() - t, 1), "초")
-    R = {x[:9].decode().strip(): x[-tail:] for x in L}
-    for c, d in KNOW.items():
-        if c in R: print("##", c, "뒤쪽 위치", [i.start() for i in re.finditer(d.encode(), R[c])], R[c][:0])
-    pos = Counter(i for r in R.values() for i in range(len(r) - 7) if re.fullmatch(rb"(19[5-9]\d|20[0-2]\d)(0[1-9]|1[0-2])([0-2]\d|3[01])", r[i:i + 8]))
-    print("## 날짜로 보이는 자리", pos.most_common(4)); p = pos.most_common(1)[0][0]
-    for c in ("005930", "0091L0", "476830", "035890", "068790", "004380", "271160", "0220W0", "0126Z0", "0158J0", "298000", "217590", "279570", "264450"):
-        if c in R: print("##", c, R[c][p:p + 8])
+from pathlib import Path
+sh = lambda c: subprocess.run(c, shell=True, check=True)
+sh("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD && git fetch -q --depth 1 origin gh-pages:gh-pages && git worktree add -q site gh-pages")
+sys.path.insert(0, "/tmp/m")
+import pandas as pd
+from screener import data, wide, groups, scan
+D = json.loads(Path("site/dates.json").read_text())[0]; ses = pd.Timestamp(D)
+U = data.universe(); meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": r.mcap_eok} for r in U.itertuples()}
+P = {k: d for k, d in data.load_cache(Path("cache/ohlcv-krx.pkl.gz")).items() if k in meta}
+gm = groups.load_map(Path("cache/group_map.json")) or {"groups": {}, "stocks": {}}; G = {k: gm["groups"].get(n, "") for k, n in gm["stocks"].items()}
+rep = json.loads(Path(f"site/reports/{D}.json").read_text())
+ipo = data.newly_listed(ses); full = {k: d for k, d in P.items() if d.index[-1] == ses}; live = {k: d for k, d in full.items() if len(d) >= 260}
+assert full.keys() == (live | scan.young(P, live, ses)).keys()
+b = wide.build(full, meta, D, G, [x["code"] for x in rep["near"]], ipo); y = scan.outside(live, P, meta, data.LEFT_OUT, ses, ipo)
+print("## 흐름", [len(x) for x in b[:3]], "신규상장", [x["name"] for L in b[:3] for x in L if x.get("ipo")])
+print("## 260봉 미만인데 표시 없음", [meta[k]["name"] for k, d in full.items() if len(d) < 260 and k not in ipo])
+print("## 검색", len(live) + len(y), Counter(x[4] for x in y.values()))
+Path("test/out").mkdir(exist_ok=True); Path("test/out/y.json").write_text(json.dumps(y, ensure_ascii=False))
+Path("test/out/wide.json").write_text(json.dumps({"wide": b[0], "strong": b[1], "thin": b[2], "bars": b[3]}, ensure_ascii=False, default=float))
