@@ -24,8 +24,13 @@ def _bars(client, code: str, day):
     m = client.minute_day(code, day, pages=1)
     if (m.empty or m.index[-1].strftime("%H:%M") != "15:30") and day == datetime.now(KST).date():
         t = client.minute_today(code, until="153000", pages=1)
-        m = t[t.index.date == day] if len(t) else t
+        m = real(t[t.index.date == day]) if len(t) else t
     return m
+
+
+def real(m):
+    """거래가 있는 봉만. 당일 분봉은 종가 단일가가 들어오기 전(2026-12-30 15:59 에도) 15:20 뒤를 15:19 가격·거래량 0 인 봉으로 채워 준다."""
+    return m[m["volume"] > 0] if "volume" in m.columns else m
 
 
 def against(client, day, closes: dict[str, float]) -> tuple[int, list[str]]:

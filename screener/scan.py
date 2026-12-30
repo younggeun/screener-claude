@@ -405,11 +405,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
             raise Holiday("장중이라 오늘 봉이 아직 안 끝났어요 (15:40 이후나 다음 날 09:00 전에 스캔) — 건너뜀")
         if session.date() != want:
             raise Holiday(f"{want} 봉 없음 (마지막 {session.date()}) — 휴장일로 보고 건너뜀")
-    client = close_check = None                         # 오늘 종가가 15:30 종가인지 (애프터마켓 가격이면 아래에서 고침)
+    client, close_check, unsure = None, None, False     # 오늘 종가가 15:30 종가인지 (애프터마켓 가격이면 아래에서 고침)
     if data._kis_ready() and os.environ.get("SCREENER_SOURCE", "").lower() != "naver":
         import kis
         client = kis.get_client()
         n, bad = closecheck.compare(client, session)
+        # 다르거나, 장 끝난 날 저녁인데 15:30 분봉이 아직 없어 확인할 수 없음 → 애프터마켓 가격일 수 있다
+        unsure = bool(bad) or (n < closecheck.NEED and session.date() == datetime.now(KST).date())
         close_check = {"ok": n >= closecheck.NEED and not bad, "n": n, "fixed": None}
         lap("종가 확인", str(close_check))
     uni = data.universe()
@@ -422,21 +424,24 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         ex.shutdown(wait=False)
     meta = {r.code: {"name": r.name, "market": r.market, "mcap_eok": _mcap(getattr(r, "mcap_eok", None))}
             for r in uni.itertuples()}
-    prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index, moving=bool(client and bad))
+    prices, failed = data.load_all(list(meta), cache, index["KOSPI"].index, moving=unsure)
     again = [c for c in failed if c not in data.NO_BARS]  # 한 번 더 시도. 일봉이 아예 없는 종목은 빼고
     if again:
         retry, bad2 = data.load_all(again, cache)
         prices.update(retry)
         failed = [c for c in failed if c in data.NO_BARS or c in bad2]
     data.krx_close_fix(prices, session)                 # 네이버로 채운 종목도 오늘 봉은 KRX 15:30 종가로
-    if client and bad:                                  # 오늘 봉에 애프터마켓 가격이 섞임 → 정규장 값으로 바꾸고 다시 확인
+    if unsure:                                          # 오늘 봉에 애프터마켓 가격이 섞임 → 정규장 값으로 바꾸고 다시 확인
         got = regular.fix(prices, session, client, regular.trusted(client, regular.load(REGULAR, session), session))
         n, bad = closecheck.against(client, session.date(), {c: d["close"].iloc[-1] for c, d in prices.items()
                                                             if c in closecheck.CODES and d.index[-1] == session})
         if bad:
             raise closecheck.NotFinal(f"고친 뒤에도 15:30 종가와 달라요: {', '.join(bad[:3])}")
+        saved_most = got["saved"] >= 0.9 * len(prices)
+        if n < closecheck.NEED and not saved_most:       # 저장분도 15:30 분봉도 없음 → 15:19 가격이 종가가 된다
+            raise closecheck.NotFinal(f"15:30 종가를 확인할 수 없어요 (비교 {n}종목 · 저장분 {got['saved']}종목)")
         failed += got["failed"]
-        close_check = {"ok": n >= closecheck.NEED, "n": n, "fixed": {k: got[k] for k in ("saved", "minutes", "no_trade", "changed")}}
+        close_check = {"ok": n >= closecheck.NEED or saved_most, "n": n, "fixed": {k: got[k] for k in ("saved", "minutes", "no_trade", "changed")}}
         lap("정규장 봉", str(close_check))
     lap("종목 일봉", f"{len(prices)}종목 · 실패 {len(failed)} · 출처 {dict(data.SERVED)} · 한투 호출 누적 {_kis_calls()}")
     data.save_cache(prices, cache)
