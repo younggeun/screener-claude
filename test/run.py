@@ -7,7 +7,7 @@ for i in range(12):
     r = requests.get(f"{B}?t={time.time()}", timeout=20); s = hashlib.sha256(r.content).hexdigest()
     if s == m: break
     time.sleep(8)
-print("##", r.status_code, "같음" if s == m else "다름", "nowLine" in r.text)
+print("##", r.status_code, "같음" if s == m else "다름", "miniFill0" in r.text)
 n = requests.get(f"{B}intraday/now.json?t={time.time()}", timeout=20).json(); f = requests.get(f"{B}intraday/flow.json?t={time.time()}", timeout=20)
 print("## now", n["date"], n["at"], n["n"], n["up_n"], len(n["up"]), "flow", f.status_code)
 if f.ok and f.headers["content-type"].startswith("application/json"):
