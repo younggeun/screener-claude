@@ -927,7 +927,7 @@ function wSort(l){if(wOrd==='group')return l.slice().sort((a,b)=>!a.group-!b.gro
 /* 업종 가나다순일 때만 같은 업종 앞에 작은 제목 */
 function wRows(l,row){let g=null;return wSort(l).map(x=>{const n=x.group||'업종 정보 없음',h=wOrd==='group'&&n!==g?`<li class="wgh">${esc(n)} <b>${l.filter(y=>(y.group||'업종 정보 없음')===n).length}</b></li>`:'';g=n;return h+row(x)}).join('')}
 /* 흐름 한 줄 (흐름 탭과 종목 찾기가 같이 씀). tag: 이름 옆에 붙일 상태 표시 */
-function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x.pc?{...x,close:x.pc}:x,q?q.st:'')}${tag||(x.was?chip('종가 땐 '+x.was,'s-st'):'')+(x.new?chip('새로','n'):'')+(fxHot(x.code)?chip('외인 상위','fx'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}${x.ipo?chip('신규상장'):''}</div>
+function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x.pc?{...x,close:x.pc}:x,q?q.st:'')}${tag||(x.noP?chip('종가 기준'):'')+(x.was?chip('종가 땐 '+x.was,'s-st'):'')+(x.new?chip('새로','n'):'')+(fxHot(x.code)?chip('외인 상위','fx'):'')+(R.picks.some(p=>p.code===x.code)?chip('오늘 픽','p'):'')}${x.ipo?chip('신규상장'):''}</div>
     <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
     <div class="ws">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct(g,1)})`}</div>
     ${x.wall?`<div class="ws">1년 최고가 <b>${f(x.wall)}</b> (${pct((x.wall/x.close-1)*100,1)})</div>`:''}
@@ -981,7 +981,7 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
    ${ob}
    <div class="wk"><label class="sortsel"><span>정렬</span><select data-word aria-label="흐름 정렬">${Object.entries(WO).map(([k,v])=>`<option value="${k}"${k===wOrd?' selected':''}>${v}</option>`).join('')}</select></label></div>
-   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[...(R.gone&&R.gone.length?[['지금은 빠진 종목',R.gone,'종가로는 흐름이었는데, 지금 가격으로는 조건을 벗어났거나 오늘 거래가 없어요. 마감까지 바뀔 수 있어요.']]:[]),['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>[t,(l||[]).filter(ok),d]).map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
+   ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[...(R.gone&&R.gone.length?[['지금은 빠진 종목',R.gone,'종가로는 흐름이었는데, 지금 가격으로는 조건을 벗어났어요. 마감까지 바뀔 수 있어요.']]:[]),['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>[t,(l||[]).filter(ok),d]).map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-nowpx]')){nowPx=!nowPx;const y=scrollY;render();scrollTo(0,y);return}const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
@@ -1177,7 +1177,7 @@ function mineView(){const loading=snapLoad();histLoad();
   return `<div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
   <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(cur?trOf(w.code):null),wd=now.d===R.date?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
-    <div class="tags">${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
+    <div class="tags">${liveOn()&&!now.lv?chip('종가 기준'):''}${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
    <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span>${sb?`<div class="msb">${sb}</div>`:''}</div>
    ${x?`<div class="ws myl">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct((x.top/x.close-1)*100,1)})`}${x.st!=='오늘 돌파'&&x.sup?` · 지지 <b>${f(x.sup)}</b>`:''}</div>`:''}
    ${cd?`<div class="wc myc">${cd}</div>`:wd?`<div class="wide">${wd}</div>`:mChart(w,pts)}${HI||cd?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 저녁 7시쯤) 뒤부터 그려져요.'}</p>`}
@@ -1276,17 +1276,18 @@ let IN=null,INt=0;
 const inOn=()=>IN&&CUR===DATES[0]&&IN.date>DATES[0]&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10);
 function inGet(now){if(!now&&Date.now()-INt<3e5)return;INt=Date.now();return j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&['flow','cand','mine'].includes(tab)&&inOn())render()}).catch(()=>{})}
 /* 현재가로 보기 (흐름·MY): 켜면 intraday/flow.json 으로 화면만 다시 그림. 종가 기록·오늘 픽·승률은 그대로. 새로 열면 꺼져 있음 */
-let nowPx=false,FN=null,fnFor='',LV=null;
+let nowPx=false,FN=null,fnFor='',NLV=null;
 const liveOn=()=>nowPx&&inOn()&&!!FN&&FN.date===IN.date;
-function fnGet(){const k=IN.date+IN.at;if(fnFor===k)return;fnFor=k;j('intraday/flow.json').then(x=>{FN=x}).catch(()=>{FN=FN||false}).then(()=>{LV=null;if(nowPx&&(tab==='cand'||tab==='mine')){const y=scrollY;render();scrollTo(0,y)}})}
-function live(){if(LV&&LV.r===R&&LV.w===WB)return LV;const P=FN.px,in_=new Set([...FN.wide,...FN.thin].map(x=>x.code)),B=WB&&WB.date===R.date?WB.b:{},b={};
+function fnGet(){const k=IN.date+IN.at;if(fnFor===k)return;fnFor=k;j('intraday/flow.json').then(x=>{FN=x}).catch(()=>{FN=FN||false}).then(()=>{NLV=null;if(nowPx&&(tab==='cand'||tab==='mine')){const y=scrollY;render();scrollTo(0,y)}})}
+function nowData(){if(NLV&&NLV.r===R&&NLV.w===WB)return NLV;const P=FN.px,in_=new Set([...FN.wide,...FN.thin].map(x=>x.code)),B=WB&&WB.date===R.date?WB.b:{},b={};
   for(const c in B){const p=P[c];b[c]=p?[...B[c].slice(B[c].length>=90?1:0),[p[2],p[3],p[4],p[0]]]:B[c]}
-  const was={};(R.wide||[]).forEach(x=>{was[x.code]=x.st});
-  const put=x=>{const p=P[x.code];if(!p)return{...x,pc:x.close};const top=Math.max(x.top,...(B[x.code]||[]).slice(-1).map(z=>z[1]));
+  const was={},noP=x=>({...x,pc:x.close,noP:1,new:false}),stay=L=>(L||[]).filter(x=>!P[x.code]).map(noP);          // 현재가가 없는 종목은 종가 그대로 둔다
+  (R.wide||[]).forEach(x=>{was[x.code]=x.st});
+  const put=x=>{const p=P[x.code];if(!p)return noP(x);const top=Math.max(x.top,...(B[x.code]||[]).slice(-1).map(z=>z[1]));
     return{...x,pc:x.close,close:p[0],change_pct:p[1],top,st:p[0]>top?WS[0][0]:p[3]>top?WS[3][0]:p[0]>=top*.97?WS[1][0]:WS[2][0],sup:x.sup&&x.sup<=p[0]?x.sup:null,new:false}};
   const old=x=>({...x,pc:(P[x.code]||[])[5]||x.close,was:was[x.code]&&was[x.code]!==x.st?was[x.code]:''});
-  return LV={r:R,w:WB,R:{...R,wide:FN.wide.map(old),thin:FN.thin.map(old),strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
-function withLive(draw){if(!liveOn())return draw();wbLoad();const r=R,w=WB,l=live();R=l.R;WB=l.WB;try{return draw()}finally{R=r;WB=w}}
+  return NLV={r:R,w:WB,R:{...R,wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
+function withLive(draw){if(!liveOn())return draw();wbLoad();const r=R,w=WB,l=nowData();R=l.R;WB=l.WB;try{return draw()}finally{R=r;WB=w}}
 function nowBar(){inGet();lkGet();if(!inOn())return lkOn()?lkHead():'';if(nowPx)fnGet();const s=lkOn()?lkState():'';
   return `<div class="iw nb"><p><b>현재가로 보기</b><span${nowPx&&(FN===false||s==='fail')?' class="up"':''}>${!nowPx?`꺼짐 · ${md(CUR)} 종가예요`:FN===false?'현재가를 못 받았어요':!FN||FN.date!==IN.date?'불러오는 중…':s==='wait'||s==='fail'?lkSay():`오늘 ${FN.at} 가격 · 종가 아님`}</span></p>${nowPx?lkBtn():''}<button type="button" class="sw" role="switch" aria-checked="${nowPx}" aria-label="현재가로 보기" data-nowpx><i></i></button></div>`}
 /* 새로 받기: 연동된 기기만, 평일 9:05~15:30, 5분에 한 번 (서버가 정함: cloudflare/alert/src/look.js). 1~2분 뒤 now.json 이 바뀐다 */

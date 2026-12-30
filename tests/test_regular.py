@@ -162,3 +162,26 @@ def test_today_minutes_fill_in_when_past_day_query_is_empty():
         def minute_today(self, code, until, pages):
             return pd.DataFrame({"close": [98.0]}, index=pd.to_datetime([f"{now} 15:30"]))
     assert K.against(Today(), now, {"005930": 98.0, "000660": 97.0})[0] == 2
+
+
+def test_missing_closing_auction_is_taken_from_todays_minutes(monkeypatch):
+    """지난 날짜용 분봉이 15:19 에서 끝나면 당일 분봉의 15:30 단일가를 종가로. 그래도 없으면 마지막 체결가."""
+    class Now(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 28, 18, 20, tzinfo=tz)
+    monkeypatch.setattr(R, "datetime", Now)
+    day = full_day()
+
+    class Cut(Client):
+        today = day.iloc[-30:]
+
+        def minute_today(self, code, until, pages):
+            self.calls.append((code, "today"))
+            return self.today
+    c = Cut({"A": day.iloc[:-1]})                                     # 15:30 봉이 빠져서 옴
+    assert R.from_minutes(c, "A", S.date(), 120.0, 90.0) == (120.0, 90.0, 98.0)
+    c.today = day.iloc[-30:-1]                                        # 단일가 거래가 정말 없던 종목
+    assert R.from_minutes(c, "A", S.date(), 120.0, 90.0)[2] == 100.0
+    whole = Cut({"A": day})
+    assert R.from_minutes(whole, "A", S.date(), 120.0, 90.0)[2] == 98.0 and ("A", "today") not in whole.calls

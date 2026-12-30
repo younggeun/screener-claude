@@ -67,6 +67,16 @@ def trusted(client, saved: dict[str, list[float]], session: pd.Timestamp) -> dic
     return saved
 
 
+def _with_auction(client, code: str, day, m: pd.DataFrame) -> pd.DataFrame:
+    """분봉이 15:30 전에 끝나면 당일 분봉으로 한 번 더 본다. 지난 날짜용 조회에 종가 단일가가 빠져 올 때가 있다
+    (2026-12-29 저녁: 161종목이 15:19 가격을 종가로 저장함, 카페24 24,600 / 확정 24,900). 거기에도 없으면 단일가 거래가 정말 없던 것."""
+    if m.index[-1].time() >= clock(15, 30) or day != datetime.now(KST).date():
+        return m
+    t = client.minute_today(code, until="153900", pages=1)
+    t = t[(t.index.date == day) & (t.index > m.index[-1]) & (t.index.time < clock(15, 40))] if len(t) else t
+    return pd.concat([m, t]) if len(t) else m
+
+
 def from_minutes(client, code: str, day, high: float, low: float) -> tuple[float, float, float] | None:
     """정규장 1분봉에서 (고가, 저가, 종가). 정규장 거래가 없으면 None.
 
@@ -77,6 +87,7 @@ def from_minutes(client, code: str, day, high: float, low: float) -> tuple[float
         if m.empty:
             break
         if close is None:
+            m = _with_auction(client, code, day, m)
             close = float(m["close"].iloc[-1])
         hi, lo = max(hi, float(m["high"].max())), min(lo, float(m["low"].min()))
         first = m.index[0]
