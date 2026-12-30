@@ -1,4 +1,4 @@
-"""배포 확인 + 장중 자료 확인: 사이트 index.html 이 메인과 같은가, flow.json·now.json 이 오늘 것인가. 조회만.""" (#107)
+"""배포 확인 + 장중 자료 확인: 사이트 index.html 이 메인과 같은가, flow.json·now.json 이 오늘 것인가. 조회만."""  # 107번 확인
 import hashlib, json, subprocess, time, requests
 B = "https://screener-claude.pages.dev/"
 subprocess.run("git fetch -q origin main", shell=True, check=True)
