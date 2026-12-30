@@ -635,6 +635,11 @@ details.gstk:first-child{border-top:0}
 .mksub button{background:none;border:0;padding:8px 0;min-height:40px;font:inherit;font-size:14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
 .mksub button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 .iw .sw{flex:none;min-height:44px;padding-left:4px}
+/* 바탕색과 같아 안 보이던 상자를 다른 카드처럼 */
+.iw{background:var(--surface);border-radius:20px;padding:10px 16px}
+.iw button:not(.sw){background:var(--wash);min-height:40px}
+.iw.nb{margin:0 0 14px;padding:5px 16px}
+.nb+.wbox{margin-top:0}.nb+.wbox>h2:first-child{margin-top:0}
 .nl{grid-column:1/-1}
 </style>
 </head>
@@ -1007,7 +1012,7 @@ let CF=(()=>{try{const v=JSON.parse(localStorage.getItem('cf'));if(v&&typeof v==
 const grp=g=>`<span class="grp g-${g}">${g==='B'?'⚠︎ ':''}${CG[g]}${g==='B'?' · 매수 대상 아님':''}</span>`;
 /* 종가 선 (snap/hist.json, 보고 있는 날짜까지). 추세가 시작된 날부터 빨강, 그 전은 회색. 추세가 없으면 회색, 기간 동안 내렸으면 파랑 */
 const trDay=c=>{const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남');return g?g.date:(R.started||[]).some(x=>x.code===c)?R.date:null};
-function trPts(c,n){if(!HI||!HI.c||!HI.c[c]||!R)return null;const v=HI.c[c].map((x,i)=>[HI.d[i],x]).filter(([d,x])=>x!=null&&d<=R.date).slice(-n);if(v.length<20)return null;
+function trPts(c,n){if(!HI||!HI.c||!HI.c[c]||!R)return null;const v=HI.c[c].map((x,i)=>[HI.d[i],x]).filter(([d,x])=>x!=null&&d<=R.date),q=R.live&&FN.px[c];if(q)v.push([FN.date,q[0]]);v.splice(0,v.length-n);if(v.length<20)return null;
   const t0=trDay(c);let k=t0?v.findIndex(([d])=>d>=t0):-1;if(t0&&k<0)k=v.length-1;return{v:v.map(x=>x[1]),d:v.map(x=>x[0]),k:t0?k:-1}}
 function trLines(P,X,Y,w){const{v,k}=P,n=v.length-1,seg=(a,b)=>v.slice(a,b+1).map((x,i)=>X(a+i).toFixed(1)+','+Y(x).toFixed(1)).join(' '),
   ln=(a,b,c)=>b>a?`<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="${seg(a,b)}"/>`:'';
@@ -1021,7 +1026,9 @@ function wide(c,add){const P=trPts(c,60);if(!P)return'';const v=P.v,n=v.length-1
   const a=P.k>=0&&P.k<n?`<polygon fill="url(#trg)" points="${X(P.k).toFixed(1)},${H} ${v.slice(P.k).map((x,i)=>X(P.k+i).toFixed(1)+','+Y(x).toFixed(1)).join(' ')} ${W},${H}"/>`:'';
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 60거래일 종가${add?', 점선은 담은 날':''}${P.k>=0?', 빨강은 추세가 이어지는 구간':''}">${a}${add&&P.d.includes(add)?`<line x1="${X(P.d.indexOf(add))}" x2="${X(P.d.indexOf(add))}" y1="0" y2="${H}" stroke="var(--faint)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`:''}${trLines(P,X,Y,2.2)}</svg><i style="top:${(Y(v[n])/H*100).toFixed(1)}%;background:${P.k>=0?'var(--up)':v[n]<v[0]?'var(--dn)':'var(--line)'}"></i>`}
 function av(nm,c,code,px){const m=code?mini(code,px):'';return `<div class="av ${c||''}${m?' mc':''}"${code?` data-mc="${code}"${px?` data-px="${px}"`:''}`:''} aria-hidden="true">${m||esc(String(nm||'?')[0])}</div>`}
-function miniFill(){document.querySelectorAll('.av[data-mc]:not(.mc)').forEach(a=>{const m=mini(a.dataset.mc,a.dataset.px);if(m){a.classList.add('mc');a.innerHTML=m}});
+/* 차트 자료가 늦게 와서 나중에 채울 때도 현재가로 보기 상태를 따른다 */
+function miniFill(){['picks','cand','mine'].includes(tab)?withLive(miniFill0):miniFill0()}
+function miniFill0(){document.querySelectorAll('.av[data-mc]:not(.mc)').forEach(a=>{const m=mini(a.dataset.mc,a.dataset.px);if(m){a.classList.add('mc');a.innerHTML=m}});
   document.querySelectorAll('.wide[data-w]:empty').forEach(a=>{a.innerHTML=wide(a.dataset.w)});
   if(HI)setTimeout(()=>document.body.classList.remove('draw'),1300)}
 /* 종목 카드 공통: 숫자 칸 4개 · 살아 있는 추세 표시 */
@@ -1153,7 +1160,8 @@ function mChart(w,pts){const M={};
   if(HI&&HI.c&&HI.c[w.code])HI.d.forEach((d,i)=>{const v=HI.c[w.code][i];if(v!=null)M[d]=v});
   pts.forEach(p=>{M[p.d]=p.c});
   let ds=Object.keys(M).sort();let ia=ds.indexOf(w.added);if(ia<0){ds.push(w.added);ds.sort();ia=ds.indexOf(w.added);M[w.added]=w.px}
-  const s=Math.max(0,ia-40);ds=ds.slice(s);ia-=s;if(ds.length<2)return'';
+  const s=Math.max(0,ia-40);ds=ds.slice(s);ia-=s;if(ds.length<3)return'';     // 점 둘이면 대각선 하나라 뜻이 없음
+
   const W=320,H=56,P=3;const cs=ds.map(d=>M[d]).concat(w.px);const lo=Math.min(...cs),hi=Math.max(...cs),sp=hi-lo||1;
   const X=i=>P+(W-2*P)*i/(ds.length-1),Y=v=>H-P-(H-2*P)*(v-lo)/sp;const last=M[ds[ds.length-1]];
   const pl=(a,b)=>ds.slice(a,b+1).map((d,k)=>X(a+k).toFixed(1)+','+Y(M[d]).toFixed(1)).join(' ');
@@ -1180,7 +1188,7 @@ function mineView(){const loading=snapLoad();histLoad();
     return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100,cur,x,chg:sn?sn[2]:x?x.change_pct:null,val:x?x.value_eok:DT&&DT.date===now.d?(dtRow(w.code)||{}).value_eok:null,cap:x&&x.mcap_eok||(mp?mp[1]:null)}});
   return `<div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
-  <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(cur?trOf(w.code):null),wd=now.d===R.date?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
+  <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(cur?trOf(w.code):null),wd=cur?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="tags">${liveOn()&&!now.lv?chip('종가 기준'):''}${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
    <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span>${sb?`<div class="msb">${sb}</div>`:''}</div>
    ${x?`<div class="ws myl">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct((x.top/x.close-1)*100,1)})`}${x.st!=='오늘 돌파'&&x.sup?` · 지지 <b>${f(x.sup)}</b>`:''}</div>`:''}
@@ -1292,7 +1300,7 @@ function nowData(){if(NLV&&NLV.r===R&&NLV.w===WB)return NLV;const P=FN.px,in_=ne
   const old=x=>({...x,pc:(P[x.code]||[])[5]||x.close,was:was[x.code]&&was[x.code]!==x.st?was[x.code]:''});
   const pk=x=>{const p=P[x.code];return p?{...x,now:p,change_pct:p[1]}:{...x,noP:1}};           // 진입·손절은 그대로, 현재가만 붙임
   const pa=x=>{const p=P[x.code];return p&&x.state!=='깨짐'?{...x,close:p[0],ret:(p[0]/x.pick_close-1)*100,close_date:R.date,now:p}:x};
-  return NLV={r:R,w:WB,R:{...R,picks:(R.picks||[]).map(pk),watch:(R.watch||[]).map(pk),past:(R.past||[]).map(pa),wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
+  return NLV={r:R,w:WB,R:{...R,live:1,picks:(R.picks||[]).map(pk),watch:(R.watch||[]).map(pk),past:(R.past||[]).map(pa),wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
 function withLive(draw){if(!liveOn())return draw();wbLoad();const r=R,w=WB,l=nowData();R=l.R;WB=l.WB;try{return draw()}finally{R=r;WB=w}}
 function nowBar(){inGet();lkGet();if(!inOn())return lkOn()?lkHead():'';if(nowPx)fnGet();const s=lkOn()?lkState():'';
   return `<div class="iw nb"><p><b>현재가로 보기</b><span${nowPx&&(FN===false||s==='fail')?' class="up"':''}>${!nowPx?`꺼짐 · ${md(CUR)} 종가예요`:FN===false?'현재가를 못 받았어요':!FN||FN.date!==IN.date?'불러오는 중…':s==='wait'||s==='fail'?lkSay():`오늘 ${FN.at} 가격 · 종가 아님`}</span></p>${nowPx?lkBtn():''}<button type="button" class="sw" role="switch" aria-checked="${nowPx}" aria-label="현재가로 보기" data-nowpx><i></i></button></div>`}
