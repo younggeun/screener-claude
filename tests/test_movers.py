@@ -65,7 +65,7 @@ def test_halt_zero_low_ignored_and_no_trade_today():
 def test_tops():
     live = {f"{i:03d}": bars((12000 + i, 9900, 12000 + i, 9e5 + i)) for i in range(30)}
     m = M.build(live, {k: {"name": k, "mcap_eok": int(k) if k != "007" else None} for k in live}, D, {})
-    assert (len(m["up"]), len(m["val"]), len(m["high"]), m["n"]["high"]) == (20, 20, 10, 30)
+    assert (len(m["up"]), len(m["val"]), len(m["high"]), m["n"]["high"]) == (30, 20, 10, 30)      # 급등주는 자르지 않음
     assert codes(m, "high")[:2] == ["029", "028"]                            # 시총 큰 순
     assert codes(m, "val")[0] == "029"
 

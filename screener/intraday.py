@@ -16,7 +16,7 @@ from . import data, movers, wide
 from .day import KST
 
 FROM, TO = time(9, 5), time(15, 40)      # 이 밖이면 하지 않음 (늦게 온 예약)
-TOP, SEC_TOP, SEC_MIN = 20, 5, 5         # 급등주·거래대금 개수 · 강한/약한 업종 개수 · 업종으로 치는 최소 종목 수
+TOP, SEC_TOP, SEC_MIN = 20, 5, 5         # 거래대금 상위 개수 (급등주는 모두) · 강한/약한 업종 개수 · 업종으로 치는 최소 종목 수
 COLS = ("open", "high", "low", "close", "volume")
 
 
@@ -56,7 +56,7 @@ def build(live: dict, quotes: dict, meta: dict, groups: dict, index: dict, day: 
     return {"date": ds, "at": at, "n": len(live), "index": index, "updown": ud,
             "strong": sec[:k], "weak": sec[::-1][:k],
             "breaks": [row(x["code"], x["top"]) for x in brk],
-            "up_n": up["n"]["up"], "up": [row(r[0], r[5]) for r in up["up"][:TOP]],
+            "up_n": up["n"]["up"], "up": [row(r[0], r[5]) for r in up["up"]],
             "value": [row(c, round(val[c], 1)) for c in sorted(val, key=lambda c: (-val[c], c))[:TOP]]}
 
 

@@ -79,3 +79,10 @@ def test_missing_day_or_few_quotes_is_an_error_and_other_times_are_skipped(site)
 def test_attach_skips_split_adjusted_and_untraded():
     live = I.attach({"A": bars(), "B": bars(), "C": bars(), "D": bars(DAYS[-4])}, {"A": q(105.0), "B": q(52.0, prev=50.0), "C": q(100.0, vol=0), "D": q(101.0), "E": q(1.0)}, DAY, PREV)
     assert list(live) == ["A"] and live["A"].index[-1] == DAY and live["A"]["close"].iloc[-1] == 105 and len(live["A"]) == 300
+
+
+def test_every_riser_is_kept():
+    codes = [f"{i:06d}" for i in range(30)]
+    quotes = {c: q(115.0 + i / 10, vol=2e8) for i, c in enumerate(codes)}
+    r = I.build(I.attach({c: bars() for c in codes}, quotes, DAY, PREV), quotes, {c: {"name": c, "market": "KOSPI"} for c in codes}, {}, {"KOSPI": 0.}, DAY, "10:30")
+    assert (r["up_n"], len(r["up"]), len(r["value"])) == (30, 30, 20)

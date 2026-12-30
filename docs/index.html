@@ -1318,16 +1318,18 @@ const MG=[['장중',['now']],['분위기',['mood','mflow']],['수급',['flow','r
 function mkBar(on){const g=MG.find(z=>z[1].includes(mk));MGL[g[0]]=mk;const b=(k,t,s)=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${s}">${t}</button>`;
   return `<div class="mkbar" role="tablist" aria-label="시장 보기">${MG.filter(z=>z[0]!=='장중'||on).map(z=>b(MGL[z[0]]||z[1][0],z[0],z===g)).join('')}</div>${g[1].length>1?`<div class="mksub" role="tablist" aria-label="${g[0]} 안에서">${g[1].map(k=>b(k,{mood:'지수·심리',val:'거래대금'}[k]||MVK[k],k===mk)).join('')}</div>`:''}`}
 const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `${mkBar(on)}${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView,ipo:ipoView}[mk]||moverView)()}`};
+/* 20개까지 펴 두고 나머지는 접어서 모두 */
+const more20=H=>H.slice(0,20).join('')+(H.length>20?`<details class="mo30"><summary>${H.length-20}개 더 보기</summary>${H.slice(20).join('')}</details>`:'');
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
-  const top=mk==='up'||mk==='val'?20:10,L=M[mk].slice(0,top),n=M.n[mk];
+  const L=mk==='up'?M.up:M[mk].slice(0,mk==='val'?20:10),n=M.n[mk];
   const why={up:'10%↑ · 거래대금 10억↑ · 많이 오른 순',val:'20일 평균 3배↑ · 50억↑ · 많이 늘어난 순',high:'52주 기준 · 거래대금 1억↑ · 시총 큰 순',low:'52주 기준 · 거래대금 1억↑ · 시총 큰 순'}[mk];
   return `${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
   <p class="lead">${why}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
-  ${L.length?`<div class="list rows">${L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
+  ${L.length?`<div class="list rows">${more20(L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}">${esc(nm)}${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(g):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
-   <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}).join('')}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
+   <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}))}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
 /* 주체: [칸 이름, 금액 키, 옆에 같이 보일 주체, 그 금액 키] */
 /* ---------- 분위기·시장 수급·연속 매수: mood/날짜.json. 보여 주기만 하고 고르는 데는 안 씀 ---------- */
 const MD={};let MSR,mm='KOSPI',rw='pension';
