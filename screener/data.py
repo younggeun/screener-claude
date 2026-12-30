@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import gzip
 import os
+import io
 import pickle
+import json
+import zipfile
 import re
 import threading
 import time
@@ -47,11 +50,14 @@ def _get(url: str, params: dict, tries: int = 3) -> requests.Response:
 
 
 # ---------- 종목 목록 ----------
+# 스팩·리츠·인프라 펀드. 글자만 겹치는 회사(메리츠금융지주·블리츠웨이·NICE인프라·아인스팩씨엔에스)는 빼지 않는다
+NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|기업인수목적|맥쿼리인프라|발해인프라")
+
+
 def _is_common_stock(code: str, name: str) -> bool:
     if not re.fullmatch(r"[0-9A-Z]{5}0", code):      # 우선주(끝자리 5,7,K 등) 제외. 새로 상장한 종목은 코드에 영문이 든다 (0126Z0)
         return False
-    bad = ("스팩", "SPAC", "리츠", "ETN", "인프라")
-    return not any(b in name for b in bad)
+    return not NOT_STOCK.search(name)
 
 
 def universe() -> pd.DataFrame:
@@ -61,9 +67,11 @@ def universe() -> pd.DataFrame:
         df = fdr.StockListing("KRX")
         df = df.rename(columns={"Code": "code", "Name": "name", "Market": "market"})
         df["mcap_eok"] = (pd.to_numeric(df["Marcap"], errors="coerce") / 1e8).round(0) if "Marcap" in df else None
+        df["market"] = df["market"].replace("KOSDAQ GLOBAL", "KOSDAQ")     # 코스닥 글로벌 세그먼트 50종목(알테오젠·에코프로비엠 등)도 코스닥
         df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market", "mcap_eok"]]
-        if len(df) > 1500:
+        if len(df) > 1500 and df["mcap_eok"].notna().mean() > .9:     # 장 시작 무렵엔 시총이 비고 종목도 덜 온다 (12/30 09시: 55개 빠짐)
             return _clean(df)
+        print(f"[universe] KRX 목록이 덜 참 ({len(df)}종목 · 시총 {int(df['mcap_eok'].notna().sum())}) → 네이버로 대체")
     except Exception as e:  # noqa: BLE001
         print(f"[universe] FinanceDataReader 실패 → 네이버로 대체: {e}")
     rows = []
@@ -90,15 +98,60 @@ def _num(x) -> float | None:
         return None
 
 
+LEFT_OUT: dict[str, list] = {}         # 스캔에서 빼는 종목: 코드 → [이름, 이유]. 사이트 검색에만 쓴다
+
+
+def _left_out(code: str, name: str) -> str:
+    if "스팩" in name or "SPAC" in name or "기업인수목적" in name:
+        return "스팩"
+    if NOT_STOCK.search(name):
+        return "ETN" if "ETN" in name else "인프라 펀드" if "인프라" in name else "리츠"
+    return "우선주"
+
+
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop_duplicates("code")
     mask = [_is_common_stock(c, n) for c, n in zip(df["code"], df["name"])]
+    LEFT_OUT.clear()
+    LEFT_OUT.update({c: [n, _left_out(c, n)] for c, n, ok in zip(df["code"], df["name"], mask) if not ok})
     return df[mask].reset_index(drop=True)
+
+
+MASTER = "https://new.real.download.dws.co.kr/common/master/{}_code.mst.zip"    # 한투 공개 종목 파일 (로그인·토큰 없음)
+LISTED_AT = {"kospi": -122, "kosdaq": -121}                                      # 줄 끝에서 센 상장일 8자리의 자리
+
+
+def parse_listed(raw: bytes, at: int) -> dict[str, str]:
+    out = {}
+    for ln in raw.split(b"\n"):
+        ln = ln.rstrip(b"\r")
+        d = ln[at:at + 8].decode("ascii", "ignore")
+        if re.fullmatch(r"(19|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])", d):
+            out[ln[:9].decode("ascii", "ignore").strip()] = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    return out
+
+
+def newly_listed(session: pd.Timestamp) -> set[str]:
+    """새로 상장해 아직 1년치(260봉) 기록이 없을 수 있는 종목: 상장 400일 안 (화면의 '신규상장' 표시용). 오래 멈췄다 다시 거래되는 회사와 가르려고 상장일을 본다. 못 받으면 빈 것."""
+    out = {}
+    try:
+        for m, at in LISTED_AT.items():
+            r = requests.get(MASTER.format(m), headers=UA, timeout=30)
+            r.raise_for_status()
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            out |= parse_listed(z.read(z.namelist()[0]), at)
+        if out.get("005930") != "1975-06-11":            # 파일 모양이 바뀌면 틀린 날짜를 쓰지 않는다
+            raise ValueError("상장일 자리가 달라짐")
+    except Exception as e:  # noqa: BLE001
+        print(f"[상장일] 건너뜀: {e!r}")
+        return set()
+    return {c for c, d in out.items() if pd.Timestamp(d) > session - pd.Timedelta(days=400)}
 
 
 # ---------- 일봉 ----------
 SERVED: Counter = Counter()          # 출처별 일봉 응답 수 ("한투" / "네이버")
 _served_lock = threading.Lock()
+NO_BARS: set[str] = set()            # 한투·네이버 모두 일봉이 하나도 없다고 답한 종목 (오래 거래정지). 다시 물어도 같으니 재시도하지 않는다
 NAVER_CODES: set[str] = set()        # 이번 실행에서 네이버 일봉으로 받은 종목 (krx_close_fix 대상)
 
 
@@ -250,16 +303,34 @@ def _merge(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     return df.iloc[-(config.CANDLES + 20):]
 
 
-def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None) -> dict[str, pd.DataFrame]:
+def _no_bars_file(cache_path: Path) -> Path:
+    return cache_path.with_name("no-bars.json")
+
+
+def save_no_bars(cache_path: Path, codes: list[str], day: pd.Timestamp) -> None:
+    """그날 오후(close-snap)에 일봉이 하나도 없던 종목. 그날 저녁 스캔만 건너뛴다."""
+    _no_bars_file(cache_path).write_text(json.dumps({"date": f"{day:%Y-%m-%d}", "codes": sorted(codes)}))
+
+
+def load_no_bars(cache_path: Path, day: pd.Timestamp) -> set[str]:
+    try:
+        j = json.loads(_no_bars_file(cache_path).read_text())
+        return set(j["codes"]) if j["date"] == f"{day:%Y-%m-%d}" else set()
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.DatetimeIndex | None,
+                moving: bool = False) -> dict[str, pd.DataFrame]:
     """빠른 길: 캐시가 바로 전 거래일까지 있는 종목은 한투 멀티 시세(30종목/호출)로 오늘 봉만 붙인다.
 
     전일 종가가 캐시 마지막 종가와 0.1% 넘게 다르면(분할·권리락 등 수정주가 변경) 붙이지 않고
-    느린 길(종목별 일봉)로 넘긴다. 키가 없거나 SCREENER_SOURCE=naver 면 쓰지 않는다.
+    느린 길(종목별 일봉)로 넘긴다. 키가 없거나 SCREENER_SOURCE=naver, SCREENER_FRESH(최근 10봉을 모두 다시 받기)면 쓰지 않는다.
     """
-    if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver":
+    if days is None or len(days) < 2 or not _kis_ready() or os.environ.get("SCREENER_SOURCE", "").lower() == "naver" or os.environ.get("SCREENER_FRESH"):
         return {}
     today, prev = days[-1], days[-2]
-    want = [c for c in codes if (o := cache.get(c)) is not None and len(o) >= config.MIN_CANDLES
+    want = [c for c in codes if (o := cache.get(c)) is not None and len(o)    # 상장한 지 얼마 안 된 종목도
             and o.index[-1] in (prev, today)]
     if not want:
         print(f"[quick] 어제까지 있는 캐시 종목 없음 (기준 {prev.date()}) → 종목별로 받음", flush=True)
@@ -280,7 +351,7 @@ def quick_today(cache: dict[str, pd.DataFrame], codes: list[str], days: pd.Datet
             continue
         bar = pd.DataFrame([{k: float(r[k]) for k in ("open", "high", "low", "close", "volume")}], index=[today])
         out[c] = _merge(base, bar)
-    if not _quick_matches_daily(out, today):
+    if not _quick_matches_daily(out, today, moving):
         print("[quick] 멀티 시세가 종목별 일봉과 달라 쓰지 않음 → 종목별로 받음")
         return {}
     with _served_lock:
@@ -332,8 +403,11 @@ def krx_close_fix(prices: dict[str, pd.DataFrame], today: pd.Timestamp) -> int:
 QUICK_CHECK = 5   # 묶음으로 붙인 봉 중 몇 종목을 종목별 일봉과 대조할지
 
 
-def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp) -> bool:
-    """묶음 봉 몇 개를 종목별 일봉과 대조. 종가·고가·저가가 0.1% 넘게 다르면 묶음 전체를 버린다."""
+def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp, moving: bool = False) -> bool:
+    """묶음 봉 몇 개를 종목별 일봉과 대조. 종가·고가·저가가 0.1% 넘게 다르면 묶음 전체를 버린다.
+
+    moving: 애프터마켓 중이라 두 조회 사이에도 값이 움직일 때. 시가만 같으면 된다 (고·저·종은 regular.fix 가 정규장 값으로 바꾸고 다시 확인)."""
+    keys = ("open",) if moving else ("close", "high", "low")
     if not out:
         return True
     step = max(1, len(out) // QUICK_CHECK)
@@ -346,13 +420,14 @@ def _quick_matches_daily(out: dict[str, pd.DataFrame], today: pd.Timestamp) -> b
         if d.empty or d.index[-1] != today:
             return False
         q, r = out[c].iloc[-1], d.iloc[-1]
-        if any(abs(q[f] / r[f] - 1) > 0.001 for f in ("close", "high", "low")):
+        if any(abs(q[f] / r[f] - 1) > 0.001 for f in keys):
             print(f"[quick] 대조 불일치 {c}: 묶음 {q[['close', 'high', 'low']].tolist()} / 일봉 {r[['close', 'high', 'low']].tolist()}")
             return False
     return True
 
 
-def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None) -> tuple[dict[str, pd.DataFrame], list[str]]:
+def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None = None,
+             moving: bool = False) -> tuple[dict[str, pd.DataFrame], list[str]]:
     """전 종목 일봉. 캐시가 어제까지 있으면 멀티 시세로 오늘 봉만(quick_today), 아니면 최근 10봉만 받아 붙인다.
 
     액면분할 등으로 캐시 마지막 봉과 새 데이터가 어긋나면 전체를 다시 받는다.
@@ -363,11 +438,14 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
         _kis_deadline = time.monotonic() + KIS_BUDGET_MIN * 60
     cache = load_cache(cache_path)
     print(f"[일봉] 캐시 {len(cache)}종목 · 대상 {len(codes)}종목", flush=True)
-    quick = quick_today(cache, codes, days)
+    quick = quick_today(cache, codes, days, moving)
+    NO_BARS.update(load_no_bars(cache_path, days[-1]) & set(codes) if days is not None and len(days) else ())
 
     def job(code: str):
         if code in quick:
             return code, quick[code], None
+        if days is not None and code in NO_BARS:
+            return code, None, None
         old = cache.get(code)
         try:
             if old is not None and len(old) >= config.MIN_CANDLES:
@@ -375,7 +453,9 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
                 overlap = old.index.intersection(new.index)
                 if len(overlap) and abs(old.loc[overlap[0], "close"] / new.loc[overlap[0], "close"] - 1) < 0.001:
                     return code, _merge(old, new), None
-            return code, ohlcv(code), None
+            df = ohlcv(code)
+            (NO_BARS.add if df.empty else NO_BARS.discard)(code)
+            return code, df, None
         except Exception as e:  # noqa: BLE001
             return code, None, str(e)
 
@@ -391,7 +471,7 @@ def load_all(codes: list[str], cache_path: Path, days: pd.DatetimeIndex | None =
 
 def save_cache(prices: dict[str, pd.DataFrame], cache_path: Path) -> None:
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(cache_path, "wb") as f:
+    with gzip.open(cache_path, "wb", compresslevel=1) as f:      # 기본 9단계는 12초, 1단계는 0.3초 (9MB → 10MB)
         pickle.dump(prices, f, protocol=pickle.HIGHEST_PROTOCOL)
 
 

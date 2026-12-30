@@ -1,6 +1,6 @@
 """시장 탭의 순위: 급등주 · 거래대금 급증 · 신고가 · 신저가. 그날 무엇이 움직였는지 보여 주기만 하고 픽·관심·흐름과 무관하다.
 
-그날 거래대금이 급등주 10억, 급증 50억, 신고가·신저가 1억 이상인 것만 (신저가는 거래가 마른 종목이 많아 10억이면 거의 안 남음). 급등주·급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수 (high_all·low_all 은 거래대금도 안 따진 전체, *_prev 는 전 거래일의 전체).
+그날 거래대금이 급등주 10억, 급증 50억, 신고가·신저가 1억 이상인 것만 (신저가는 거래가 마른 종목이 많아 10억이면 거의 안 남음). 급등주는 모두, 급증은 20개, 신고가·신저가는 10개까지. n 은 자르기 전 개수 (high_all·low_all 은 거래대금도 안 따진 전체, *_prev 는 전 거래일의 전체).
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-UP, UP_TOP = 10., 20                     # 급등주: 전일 대비 % · 많이 오른 순, 같으면 시총 큰 순
+UP = 10.                                 # 급등주: 전일 대비 % · 많이 오른 순, 같으면 시총 큰 순 (개수 제한 없이 모두)
 VAL_X, VAL_MIN, VAL_TOP = 3., 50., 20    # 거래대금 급증: 앞선 20일 평균의 몇 배 · 억 · 배수 큰 순
 YEAR, NEW_TOP = 252, 10                  # 신고가·신저가: 오늘까지 252일 · 장중 고가/저가가 앞선 값을 넘음 · 시총 큰 순
 MIN, NEW_MIN = 10., 1.                   # 억: 급등주 · 신고가·신저가
@@ -19,11 +19,11 @@ KEYS = ("code", "name", "group", "close", "chg", "value", "x", "mcap")
 
 def row(d: pd.DataFrame, date: str) -> dict | None:
     """한 종목의 그날 숫자. 그날 거래가 없으면 None."""
-    if len(d) < 22 or str(d.index[-1])[:10] != date or not d["volume"].iloc[-1] > 0:
+    if len(d) < 2 or str(d.index[-1])[:10] != date or not d["volume"].iloc[-1] > 0:
         return None
     c, v = d["close"].to_numpy(float), d["volume"].to_numpy(float)
     val = c[-21:] * v[-21:] / 1e8
-    base = val[:-1].mean()
+    base = val[:-1].mean() if len(d) >= 22 else 0               # 새로 상장한 종목: 급등주에는 들고 20일 평균은 아직 없음
     r = {"close": c[-1], "chg": (c[-1] / c[-2] - 1) * 100, "value": val[-1], "x": val[-1] / base if base > 0 else None, "high": False, "low": False}
     if len(d) >= YEAR:                   # 상장 1년이 안 된 종목은 1년 최고·최저가 없음
         h, lo = d["high"].to_numpy(float)[-YEAR:], d["low"].to_numpy(float)[-YEAR:]
@@ -53,7 +53,7 @@ def build(live: dict, meta: dict, date: str, groups: dict) -> dict:
     return {"date": date, "k": list(KEYS), "n": {"up": len(up), "val": len(val), "high": len(high), "low": len(low),
                                                    "high_all": tot["high"], "low_all": tot["low"],
                                                    "high_prev": was["high"], "low_prev": was["low"]},
-            "up": pack(up[:UP_TOP]), "val": pack(val[:VAL_TOP]), "high": pack(high[:NEW_TOP]), "low": pack(low[:NEW_TOP])}
+            "up": pack(up), "val": pack(val[:VAL_TOP]), "high": pack(high[:NEW_TOP]), "low": pack(low[:NEW_TOP])}
 
 
 def write(out: Path, m: dict) -> None:

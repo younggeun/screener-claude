@@ -12,7 +12,7 @@ from __future__ import annotations
 import gzip
 import json
 import pickle
-from datetime import date as _date
+from datetime import date as _date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -178,6 +178,34 @@ def flow_entry(x: dict) -> dict:
     return d | ({"sup": x["sup"], "sup_src": x["why"]} if x.get("sup") else {}) | ({"year": x["wall"]} if x.get("wall") else {})
 
 
+def alert_of(x: dict) -> dict | None:
+    """픽 하나의 폰 알림 가격 (docs/specs/alerts.md 6번). 고른 셋업이 이미 계산한 값만 옮긴다.
+
+    대기 = 넘을 피벗, 돌파 = 넘었던 선, 눌림 = 그 이평선. 그런 선이 없으면(EP 당일) None.
+    lines 의 pivot 은 돌파·눌림 픽에서는 진입가(그날 종가)라 알림에 쓰지 않는다."""
+    m = next((s for s in x.get("setups") or [] if s["setup"] == x.get("main_setup")), None)
+    if not m:
+        return None
+    label, price, d = "피벗", None, m.get("detail") or {}
+    if m["kind"] == "대기":
+        return {"price": int(round(m["pivot"])), "dir": "up", "label": label}
+    if m["kind"] == "돌파":
+        price = (x.get("breakout") or {}).get("level") if m["setup"].startswith("EP") else m["pivot"]
+    elif d.get("이평선 값"):
+        label, price = d["이평선"], d["이평선 값"]
+    else:                                                            # 눌림 대기에서 넘어온 것
+        price = m.get("floor_level")
+    return {"price": int(round(price)), "dir": "down", "label": label} if price and price < x["close"] else None
+
+
+def next_open(day: str, hol) -> str:
+    """day 다음에 장이 열리는 날. hol = 평일 휴장일 (kis/calsnap.py 가 받아 둔 한투 달력)."""
+    d, hol = _date.fromisoformat(day) + timedelta(days=1), set(hol)
+    while d.weekday() >= 5 or d.isoformat() in hol:
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
 def targets(report: dict) -> list[tuple[str, int, dict]]:
     """(등급, 순위, 항목) — 같은 종목은 앞 등급 하나만. 어느 등급에도 없는 지난 픽·흐름은 맨 뒤에 붙인다.
 
@@ -195,7 +223,7 @@ def targets(report: dict) -> list[tuple[str, int, dict]]:
     return out
 
 
-def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str) -> dict:
+def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generated_at: str, next_open: str = "") -> dict:
     # 지난 픽의 손절 자리는 차트에 넘기지 않는다: 안 산 사람에게 헷갈림
     stocks, trends, flows, pasts = {}, trend_of(report), flow_of(report), past_of(report)
     for tier, rank, x in targets(report):
@@ -213,7 +241,14 @@ def build(report: dict, frames: dict[str, pd.DataFrame], below_lv: dict, generat
                 stocks[x["code"]]["flow"] = flow_entry(flows[x["code"]])
         except Exception as e:  # noqa: BLE001  한 종목 실패는 그 종목만 뺀다
             print(f"[levels] {x['code']} 건너뜀: {e!r}")
-    return {"version": 1, "date": report["date"], "generated_at": generated_at, "stocks": stocks}
+            continue
+        try:
+            a = alert_of(x) if tier == "픽" else None
+            if a:
+                stocks[x["code"]]["alert"] = a
+        except Exception as e:  # noqa: BLE001  알림 가격만 빠지고 차트 선은 남는다
+            print(f"[levels] {x['code']} 알림 가격 없음: {e!r}")
+    return {"version": 1, "date": report["date"], "generated_at": generated_at} | ({"next_open": next_open} if next_open else {}) | {"stocks": stocks}
 
 
 def write(out: Path, doc: dict) -> Path:

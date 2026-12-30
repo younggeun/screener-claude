@@ -84,6 +84,28 @@ def stock_map(c: KisClient, codes, path: Path | None = None) -> dict:
     return m
 
 
+ROWS_MIN = 60            # 스캔이 받은 업종 지수를 뒤이어 도는 sectorsnap 이 다시 쓰는 시간 (분)
+
+
+def keep_rows(cache_dir: Path, raw: dict) -> None:
+    """스캔이 받은 업종 지수 표를 토큰 폴더에 잠깐 둔다. sectorsnap 이 같은 것을 또 받지 않게."""
+    try:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+        (Path(cache_dir) / "sector-rows.json").write_text(json.dumps({"at": dt.datetime.now(KST).isoformat(), "rows": raw}, ensure_ascii=False))
+    except (OSError, TypeError, ValueError) as e:
+        print(f"[sectors] 업종 지수 넘겨주기 실패 → 다시 받음 ({type(e).__name__})")
+
+
+def kept_rows(cache_dir: Path) -> dict:
+    """방금(ROWS_MIN 분 안, 같은 날) 스캔이 받은 업종 지수 표. 없으면 빈 것."""
+    try:
+        j = json.loads((Path(cache_dir) / "sector-rows.json").read_text())
+        at, now = dt.datetime.fromisoformat(j["at"]), dt.datetime.now(KST)
+        return j["rows"] if at.date() == now.date() and now - at < dt.timedelta(minutes=ROWS_MIN) else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 def scan_context(codes, cache: Path | None = None, client: KisClient | None = None) -> dict | None:
     """{'markets': {시장: {업종: 순위·rel1m·rel3m}}, 'map': {코드: 업종}} 또는 None."""
     from .sectorsnap import sector_rows
@@ -92,10 +114,11 @@ def scan_context(codes, cache: Path | None = None, client: KisClient | None = No
     except KisError as e:
         print(f"[sectors] 키 없음 → 업종 강도 생략 ({e.msg_cd})")
         return None
-    markets = {}
+    markets, raw = {}, {}
     for mk in ("KOSPI", "KOSDAQ"):
         try:
-            rows = sector_rows(c, mk)["sectors"]
+            raw[mk] = sector_rows(c, mk)
+            rows = raw[mk]["sectors"]
         except KisError as e:
             print(f"[sectors] {mk} 업종 못 받음 ({e.msg_cd})")
             continue
@@ -103,6 +126,7 @@ def scan_context(codes, cache: Path | None = None, client: KisClient | None = No
         f = lambda v: None if v is None else round(float(v), 2)  # noqa: E731  (numpy 값 → JSON 숫자)
         markets[mk] = {r["name"]: {**rk[r["name"]], "rel1m": f(r.get("rel1m")), "rel3m": f(r.get("rel3m")),
                                    "code": r["code"]} for r in rows if r["name"] in rk}
+    keep_rows(c.cache_dir, raw)
     if not markets:
         return None
     sm = stock_map(c, list(codes), cache)

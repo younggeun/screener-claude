@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
@@ -140,31 +141,46 @@ def row(date: str, code: str, setup: str, res: dict) -> list:
     return r
 
 
-def exits_for(base: Path, live: dict) -> list[str]:
-    """돌파 재료(bf)는 있고 청산 결과(bx)가 없는 날 중, 모든 줄의 결과가 난 날을 쓴다 (야간 스캔용)."""
-    from .breakouts import read, write
-    done = []
-    preps: dict = {}
+def pending_exits(base: Path):
+    """날짜별 기존 결과와 아직 결과가 없는 신호를 돌려준다."""
+    from .breakouts import read
+
     for fp in sorted((base / "bf").glob("*.csv.gz")):
         op = base / "bx" / fp.name
-        if op.exists():
-            continue
-        d = fp.name[:10]
+        saved = read(op) if op.exists() else []
+        completed = {(r["code"], r["setup"]) for r in saved}
+        pending = [r for r in read(fp) if r["stop"] and (r["code"], r["setup"]) not in completed]
+        if pending:
+            yield fp.name[:10], [[r[c] for c in COLS] for r in saved], pending
+
+
+def write_exits(base: Path, date: str, rows: list) -> None:
+    from .breakouts import write
+
+    dest = base / "bx" / f"{date}.csv.gz"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as temp:
+        staged = Path(temp) / dest.name
+        write(staged, COLS, sorted(rows, key=lambda r: (r[1], r[2])))
+        staged.replace(dest)
+
+
+def exits_for(base: Path, live: dict) -> list[str]:
+    """누락된 신호까지 모두 계산된 날짜의 청산 장부를 저장한다."""
+    done = []
+    preps: dict = {}
+    for d, rows, pending in pending_exits(base):
         ts = pd.Timestamp(d)
-        rows, ok = [], True
-        for r in read(fp):
+        for r in pending:
             df = live.get(r["code"])
-            if df is None or ts not in df.index or not r["stop"]:
-                continue
+            if df is None or ts not in df.index:
+                break
             P = preps.get(r["code"]) or preps.setdefault(r["code"], Prep(df))
             res = simulate(P, df.index.get_loc(ts), float(r["stop"]))
             if res is None:
-                ok = False
                 break
             rows.append(row(d, r["code"], r["setup"], res))
-        if ok and rows:
-            write(op, COLS, rows)
+        else:
+            write_exits(base, d, rows)
             done.append(d)
-        elif not ok:
-            break                                   # 뒤 날짜는 더 최근이라 역시 아직
     return done

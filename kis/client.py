@@ -13,6 +13,7 @@ import random
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -24,7 +25,7 @@ BASE = {
     "prod": "https://openapi.koreainvestment.com:9443",
     "paper": "https://openapivts.koreainvestment.com:29443",
 }
-RATE = {"prod": 2.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건이지만 이 앱키는 실측 초당 ~2건만 받음 (2026-12 측정). KIS_RATE로 바꿀 수 있음
+RATE = {"prod": 8.0, "paper": 2.0}    # 초당 호출. 실전 공식 20건. 이 앱키는 12월 중순엔 ~2건만 받았지만 12/28 에 다시 재니 8건은 거절 없음, 15건은 5% 거절. KIS_RATE로 바꿀 수 있음
 KST = dt.timezone(dt.timedelta(hours=9))
 TOKEN_PATH = "/oauth2/tokenP"
 
@@ -60,6 +61,8 @@ ALLOWED_GET = {
 }
 MULTI_KEYS = {"open": "inter2_oprc", "high": "inter2_hgpr", "low": "inter2_lwpr", "close": "inter2_prpr",
               "volume": "acml_vol", "value": "acml_tr_pbmn", "prev_close": "inter2_prdy_clpr"}
+# 코스닥 업종 목록 조회가 부를 때마다 넣었다 뺐다 하는 업종 (목록이 100개에서 잘림) → 빠지면 지수 일봉으로 채운다
+KOSDAQ_OFTEN_MISSING = {"1010": "건설", "1032": "통신", "1033": "IT 서비스"}
 INDEX_CODE = {"KOSPI": "0001", "KOSDAQ": "1001", "KOSPI200": "2001"}
 RATE_LIMIT_MSG = {"EGW00201"}         # 초당 거래건수 초과
 TOKEN_EXPIRED_MSG = {"EGW00123", "EGW00121"}
@@ -276,13 +279,16 @@ class KisClient:
         """여러 종목 오늘 시세를 30개씩 묶어 조회 (관심종목 멀티 시세). 장 마감 뒤면 오늘 일봉과 같다.
         → {code: {open, high, low, close, volume, value, prev_close}}"""
         out = {}
-        for i in range(0, len(codes), 30):
-            chunk = codes[i:i + 30]
+
+        def ask(chunk):
             params = {}
             for n, c in enumerate(chunk, 1):
                 params[f"FID_COND_MRKT_DIV_CODE_{n}"] = "J"
                 params[f"FID_INPUT_ISCD_{n}"] = c
-            j, _ = self.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", params)
+            return self.get("/uapi/domestic-stock/v1/quotations/intstock-multprice", params)[0]
+        with ThreadPoolExecutor(4) as ex:                # 초당 호출 수는 get 이 지킨다
+            got = list(ex.map(ask, [codes[i:i + 30] for i in range(0, len(codes), 30)]))
+        for j in got:
             for o in j.get("output") or []:
                 code = o.get("inter_shrn_iscd")
                 if code:
@@ -482,6 +488,19 @@ class KisClient:
                 out.append({"code": code, "name": r.get("hts_kor_isnm"), "close": _num(r.get("bstp_nmix_prpr")),
                             "change_pct": _num(r.get("bstp_nmix_prdy_ctrt")), "value_mil": _num(r.get("acml_tr_pbmn")),
                             "value_share_pct": _num(r.get("acml_tr_pbmn_rlim"))})
+        for code, name in (KOSDAQ_OFTEN_MISSING if mk == "Q" else {}).items():
+            if code in seen:
+                continue
+            try:
+                d = self.index_daily(code, 2)
+            except KisError as e:
+                print(f"[업종] {name} 못 받음 ({e.msg_cd})")
+                continue
+            if len(d) == 2:
+                last, before = d.iloc[-1], d["close"].iloc[-2]
+                out.append({"code": code, "name": name, "close": float(last["close"]),
+                            "change_pct": round((float(last["close"]) / float(before) - 1) * 100, 2),
+                            "value_mil": _num(last["value"]), "value_share_pct": None})
         return out
 
     # ---------- 해외 지수·환율 ----------
