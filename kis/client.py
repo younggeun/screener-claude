@@ -53,6 +53,7 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/ksdinfo/rev-split": "HHKDB669105C0",
     "/uapi/domestic-stock/v1/ksdinfo/cap-dcrs": "HHKDB669106C0",
     "/uapi/domestic-stock/v1/ksdinfo/list-info": "HHKDB669107C0",
+    "/uapi/domestic-stock/v1/ksdinfo/pub-offer": "HHKDB669108C0",
     "/uapi/domestic-stock/v1/ksdinfo/mand-deposit": "HHKDB669110C0",
     "/uapi/domestic-stock/v1/quotations/inquire-index-category-price": "FHPUP02140000",
     "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice": "FHKST03030100",

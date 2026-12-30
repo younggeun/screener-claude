@@ -1,11 +1,13 @@
-"""종목 일정 달력: 한투 예탁원 일정(증자·감자·병합·보호예수·새 주식) + DART 실적 발표일. 보여 주기만 하고 종목을 뽑는 데는 쓰지 않는다.
+"""종목 일정 달력: 한투 예탁원 일정(증자·감자·병합·보호예수·새 주식) + DART 실적 발표일 + 공모주. 보여 주기만 하고 종목을 뽑는 데는 쓰지 않는다.
 
 python -m kis.calsnap --out site
   cal/latest.json  사이트·텔레그램용. 날마다 덮어씀
     {date, hol:[휴장일], n:{코드:이름}, ev:[[날짜, 코드, 종류, 설명, 비율]], earn:{코드:[날짜, 상태, 지난 발표일]}, done:{코드:[날짜, 접수번호]}}
+    ipo:[[청약 시작, 끝, 이름, 코드, 공모가(정해지기 전엔 희망가 아래), 희망가 위, 확정이면 1, 증권사, 상장일, DART 접수번호]]
     상태: 1 회사가 알린 날 · 0 작년 발표일로 본 예상 · 2 예상일이 지났는데 아직
   cal/past.json    지난 여섯 달. {from, hol, n, ev:[위와 같음], rel:[[실적이 나온 날, 코드, 접수번호]]}
   cal/state.json   쌓아 두는 것 (앞으로 끝날 보호예수, 종목별 지난 발표일, 예고). 처음엔 kis/cal_seed.json 에서 시작
+공모주는 앞날은 DART 증권신고서, 지난 것은 한투 (한투는 청약이 닥쳐야 올라온다).
 한투 일정은 한 번에 20~100개까지만 오고 다음 쪽이 없어서 날짜를 반씩 나눠 받는다. 보호예수는 맡긴 날로만 찾아져서 새로 맡긴 것만 날마다 더한다.
 DART 키는 주소에 들어가므로 예외는 종류만 찍는다.
 """
@@ -246,6 +248,20 @@ class Dart:
                 n += 1
         return out
 
+    def filings(self, a: dt.date, b: dt.date, **p) -> list[dict]:
+        """공시 목록 그대로 (공모주용). 회사를 정하지 않으면 석 달까지만 된다."""
+        out, n = [], 1
+        while True:
+            j = self.get("list.json", bgn_de=f"{a:%Y%m%d}", end_de=f"{b:%Y%m%d}", page_no=n, page_count=100, **p).json()
+            if j.get("status") == "013":
+                return out
+            if j.get("status") != "000":
+                raise RuntimeError(f"status {j.get('status')}")
+            out += j["list"]
+            if n >= int(j["total_page"]):
+                return out
+            n += 1
+
     def text(self, no: str) -> str:
         z = zipfile.ZipFile(io.BytesIO(self.get("document.xml", rcept_no=no).content))
         raw = z.read(z.namelist()[0])
@@ -280,6 +296,103 @@ def earnings(dart, st: dict, day: dt.date) -> None:
                 st["plan"][x["code"]] = [d, x["no"]]
     st["seen"] = max([st["seen"], *(x["no"] for x in pre)])
     st["dart_to"] = day.isoformat()
+
+
+# ---------- 공모주 ----------
+FILE = lambda s: "증권신고서(지분증권)" in s  # noqa: E731
+won = lambda s: int(re.sub(r"\D", "", s or "") or 0)  # noqa: E731
+
+
+def ipo_name(s: str) -> str:
+    s = re.sub(r"\(주\)|㈜|주식회사", "", s).strip()
+    return re.sub(r"스팩(\d+)호$", r"\1호스팩", s.replace("기업인수목적", "스팩"))
+
+
+def brokers(names: list[str]) -> str:
+    z = list(dict.fromkeys(x.replace("케이비", "KB").replace("아이비케이", "IBK").replace("엔에이치", "NH").strip() for x in names))
+    z = [x for x in z if x not in ("", "-")]
+    return " · ".join(z[:2]) + (f" 외 {len(z) - 2}" if len(z) > 2 else "")
+
+
+def top(z: list):
+    return Counter(z).most_common(1)[0][0] if z else 0
+
+
+def band_top(text: str, lo: int) -> int:
+    """희망 공모가 범위의 위쪽. 정정 전 값도 적혀 있어서 아래쪽이 지금 값(lo)과 같은 것만."""
+    return top([b for a, b in ((won(m[1]), won(m[2])) for m in re.finditer(r"([\d,]{4,})\s*원?\s*[~∼～]\s*([\d,]{4,})\s*원", text)) if a == lo < b <= lo * 3])
+
+
+def fixed_price(text: str) -> int:
+    return top([won(m[1]) for m in re.finditer(r"확정\s*공모\s*가(?:액|격)?[^\d~]{0,30}?([\d,]{4,})\s*원", text)])
+
+
+def ipo_dart(dart, st: dict, day: dt.date) -> None:
+    """앞으로 청약할 회사. st["ipo"]: {회사코드: {no 마지막 신고서, row}}. 미뤄지거나 거둬들인 것은 날마다 다시 확인해서 뺀다."""
+    z, t = st.setdefault("ipo", {}), day.isoformat()
+    a = min(D(st["ipo_to"]), day) - dt.timedelta(days=3) if st.get("ipo_to") else day - dt.timedelta(days=88)
+    a = max(a, day - dt.timedelta(days=88))                  # 회사를 안 정하면 석 달까지만
+    todo = {x["corp_code"] for x in dart.filings(a, day, pblntf_detail_ty="C001") if FILE(x["report_nm"].replace(" ", "")) and x["corp_cls"] in "EN"} | set(z)
+
+    def one(c):
+        L = sorted((x["rcept_no"], x["report_nm"].replace(" ", "")) for x in dart.filings(day - dt.timedelta(days=300), day, corp_code=c, pblntf_ty="C"))
+        L = [x for x in L if FILE(x[1]) or "철회" in x[1]]
+        if not L or "철회" in L[-1][1]:
+            return c, None
+        if z.get(c, {}).get("no") == L[-1][0]:
+            return c, z[c]
+        g = {x["title"]: x["list"] for x in dart.get("estkRs.json", corp_code=c, bgn_de=f"{day - dt.timedelta(days=300):%Y%m%d}", end_de=f"{day:%Y%m%d}").json().get("group", [])}
+        rows = [(x["rcept_no"], [f"{y}-{int(m):02d}-{int(d):02d}" for y, m, d in re.findall(r"(\d{4})\D+(\d+)\D+(\d+)", x.get("sbd") or "")], x["corp_name"]) for x in g.get("일반사항", [])]
+        rows = [x for x in rows if x[1]]
+        if not rows:
+            return c, None
+        no, ds, name = max(rows)
+        if ds[-1] < t:
+            return c, None
+        pr = [won(x["slprc"]) for x in g.get("증권의종류", []) if x["rcept_no"] == no and "일반공모" in x["slmthn"] and "주주" not in x["slmthn"]]
+        if not pr:
+            return c, None
+        lo, hi, fix = pr[-1], 0, int("스팩" in ipo_name(name))
+        done = [n for n, s in L if "발행조건확정" in s and n > no]
+        if done and (p := fixed_price(dart.text(done[-1]))):
+            lo, fix = p, 1
+        if not fix:
+            hi = band_top(dart.text(no), lo)
+        who = brokers([x["actnmn"] for x in g.get("인수인정보", []) if x["rcept_no"] == no])
+        return c, {"no": L[-1][0], "row": [ds[0], ds[-1], ipo_name(name), "", lo, hi, fix, who, "", L[-1][0]]}
+
+    def safe(c):
+        try:
+            return one(c)
+        except (RuntimeError, TimeoutError, zipfile.BadZipFile, IndexError, KeyError, ValueError) as e:
+            bad.append(type(e).__name__)
+            return c, z.get(c)
+    bad: list = []
+    with ThreadPoolExecutor(3) as ex:
+        got = dict(ex.map(safe, sorted(todo)))
+    st["ipo"] = {c: v for c, v in got.items() if v and v["row"][1] >= t}
+    if bad:                                                  # 못 읽은 회사가 있으면 다음에 같은 날부터 다시
+        print(f"[calsnap] 공모주 신고서 못 읽음 {len(bad)} {dict(Counter(bad))}")
+    else:
+        st["ipo_to"] = t
+
+
+def ipo_kis(ksd, day: dt.date) -> list[list]:
+    """한투에 올라온 공모주 (지난 여섯 달 + 청약이 닥친 것). 공모가는 정해진 값."""
+    m = day.year * 12 + day.month - 1 - BACK
+    out = {}
+    for x in split(lambda p, q: ksd("pub-offer", p, q), dt.date(m // 12, m % 12 + 1, 1), day + dt.timedelta(days=30), 40):
+        a, _, b = (x.get("subscr_dt") or "").partition("~")
+        if iso(a) and num(x["fix_subscr_pri"]):
+            out[x["sht_cd"]] = [iso(a), iso(b) or iso(a), ipo_name(x["isin_name"]), x["sht_cd"], int(num(x["fix_subscr_pri"])), 0, 1, brokers(x["lead_mgr"].split("/")), iso(x["list_dt"]), ""]
+    return list(out.values())
+
+
+def ipo_all(kis: list[list], st: dict, day: dt.date) -> list[list]:
+    """한투에 있으면 한투 것, 없으면 신고서. 청약일이 지났는데 한투에 없는 회사는 미룬 것이라 뺀다."""
+    key = lambda s: re.sub(r"\s", "", s)  # noqa: E731
+    have = {key(x[2]) for x in kis}
+    return sorted(kis + [v["row"] for v in st.get("ipo", {}).values() if v["row"][1] >= day.isoformat() and key(v["row"][2]) not in have])
 
 
 def workday(d: dt.date, hol: set) -> dt.date:
@@ -387,6 +500,18 @@ def run(out: Path, day: str, c, dart) -> str:
             note.append(f"DART {type(e).__name__} {e if isinstance(e, RuntimeError) else ''}")
     else:
         note.append("DART 키 없음")
+    try:
+        offer = ipo_kis(ksd, t)
+    except Exception as e:  # noqa: BLE001
+        note.append(f"공모주(한투) {type(e).__name__}")
+        offer = [x for x in old.get("ipo", []) if x[3]]
+    if dart:
+        try:
+            dart.get = limited(dart.get, time.time() + 60)
+            ipo_dart(dart, st, t)
+        except Exception as e:  # noqa: BLE001
+            note.append(f"공모주(DART) {type(e).__name__}")
+    offer = ipo_all(offer, st, t)
     ev = sorted(ev + dep_events(st, t, names))
     earn, done = {}, {}
     for code in names:
@@ -399,9 +524,9 @@ def run(out: Path, day: str, c, dart) -> str:
     J = lambda p, x: p.write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")))  # noqa: E731
     J(d / "state.json", st)
     J(d / "past.json", past(st, t, names, load(d / "past.json", {}), old, hol))
-    J(d / "latest.json", {"date": day, "hol": hol, "n": {x: names[x] for x in sorted({e[1] for e in ev} | earn.keys() | done.keys())}, "ev": ev, "earn": earn, "done": done})
+    J(d / "latest.json", {"date": day, "hol": hol, "n": {x: names[x] for x in sorted({e[1] for e in ev} | earn.keys() | done.keys())}, "ev": ev, "earn": earn, "done": done, "ipo": offer})
     return (f"[calsnap] {day} 일정 {len(ev)}건 {dict(Counter(e[2] for e in ev))} · 실적 확정 {sum(v[1] == 1 for v in earn.values())} 예상 {sum(v[1] == 0 for v in earn.values())}"
-            f" 최근 발표 {len(done)} · 우리 종목 일정 {sum(e[1] in mine for e in ev)} · 조회 {getattr(c, 'calls', '-')}" + (" · 못 받음: " + ", ".join(note) if note else ""))
+            f" 최근 발표 {len(done)} · 공모주 {len(offer)} (앞으로 {sum(x[1] >= day for x in offer)}) · 우리 종목 일정 {sum(e[1] in mine for e in ev)} · 조회 {getattr(c, 'calls', '-')}" + (" · 못 받음: " + ", ".join(note) if note else ""))
 
 
 def main(argv=None) -> int:
