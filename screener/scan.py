@@ -579,6 +579,15 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[movers] {mv['n']}")
     except Exception as e:  # noqa: BLE001
         print(f"[movers] 건너뜀: {e!r}")
+    try:  # 시장 탭 신규상장 (픽·흐름과 무관)
+        from . import groups as G3, ipo as I
+        gm = G3.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
+        if ipo:                                         # 상장일을 못 받은 날은 빈 목록을 남기지 않는다
+            rows, ibars = I.build(more, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, ipo)
+            I.write(out, report["date"], rows, ibars)
+            print(f"[ipo] 신규상장 {len(rows)}종목 {dict(Counter(x['st'] for x in rows))}")
+    except Exception as e:  # noqa: BLE001
+        print(f"[ipo] 건너뜀: {e!r}")
     try:  # 업종 탭: 히트맵·테마·ETF (픽·흐름과 무관)
         from . import groups as G2
         gm = G2.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}

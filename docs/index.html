@@ -631,6 +631,9 @@ details.gstk:first-child{border-top:0}
 .wp{font-size:14.5px;margin:1px 0 3px}.wp b{font-weight:600}.ws{font-size:12.5px;line-height:1.55;color:var(--mute)}.ws b{color:var(--ink);font-weight:600}.ws:empty{display:none}.wc{min-height:80px}.wc svg{display:block;width:100%;height:auto}
 @media(min-width:900px){.wg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
 @media(prefers-reduced-motion:no-preference){.draw .wide svg{animation:draw .9s cubic-bezier(.2,.7,.2,1) both}.draw .wide i{animation:pop .25s .75s both}@keyframes draw{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}@keyframes pop{from{opacity:0;transform:scale(.3)}}}
+.mksub{display:flex;gap:18px;padding:2px 4px 0;margin:0 0 14px;border-bottom:1px solid var(--line)}
+.mksub button{background:none;border:0;padding:8px 0;min-height:40px;font:inherit;font-size:14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.mksub button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 </style>
 </head>
 <body>
@@ -909,8 +912,8 @@ function picks(){return picksToday()+(hasFlow()&&R.watch.length?`<section class=
 const WS=[['오늘 돌파','up'],['뚫기 직전','dn'],['지지 중','ok'],['뚫었다 밀림','cau']];
 let WB,wNew=false;const wdOpen={'오늘 돌파':true,'뚫기 직전':true};
 function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc)});if(tab==='mine')render()})}
-function wCandle(code){const x=[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(p=>p.code===code),B=WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
-  const W=180,H=84,w=W/B.length,hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
+function wCandle(code,X,BX){const x=X||[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(p=>p.code===code),B=BX||WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
+  const W=180,H=84,w=W/Math.max(B.length,X?20:0),hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
@@ -1265,7 +1268,7 @@ function drawCandle(el,c,T,L,p){
 /* ---------- 수급: 장 마감 후 외국인·기관 순매수/순매도 상위 (종목별 확정치로 다시 매김, 못 받은 종목만 est=가집계) ---------- */
 const eok=v=>v==null||isNaN(v)?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v)/100,0)+'억';
 /* 시장 탭: 외국인·기관(수급) + 급등주·거래대금 급증·신고가·신저가 (movers/날짜.json) */
-const MVK={mood:'분위기',mflow:'시장 수급',run:'연속 매수',flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow',mkT=0;
+const MVK={mood:'분위기',ipo:'신규상장',mflow:'시장 수급',run:'연속 매수',flow:'외국인·기관',up:'급등주',val:'거래대금 급증',high:'신고가',low:'신저가'},MV={};let mk='flow',mkT=0;
 /* 장중: intraday/now.json 하나 (평일 10:30·13:00·14:50, screener/intraday.py). 그날 저녁 스캔이 올라오면 사라짐. 픽·흐름과 무관 */
 let IN=null,INt=0;
 const inOn=()=>IN&&CUR===DATES[0]&&IN.date>DATES[0]&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10);
@@ -1297,7 +1300,24 @@ function nowView(){if(!inOn())return lkHead();histLoad();const J=IN,sl=(t,L)=>`<
 function inBind(){const all=[...document.querySelectorAll('.one')];all.forEach(d=>{const last=d.previousElementSibling;
   d.querySelector('summary').onclick=e=>{e.preventDefault();const y=last.getBoundingClientRect().top;all.forEach(x=>x.open=x===d);scrollBy(0,last.getBoundingClientRect().top-y)};
   d.querySelector('.ifold').onclick=()=>{d.open=false;const h=d.closest('.list').previousElementSibling,y=h.getBoundingClientRect().top;if(y<60)scrollBy(0,y-60)}})}
-const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `<div class="mkbar" role="tablist" aria-label="시장 보기">${[...(on?[['now','장중']]:[]),...Object.entries(MVK)].map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView}[mk]||moverView)()}`};
+/* 신규상장: 상장 60거래일 안이고 거래가 충분한 종목. ipo/날짜.json (목록) + snap/ipo.json (작은 차트, 마지막 스캔 날만). 점선 = 첫날 고가 */
+const IS=[['첫날 고가 돌파','up','종가가 상장 첫날 고가보다 위'],['버티는 중','ok','첫날 종가 이상'],['나머지','st','첫날 종가보다 아래']],IP={};let IB;
+function ipoView(){const d=CUR,M=IP[d],again=()=>{if(tab==='flow'&&mk==='ipo'&&CUR===d)render()};
+  if(IB===undefined){IB=null;j('snap/ipo.json').then(x=>{IB=x}).catch(()=>{IB=false}).then(again)}
+  if(M===undefined){IP[d]=null;j(`ipo/${d}.json`).then(x=>{IP[d]=x}).catch(()=>{IP[d]=false}).then(again)}
+  if(M===undefined||M===null)return '<div class="skel"></div>';if(!M)return empty(`${md(d)} 신규상장 기록이 없어요`,'12월 30일부터 저녁 스캔 때 함께 저장해요.');
+  const ip=(l,v,c)=>{const g=(c/v-1)*100;return `<div class="ws">${l} <b>${f(v)}</b> <span class="${updn(g)}">${pct(g,0)}</span></div>`};
+  const row=x=>`<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="wl"><div class="name">${esc(x.name)}${star(x,'')}${chip(`상장 ${x.days}일째`)}</div>
+    <div class="wp"><b>${f(x.close)}</b>${x.change_pct!=null?` <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span>`:''}</div>
+    ${ip('첫날 고가',x.h1,x.close)}${ip('첫날 종가',x.c1,x.close)}${x.hi>x.h1?ip('최고가',x.hi,x.close):''}
+    <div class="ws">${dots(x.group?esc(x.group):'',big(x.value_eok))}</div></div><div class="wc">${IB&&IB.date===d&&IB.b[x.code]?wCandle(x.code,{top:x.h1},IB.b[x.code]):''}</div></li>`;
+  return `<section class="wbox"><p>상장 60거래일 안, 거래대금이 충분한 ${M.rows.length}종목이에요.</p><div class="wk"><span><i class="k1"></i>첫날 고가 · %는 그 값과 지금의 차이</span></div>
+   ${IS.map(([s,c,t])=>{const z=M.rows.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="ipo-${s}"${(wdOpen['ipo-'+s]??s!=='나머지')?' open':''}><summary><b>${s} ${z.length}</b></summary><p>${t}</p><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}</section>`}
+/* 큰 묶음 → 그 안의 화면. 묶음을 누르면 마지막에 보던 화면으로 */
+const MG=[['장중',['now']],['분위기',['mood','mflow']],['수급',['flow','run']],['순위',['up','val','high','low']],['신규상장',['ipo']]],MGL={};
+function mkBar(on){const g=MG.find(z=>z[1].includes(mk));MGL[g[0]]=mk;const b=(k,t,s)=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${s}">${t}</button>`;
+  return `<div class="mkbar" role="tablist" aria-label="시장 보기">${MG.filter(z=>z[0]!=='장중'||on).map(z=>b(MGL[z[0]]||z[1][0],z[0],z===g)).join('')}</div>${g[1].length>1?`<div class="mksub" role="tablist" aria-label="${g[0]} 안에서">${g[1].map(k=>b(k,{mood:'지수·심리',val:'거래대금'}[k]||MVK[k],k===mk)).join('')}</div>`:''}`}
+const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `${mkBar(on)}${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView,ipo:ipoView}[mk]||moverView)()}`};
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
