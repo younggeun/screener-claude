@@ -523,7 +523,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     date = session.strftime("%Y-%m-%d")
     report = {
         "date": date, "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
-        "strategy_version": C.STRATEGY_VERSION, "source": data.source_note() + " · 실적·수급 네이버 모바일 증권(실패 시 한투) · 업종 강도 한투 업종 지수",
+        "strategy_version": C.STRATEGY_VERSION, "source": data.source_note() + " · 실적 네이버 · 수급·업종 한투",
         "price_source": dict(data.SERVED), "close_check": close_check,
         "sector_ok": sec is not None,
         "universe": len(meta), "scanned": len(live), "failed": len(failed),
