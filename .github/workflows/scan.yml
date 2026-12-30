@@ -20,13 +20,20 @@ on:
         description: "최근 10봉을 모든 종목 다시 받기 (지난 날 봉 고칠 때)"
         type: boolean
         default: false
+      swap:
+        description: "한투 접속이 안 돼 컴퓨터를 바꾼 횟수 (자동으로 채움)"
+        type: string
+        default: "0"
 permissions:
   contents: write
+  actions: write   # 한투에 접속이 안 되는 컴퓨터면 이 작업을 다시 부름 (tools/scan_reach.sh)
 concurrency: { group: nightly-scan, cancel-in-progress: false }
 jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 200   # 정규장 봉 저장분이 없으면 분봉으로 되살리는 데 최대 90분. 캐시를 새로 받는 첫날은 한투로 전 종목 300봉 (200종목 측정 환산 ~44분)
+    env:
+      HAS_KIS: ${{ secrets.KIS_APP_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,6 +61,16 @@ jobs:
       - name: 스캔 의존성 설치
         if: steps.done.outputs.skip != 'true'
         run: pip install -r requirements.txt
+      - name: 한투 접속 확인 (3분 안에 안 되면 다른 컴퓨터에서 다시)
+        id: reach
+        if: steps.done.outputs.skip != 'true' && env.HAS_KIS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SWAP: ${{ inputs.swap }}
+          AUTO: ${{ inputs.auto }}
+          FORCE: ${{ inputs.force }}
+          FRESH: ${{ inputs.fresh }}
+        run: bash tools/scan_reach.sh
       - name: 일봉 캐시 복원 (매일 최근 10봉만 새로 받기 위해)
         if: steps.done.outputs.skip != 'true'
         uses: actions/cache@v4
@@ -136,12 +153,12 @@ jobs:
         uses: ./.github/actions/cf-pages
         with: { token: "${{ secrets.CLOUDFLARE_API_TOKEN }}", account: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
       - name: 스캔 실패 알림 (텔레그램)
-        if: failure() && steps.done.outputs.skip != 'true'
+        if: failure() && steps.done.outputs.skip != 'true' && steps.reach.outputs.swapped != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           h=$(TZ=Asia/Seoul date +%H%M)
-          if [ "$h" -lt 2000 ]; then next="예비 실행(19:40·20:30 KST)이 다시 시도해요."; else next="오늘 예비 실행도 끝났어요."; fi
+          if [ "$h" -lt 2000 ]; then next="예비 실행(19:10·19:40·20:30 KST)이 다시 시도해요."; else next="오늘 예비 실행도 끝났어요."; fi
           python -m screener.telegram missing --site site --why "스캔 작업이 실패했어요 ($(TZ=Asia/Seoul date +%H:%M) 실행). $next" || true
