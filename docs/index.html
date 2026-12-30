@@ -635,6 +635,11 @@ details.gstk:first-child{border-top:0}
 .mksub button{background:none;border:0;padding:8px 0;min-height:40px;font:inherit;font-size:14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
 .mksub button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 .iw .sw{flex:none;min-height:44px;padding-left:4px}
+/* 바탕색과 같아 안 보이던 상자를 다른 카드처럼 */
+.iw{background:var(--surface);border-radius:20px;padding:10px 16px}
+.iw button:not(.sw){background:var(--wash);min-height:40px}
+.iw.nb{margin:0 0 14px;padding:5px 16px}
+.nb+.wbox{margin-top:0}.nb+.wbox>h2:first-child{margin-top:0}
 .nl{grid-column:1/-1}
 </style>
 </head>
