@@ -8,3 +8,4 @@ json.dump(bad, open("test/out/close-1229.json", "w"), ensure_ascii=False)
 v = sorted(abs(x[3]) for x in bad.values()); print("##", len(s), "다름", len(bad), "가운데값", v[len(v) // 2], "최대", v[-5:])
 for k in ("picks", "watch", "near", "wide", "strong", "thin", "past", "going"): print("##", k, len(r.get(k) or []), [bad[x["code"]] for x in r.get(k) or [] if x["code"] in bad][:30])
 w = [(x["name"], x["st"], x["close"], x["top"], bad[x["code"]][2]) for x in r["wide"] if x["code"] in bad and (x["close"] > x["top"]) != (bad[x["code"]][2] > x["top"])]; print("## 돌파 여부가 뒤집힘", w)
+# 다시
