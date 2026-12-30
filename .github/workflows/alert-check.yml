@@ -1,0 +1,24 @@
+# 알림 서버 상태 보기 (읽기만). 로그가 공개라 MY 종목·기기 이름은 찍지 않고 개수와 상태만
+name: alert-check
+on: { push: { branches: [claude/test], paths: [".github/workflows/alert-check.yml"] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env: { T: "${{ secrets.CLOUDFLARE_API_TOKEN }}", A: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+    steps:
+      - run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$A"
+          id=$(curl -s -H "Authorization: Bearer $T" "$api/d1/database?name=screener-alert" | jq -r '[.result[]|select(.name=="screener-alert")][0].uuid')
+          q() { echo "## $1"; jq -n --arg s "$2" '{sql:$s}' | curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d @- "$api/d1/database/$id/query" | jq -c 'if .success then .result[0].results[] else .errors end' | sed 's/^/## /'; }
+          q "날" "SELECT day, state, file, time(made/1000,'unixepoch','+9 hours') made, time(tried/1000,'unixepoch','+9 hours') tried, time(quote/1000,'unixepoch','+9 hours') quote, got, asked FROM days ORDER BY day DESC LIMIT 4"
+          q "묶음" "SELECT name, val FROM switches"
+          q "기기" "SELECT count(*) n, sum(push IS NOT NULL) push_on, sum(dead IS NOT NULL) dead FROM devices"
+          q "마지막 보내기 결과" "SELECT last, push IS NOT NULL push_on, count(*) n FROM devices GROUP BY 1,2"
+          q "보는 가격 수" "SELECT day, src, count(*) n FROM watch GROUP BY 1,2 ORDER BY 1 DESC LIMIT 8"
+          q "닿은 기록 수" "SELECT day, src, buzz IS NOT NULL rang, wait, count(*) n, min(time(at/1000,'unixepoch','+9 hours')) first, max(time(at/1000,'unixepoch','+9 hours')) last FROM sent GROUP BY 1,2,3,4 ORDER BY 1 DESC LIMIT 14"
+          q "오늘 픽 기록" "SELECT day, name, price, dir, time(at/1000,'unixepoch','+9 hours') at, buzz IS NOT NULL rang FROM sent WHERE src = '오늘 픽' ORDER BY day DESC, at LIMIT 10"
+          q "안내" "SELECT day, dir, name, say, time(at/1000,'unixepoch','+9 hours') at FROM sent WHERE code = '-' ORDER BY day DESC LIMIT 6"
+          echo "## 예약"; curl -s -H "Authorization: Bearer $T" "$api/workers/scripts/screener-alert/schedules" | jq -c '.result.schedules[]?|[.cron,.modified_on]' | sed 's/^/## /'
+          date -u
