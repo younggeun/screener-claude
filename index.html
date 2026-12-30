@@ -205,7 +205,8 @@ details.since[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
 .k1n{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.k1n div{padding:8px 0;border-top:1px solid var(--rule);min-width:0}.k1n div:nth-child(-n+2){border-top:0;padding-top:0}.k1n small{display:block;font-size:12px;color:var(--mute)}.k1n b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.k1n em{font-style:normal;font-size:12px;color:var(--mute);margin-left:5px}
 .k1w{margin:10px 0 0;font-size:13px;color:var(--r-cau,#d9a441);font-weight:600}.k1x{margin:9px 0 0;font-size:13px;color:var(--mute)}.k1x b{color:var(--ink)}
 .dsh .pick{padding:0}.dsh .pick .ph{grid-template-columns:1fr auto;padding-right:34px}.dsh .pick .ph .rank{display:none}.dsh .pick .chart{margin:14px -6px 0}
-.k1s .it:first-of-type{border-top:0}.k1s>h3:last-child{margin:0}.k1 .obx{margin:0}.k1d{margin:12px 0 0;border-top:1px solid var(--rule)}.k1d>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--dn)}.k1d>summary::-webkit-details-marker{display:none}.dsh .dchart,.dsh .gchart{margin-top:14px}
+.k1s>h3{margin:0}.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13.5px;line-height:1.4;border-top:1px solid var(--rule)}.kv span{color:var(--mute);flex:none}.kv b{font-weight:600;text-align:right}.kvs:not(:empty){margin:9px 0 -6px}.k1s .k1n{margin-top:12px}.k1>h3{white-space:nowrap}
+.dsh p,.dsh .vl,.dsh .how,.dsh .note,.ws,.s,.ds,.lead,.note{text-wrap:pretty}.k1 .obx{margin:0}.k1d{margin:12px 0 0;border-top:1px solid var(--rule)}.k1d>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--dn)}.k1d>summary::-webkit-details-marker{display:none}.dsh .dchart,.dsh .gchart{margin-top:14px}
 .cards .row>.wf{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.wf .dif,.wf .bk{margin:0;white-space:nowrap}.wf .cnt{display:inline-flex;gap:6px;font-size:12px;margin:0}
 .since>.list.cards{gap:0;margin:4px 0 0}.since>.list.cards>.row{padding:16px 2px;border-radius:0;background:none}.since>.list.cards>.row+.row{border-top:1px solid var(--rule)}
 .pc{grid-column:1/-1;margin:12px 0 0;min-height:84px}.pc svg{display:block;width:100%;height:auto}.pc.wide{margin:10px -18px 0}
@@ -957,7 +958,7 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
 const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1],hasFx=()=>{const M=MD[R&&R.date];return !!(M&&Object.keys(M.fx||{}).length)};
 const OWN={f:['외국인',0],p:['연기금',1],t:['투신',2],b:['외국인+연기금',3]};let own='';
 const ownOf=c=>{const M=MD[R&&R.date];return M&&M.own&&M.own[c]||null},ownHit=(c,k)=>{if(k==='f'&&hasFx())return fxHot(c);const o=ownOf(c);return !!(o&&o[OWN[k][1]])};
-function ownTx(c){const o=ownOf(c);if(!o)return'';const L=['p','t','f'].filter(k=>o[OWN[k][1]]).map(k=>`${OWN[k][0]} ${o[OWN[k][1]]}일째`);if(o[3]&&!(o[0]&&o[1]))L.push(o[0]?'연기금':o[1]?'외국인':'외국인+연기금');return L.length?dots(...L)+' 매수':''}
+function ownTx(c){const o=ownOf(c);if(!o)return'';const L=['p','t','f'].filter(k=>o[OWN[k][1]]).map(k=>`${OWN[k][0]} ${o[OWN[k][1]]}일`);if(o[3]&&!(o[0]&&o[1]))L.push(o[0]?'연기금':o[1]?'외국인':'외국인+연기금');return L.length?dots(...L)+' 매수':''}
 const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class="ownl">누가 사고 있나 <span>${own==='b'?'5일 합계':own==='f'&&hasFx()?'20일 순매수 위 20%':own?'3일 이상 연속':''}</span></p><div class="ownf" role="group" aria-label="사는 주체로 골라 보기">${Object.entries(OWN).map(([k,[t]])=>`<button type="button" data-own="${k}" aria-pressed="${own===k}">${t} ${L.filter(x=>ownHit(x.code,k)).length}</button>`).join('')}</div>`};
 /* 지금 어디에 있나: 흐름 목록의 줄과 이름표 (찾기·MY 가 같이 씀) */
 const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.code===c);
@@ -1656,15 +1657,18 @@ function gStock(s){const tag=s.st?`<span class="grp g-${s.st==='P'?'W':s.st}">${
     <div class="sub">${dots(s.code,'RS '+(s.rs??'-'),'템플릿 '+s.tt+'/8','고점 '+pct(s.hi52,1))}</div></div>
     <div class="r"><b>${f(s.close)}</b><br><span class="${s.chg>0?'up':s.chg<0?'dn':''}">${pct(s.chg)}</span></div></div></summary>
    <div class="gdet">${detBody(s)}</div></details>`}
+/* 지금 상태 카드: 이름은 왼쪽, 값은 오른쪽, 한 줄에 하나 */
+const kv=L=>L.filter(x=>x&&x[1]).map(([l,v,c])=>`<div class="kv"><span>${l}</span><b class="${c||''}">${v}</b></div>`).join('');
 function trLine(c){const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남'),t=(R.started||[]).find(x=>x.code===c),h=pastOf(c);
-  const li=(l,v)=>`<div class="it">${mark(null)}<div class="lb">${l}</div><div class="vl">${v}</div></div>`;
-  return (g?li('추세',`${md(g.date)} ${esc(g.setup)} 시작 · ${g.days}일째 · ${pct(g.gain,1)} · ${g.state}${g.vol?` · 거래량 ${g.vol}`:''} · 기준 저점 ${f(g.base)}`):t?li('추세',`오늘 시작 (${esc(t.setup)}) · 기준 저점 ${f(t.base)}`):'')
-   +(h?li('지난 픽',`${md(h.pick_date)} 픽 · 그 뒤 ${pct(h.ret,1)} · ${h.state==='깨짐'?'손절 자리 깨짐':`손절 자리 ${f(h.stop)} ${h.state==='지킴'?'지키는 중':'· 시세 없음'}`}`):'')}
+  return kv([...(g?[['추세',`${g.days}일째 · ${g.state}${g.vol?` · 거래량 ${g.vol}`:''}`],['시작',`${md(g.date)} · ${esc(g.setup)}`],['시작 뒤',pct(g.gain,1),updn(g.gain)],['기준 저점',f(g.base)]]
+    :t?[['추세',`오늘 시작 · ${esc(t.setup)}`],['기준 저점',f(t.base)]]:[]),
+   ...(h?[['지난 픽',`${md(h.pick_date)} · 그 뒤 ${pct(h.ret,1)}`],['손절 자리',h.state==='깨짐'?'깨짐':`${f(h.stop)} ${h.state==='지킴'?'지키는 중':'· 시세 없음'}`,h.state==='깨짐'?'dn':'']]:[])])}
+const whyTx=w=>esc(w.replace(/^52주 고점 대비 -?([\d.]+)% \(기준 -?([\d.]+)% 안\)$/,'고점 −$1% (기준 −$2% 안)'));
 /* 흐름·MY·검색·업종에서 여는 종목 창: 오늘 픽 창과 같은 카드 모양 (점수는 픽에만 있어 뺌) */
 const k1t=(ok,n)=>`<div class="k1"><h3>추세 조건<span>${n} / 8</span></h3><div class="k1c">${ok.map((x,i)=>`<div>${mark(x==null?null:!!x)}${K1T[i]}</div>`).join('')}</div></div>`;
-function detBody(s,own=''){const st=s.st?STN[s.st]+(s.st==='B'?' · 매수 대상 아님':''):'목록 밖'+(s.why?` · ${esc(s.why)}`:''),g=k=>s.ma[k]==null?null:[`${k}일선 대비`,pct(s.ma[k],1),s['ma'+k]?f(s['ma'+k]):'',updn(s.ma[k])],y=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
+function detBody(s,own=''){const st=s.st?STN[s.st]:(R.wide||[]).some(x=>x.code===s.code)?'흐름':'목록 밖',g=k=>s.ma[k]==null?null:[`${k}일선 대비`,pct(s.ma[k],1),s['ma'+k]?f(s['ma'+k]):'',updn(s.ma[k])],y=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
   const w=s.st==='W'&&(R.watch||[]).find(x=>x.code===s.code),z=w&&w.pullback,k=w&&w.risk,sk=z||(k?{stop:k.stop,entry:k.entry}:null);
-  return `<div class="k1 k1s"><h3>지금 상태<span>${st}</span></h3>${w?k1n([['점수',f(w.score,1),`${w.grade}등급`],['셋업',esc(w.main_setup)],sk?[z?'눌림 진입':'진입',z?`${f(z.low)}~${f(z.high)}`:f(sk.entry)]:null,sk?['손절',f(sk.stop)]:null]):''}${trLine(s.code)}</div><div class="gchart"></div>
+  return `<div class="k1 k1s"><h3>지금 상태<span>${st}</span></h3>${w?k1n([['점수',f(w.score,1),`${w.grade}등급`],['셋업',esc(w.main_setup)],sk?[z?'눌림 진입':'진입',z?`${f(z.low)}~${f(z.high)}`:f(sk.entry)]:null,sk?['손절',f(sk.stop)]:null]):''}<div class="kvs">${kv([s.st==='B'?['매수 대상','아님']:!s.st&&s.why?['픽이 아닌 이유',whyTx(s.why)]:null])}${trLine(s.code)}</div></div><div class="gchart"></div>
    ${k1t(s.tt_items.map(x=>x[2]),s.tt)}
    <div class="k1"><h3>숫자</h3>${k1n([['시총',s.mcap_eok?big(s.mcap_eok):null],['거래대금',big(s.value_eok),s.vol!=null?`거래량 평소 ${s.vol}배`:''],y('1개월',s.r1m),y('3개월',s.r3m),
     ['52주 고점 대비',pct(s.hi52,1)],['52주 저점 대비',pct(s.lo52,1)],g(10),g(20),g(50),g(200),['상대강도 RS',s.rs,s.rs!=null?`상위 ${Math.max(1,100-s.rs)}%`:''],['하루 변동폭',s.adr!=null?s.adr+'%':null]])}</div>
@@ -1686,8 +1690,8 @@ function ownBox(c){const o=OB&&OB.c&&OB.c[c];if(!o)return'';return `<div class="
 const runOf=v=>{const z=v.at(-1);if(!z)return 0;let n=0;for(let i=v.length-1;i>=0&&v[i]*z>0;i--)n++;return n*Math.sign(z)};
 let DTP;function dtLoad(){if(DTP)return DTP;DT=null;return DTP=j('snap/detail.json').then(x=>{DT=x}).catch(()=>{DT=false})}
 function dtRow(code){if(!DT||!DT.c[code])return null;const o={};DT.k.forEach((k,i)=>o[k]=DT.c[code][i]);return o}
-function detFrom(o){const l=o.close,w=x=>f(x)+'원',r=(a,b)=>b?(a/b-1)*100:null;
-  const it=[['주가 > 150·200일선',`종가 ${w(l)} · 150일 ${w(o.ma150)} · 200일 ${w(o.ma200)}`,l>o.ma150&&l>o.ma200],
+function detFrom(o){const l=o.close,w=x=>f(x),r=(a,b)=>b?(a/b-1)*100:null;
+  const it=[['주가 > 150·200일선',`${w(l)} · 150일 ${w(o.ma150)} · 200일 ${w(o.ma200)}`,l>o.ma150&&l>o.ma200],
    ['150일선 > 200일선',`${w(o.ma150)} vs ${w(o.ma200)}`,o.ma150>o.ma200],
    ['200일선 1개월 상승',`한 달 전 ${w(o.ma200_1m)} → ${w(o.ma200)} (${pct(r(o.ma200,o.ma200_1m),1)})`,o.ma200>o.ma200_1m],
    ['50일선 > 150·200일선',`50일 ${w(o.ma50)}`,o.ma50>o.ma150&&o.ma50>o.ma200],
