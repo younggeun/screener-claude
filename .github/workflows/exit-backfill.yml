@@ -2,8 +2,6 @@
 # 일봉은 네이버 (한투 호출 없음). 이미 있는 날짜는 건너뜀. 60거래일 안 지난 신호는 야간 스캔이 나중에 채움.
 name: exit-backfill
 on:
-  push:
-    paths: [".github/workflows/exit-backfill.yml"]
   workflow_dispatch:
     inputs:
       bars: { description: "종목당 일봉 개수", default: "1400" }
