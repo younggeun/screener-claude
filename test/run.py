@@ -1,14 +1,17 @@
-"""배포 확인 + 장중 자료 확인: 사이트 index.html 이 메인과 같은가, flow.json·now.json 이 오늘 것인가. 조회만."""  # 109번 확인
-import hashlib, json, subprocess, time, requests
-B = "https://screener-claude.pages.dev/"
-subprocess.run("git fetch -q origin main", shell=True, check=True)
-m = hashlib.sha256(subprocess.check_output(["git", "show", "FETCH_HEAD:docs/index.html"])).hexdigest()
-for i in range(12):
-    r = requests.get(f"{B}?t={time.time()}", timeout=20); s = hashlib.sha256(r.content).hexdigest()
-    if s == m: break
-    time.sleep(8)
-print("##", r.status_code, "같음" if s == m else "다름", "miniFill0" in r.text)
-n = requests.get(f"{B}intraday/now.json?t={time.time()}", timeout=20).json(); f = requests.get(f"{B}intraday/flow.json?t={time.time()}", timeout=20)
-print("## now", n["date"], n["at"], n["n"], n["up_n"], len(n["up"]), "flow", f.status_code)
-if f.ok and f.headers["content-type"].startswith("application/json"):
-    f = f.json(); print("##", f["date"], f["at"], len(f["wide"]), len(f["px"]), {c: f["px"].get(c, [])[:2] for c in ("036710", "028050", "236200", "003490", "437730")})
+"""한투 예탁원 공모주청약일정 받아 보기: 며칠 앞까지 나오나, 빈칸이 얼마나 있나. 조회만."""
+import datetime as dt, json
+from collections import Counter
+from pathlib import Path
+from kis import client
+client.ALLOWED_GET["/uapi/domestic-stock/v1/ksdinfo/pub-offer"] = "HHKDB669108C0"
+c = client.KisClient(); T = dt.datetime.now(client.KST).date(); d = lambda n: T + dt.timedelta(days=n)
+A = []
+for a, b in ((-180, -121), (-120, -61), (-60, -31), (-30, -1), (0, 30), (31, 100), (-180, 100)):
+    try:
+        j, _ = c.get("/uapi/domestic-stock/v1/ksdinfo/pub-offer", {"CTS": "", "F_DT": f"{d(a):%Y%m%d}", "T_DT": f"{d(b):%Y%m%d}", "SHT_CD": ""})
+        r = [x for x in (j.get("output1") or []) if any(str(v).strip() for v in x.values())]
+        print("##", a, b, len(j.get("output1") or []), len(r), sorted({(x.get("record_date") or "") for x in r})[:1], sorted({(x.get("record_date") or "") for x in r})[-1:])
+        if (a, b) != (-180, 100): A += r
+    except Exception as e: print("##", a, b, type(e).__name__, getattr(e, "msg_cd", ""), str(e)[:120])
+print("## 칸별 빈칸", {k: sum(not str(x.get(k) or "").strip() for x in A) for k in (A[0] if A else {})}, len(A))
+Path("test/out/ipo-offer.json").write_text(json.dumps(A, ensure_ascii=False, indent=0))
