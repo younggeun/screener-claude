@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import gzip
 import os
+import io
 import pickle
 import json
+import zipfile
 import re
 import threading
 import time
@@ -112,6 +114,37 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     LEFT_OUT.clear()
     LEFT_OUT.update({c: [n, _left_out(c, n)] for c, n, ok in zip(df["code"], df["name"], mask) if not ok})
     return df[mask].reset_index(drop=True)
+
+
+MASTER = "https://new.real.download.dws.co.kr/common/master/{}_code.mst.zip"    # 한투 공개 종목 파일 (로그인·토큰 없음)
+LISTED_AT = {"kospi": -122, "kosdaq": -121}                                      # 줄 끝에서 센 상장일 8자리의 자리
+
+
+def parse_listed(raw: bytes, at: int) -> dict[str, str]:
+    out = {}
+    for ln in raw.split(b"\n"):
+        ln = ln.rstrip(b"\r")
+        d = ln[at:at + 8].decode("ascii", "ignore")
+        if re.fullmatch(r"(19|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])", d):
+            out[ln[:9].decode("ascii", "ignore").strip()] = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    return out
+
+
+def newly_listed(session: pd.Timestamp) -> set[str]:
+    """새로 상장해 아직 1년치(260봉) 기록이 없을 수 있는 종목: 상장 400일 안 (화면의 '신규상장' 표시용). 오래 멈췄다 다시 거래되는 회사와 가르려고 상장일을 본다. 못 받으면 빈 것."""
+    out = {}
+    try:
+        for m, at in LISTED_AT.items():
+            r = requests.get(MASTER.format(m), headers=UA, timeout=30)
+            r.raise_for_status()
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            out |= parse_listed(z.read(z.namelist()[0]), at)
+        if out.get("005930") != "1975-06-11":            # 파일 모양이 바뀌면 틀린 날짜를 쓰지 않는다
+            raise ValueError("상장일 자리가 달라짐")
+    except Exception as e:  # noqa: BLE001
+        print(f"[상장일] 건너뜀: {e!r}")
+        return set()
+    return {c for c, d in out.items() if pd.Timestamp(d) > session - pd.Timedelta(days=400)}
 
 
 # ---------- 일봉 ----------

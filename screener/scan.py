@@ -559,12 +559,13 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         print(f"[going] 건너뜀: {e!r}")
         report.setdefault("going", [])
         report["started"] = []
+    ipo = data.newly_listed(session)
     more = live | young(prices, live, session)          # 흐름·급등주는 새로 상장한 종목까지. 픽·RS·시장 체력은 live 만
     try:  # 흐름 (사용자가 보고 고르는 목록, 픽·점수와 무관)
         from . import groups as G0, wide
         gm = G0.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
         report["wide"], report["strong"], report["thin"], wbars = wide.build(
-            more, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, [x["code"] for x in report["near"]])
+            more, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, [x["code"] for x in report["near"]], ipo)
         wide.write(out, report["date"], wbars)
         print(f"[wide] 흐름 {len(report['wide'])}종목 · 강한 종목 {len(report['strong'])} · 거래 적은 종목 {len(report['thin'])}")
     except Exception as e:  # noqa: BLE001
@@ -587,7 +588,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
     write(out, report, charts)
     try:  # 내 관종용 전 종목 종가·상태 (보조 정보라 실패해도 스캔은 계속)
         snap = snapshot(report, live, meta, liquid, ctx.get("why", {}))
-        snap["y"] = outside(live, prices, meta, data.LEFT_OUT, session)   # c 와 따로: 히트맵·순위는 c 만 본다
+        snap["y"] = outside(live, prices, meta, data.LEFT_OUT, session, ipo)   # c 와 따로: 히트맵·순위는 c 만 본다
         write_snap(out, snap)
         write_hist(out, more, report["date"])
         print(f"[snap] {len(snap['c'])}종목 · 스캔 밖 {len(snap['y'])}종목 {dict(Counter(x[4] for x in snap['y'].values()))}")
@@ -795,7 +796,7 @@ def young(prices: dict, live: dict, session: pd.Timestamp) -> dict:
     return {k: d for k, d in prices.items() if k not in live and len(d) and d.index[-1] == session}
 
 
-def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timestamp) -> dict:
+def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timestamp, ipo: set = frozenset()) -> dict:
     """스캔 밖 종목도 검색에는 다 나오게: code → [이름, 종가, 등락률, '', 왜 스캔에 없나]. 가격이 없으면 None."""
     out = {}
     for k, m in meta.items():
@@ -806,7 +807,7 @@ def outside(live: dict, prices: dict, meta: dict, left: dict, session: pd.Timest
             out[k] = [m["name"], None, None, "", "거래 정지 등으로 일봉 없음"]
             continue
         c, now = d["close"], d.index[-1] == session
-        why = "오늘 거래 없음" if not now else "거래 기록 1년 미만"
+        why = "오늘 거래 없음" if not now else "신규상장" if k in ipo else "거래 기록 1년 미만"
         out[k] = [m["name"], round(float(c.iloc[-1]), 2), round(float((c.iloc[-1] / c.iloc[-2] - 1) * 100), 2) if now and len(c) > 1 else None, "", why]
     return out | {k: [n, None, None, "", why] for k, (n, why) in left.items() if k not in live}
 

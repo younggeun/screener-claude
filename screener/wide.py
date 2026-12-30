@@ -89,7 +89,7 @@ def wall(h: np.ndarray, top: float, close: float) -> float | None:
     return y if y > top * (1 + SAME) and y > close else None
 
 
-def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) -> tuple[list[dict], list[dict], list[dict], dict]:
+def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = (), ipo: set[str] = frozenset()) -> tuple[list[dict], list[dict], list[dict], dict]:
     """(흐름, 강한 종목 = near 중 흐름에 없는 것을 받은 순서대로, 거래 적은 종목 = 대금 큰 순, 작은 차트용 90일 봉)."""
     rows, more, thin, bars = [], {}, [], {}
     for k, d in live.items():
@@ -115,8 +115,8 @@ def build(live: dict, meta: dict, date: str, gname: dict, near: list[str] = ()) 
                      "sup": round(s[0]) if s else None, "why": s[1] if s else "", "close": round(float(c[-1])),
                      "change_pct": round((c[-1] / c[-2] - 1) * 100, 1), "value_eok": round(vm / 1e8), "mcap_eok": meta[k].get("mcap_eok"),
                      "group": gname.get(k, ""), "new": bool(not on[-2] or val[-21:-1].mean() < floor)}
-        if len(d) < MIN:
-            x["days"] = len(d)                                  # 사이트 표시용: 거래 N일째
+        if len(d) < MIN and k in ipo:
+            x["ipo"] = True                                    # 사이트의 신규상장 표시
         if flow:
             rows.append(x)
         elif k in near:
