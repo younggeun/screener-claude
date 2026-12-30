@@ -1,14 +1,22 @@
-"""배포 확인 + 장중 자료 확인: 사이트 index.html 이 메인과 같은가, flow.json·now.json 이 오늘 것인가. 조회만."""
-import hashlib, json, subprocess, time, requests
-B = "https://screener-claude.pages.dev/"
-subprocess.run("git fetch -q origin main", shell=True, check=True)
-m = hashlib.sha256(subprocess.check_output(["git", "show", "FETCH_HEAD:docs/index.html"])).hexdigest()
-for i in range(12):
-    r = requests.get(f"{B}?t={time.time()}", timeout=20); s = hashlib.sha256(r.content).hexdigest()
-    if s == m: break
-    time.sleep(8)
-print("##", r.status_code, "같음" if s == m else "다름", "miniFill0" in r.text)
-n = requests.get(f"{B}intraday/now.json?t={time.time()}", timeout=20).json(); f = requests.get(f"{B}intraday/flow.json?t={time.time()}", timeout=20)
-print("## now", n["date"], n["at"], n["n"], n["up_n"], len(n["up"]), "flow", f.status_code)
-if f.ok and f.headers["content-type"].startswith("application/json"):
-    f = f.json(); print("##", f["date"], f["at"], len(f["wide"]), len(f["px"]), {c: f["px"].get(c, [])[:2] for c in ("036710", "028050", "236200", "003490", "437730")})
+"""12/30 정규장 묶음 시세를 16시 전에 남기고, 15:30 봉이 조회 방법마다 어떻게 오는지 본다."""
+import json, sys, datetime as dt
+from pathlib import Path
+sys.path.insert(0, ".")
+import kis
+from screener import data
+c = kis.get_client(); now = lambda: dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+out = Path("test/out"); out.mkdir(exist_ok=True)
+if now().time() < dt.time(15, 59):
+    a = now(); q = c.multi_price(list(data.universe()["code"])); b = now()
+    (out / "snap-1230.json").write_text(json.dumps({"from": str(a), "to": str(b), "bars": {k: [r["open"], r["high"], r["low"], r["close"], r["volume"]] for k, r in q.items()}}, separators=(",", ":")))
+    print("##", a.time(), b.time(), len(q))
+else:
+    print("## 늦음", now().time())
+d = now().date()
+for code in ("005930", "000660", "373220", "247540", "042500"):
+    for nm, f in (("day1530", lambda: c.minute_day(code, d, pages=1)), ("day1539", lambda: c.minute_day(code, d, until="153900", pages=1)),
+                  ("today1530", lambda: c.minute_today(code, until="153000", pages=1)), ("today1539", lambda: c.minute_today(code, until="153900", pages=1))):
+        try:
+            m = f(); print("##", code, nm, len(m), [(str(i)[5:16], r["close"], r["volume"]) for i, r in m.tail(11).iterrows() if r["volume"] or i.strftime("%H:%M") >= "15:29"])
+        except Exception as e:
+            print("##", code, nm, type(e).__name__)
