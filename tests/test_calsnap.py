@@ -153,6 +153,47 @@ def test_seed_loads():
     assert {"dep", "dep_to", "last", "rows", "plan", "dart_to", "seen"} == set(s) and len(s["last"]) > 1500 and s["last"]["005930"]["2026-4Q"][0] == "2026-01-08"
 
 
+class Offers:
+    """신고서 목록과 요약. 회사마다 [접수번호, 이름]."""
+    F = {"1": ("㈜가나", [("20261201000001", "증권신고서(지분증권)")]), "2": ("나다", [("20261201000002", "증권신고서(지분증권)"), ("20261220000001", "철회신고서")]),
+         "3": ("다라제3호기업인수목적", [("20261202000001", "[기재정정]증권신고서(지분증권)")]), "4": ("라마", [("20261203000001", "증권신고서(지분증권)"), ("20261227000001", "[발행조건확정]증권신고서(지분증권)")]),
+         "5": ("미룬곳", [("20261101000001", "증권신고서(지분증권)")])}
+    E = {"1": ("2027년 01월 13일 ~ 2027년 01월 14일", "21,000"), "3": ("2027년 01월 11일 ~ 2027년 01월 12일", "2,000"), "4": ("2026년 12월 28일 ~ 2026년 12월 29일", "8,000"), "5": ("2026년 12월 01일", "5,000")}
+
+    def __init__(self):
+        self.asked = []
+
+    def filings(self, a, b, **p):
+        c = p.get("corp_code")
+        return [{"corp_code": k, "corp_cls": "E", "rcept_no": n, "report_nm": s} for k, (_, z) in self.F.items() if c in (None, k) for n, s in z]
+
+    def get(self, path, corp_code, **p):
+        self.asked.append(corp_code)
+        no = self.F[corp_code][1][0][0]
+        g = [("일반사항", [{"rcept_no": no, "corp_name": self.F[corp_code][0], "sbd": self.E[corp_code][0]}]),
+             ("증권의종류", [{"rcept_no": no, "slprc": self.E[corp_code][1], "slmthn": "일반공모"}]), ("인수인정보", [{"rcept_no": no, "actnmn": x} for x in ("케이비증권", "케이비증권", "대신증권")])]
+        return type("J", (), {"json": lambda s: {"group": [{"title": a, "list": b} for a, b in g]}})()
+
+    def text(self, no):
+        return {"20261201000001": "정정 전 희망공모가 18,000원 ~ 20,000원 정정 후 21,000원 ~ 25,000원 중", "20261227000001": "확정공모가액인 11,500원으로"}[no]
+
+
+def test_ipo():
+    st, d = {}, Offers()
+    S.ipo_dart(d, st, DAY)
+    assert [v["row"] for v in st["ipo"].values()] == [
+        ["2027-01-13", "2027-01-14", "가나", "", 21000, 25000, 0, "KB증권 · 대신증권", "", "20261201000001"],
+        ["2027-01-11", "2027-01-12", "다라제3호스팩", "", 2000, 0, 1, "KB증권 · 대신증권", "", "20261202000001"],
+        ["2026-12-28", "2026-12-29", "라마", "", 11500, 0, 1, "KB증권 · 대신증권", "", "20261227000001"]] and st["ipo_to"] == "2026-12-28"
+    n = len(d.asked)
+    S.ipo_dart(d, st, DAY)
+    assert set(d.asked[n:]) == {"5"}                                                                    # 바뀐 게 없으면 다시 읽지 않음
+    kis = S.ipo_kis(lambda k, a, b: [{"sht_cd": "0001A0", "isin_name": "라마", "fix_subscr_pri": "  11500", "subscr_dt": "2026/12/28 ~ 2026/12/29", "lead_mgr": "KB증권 / 대신증권", "list_dt": "2027/01/05"}], DAY)
+    z = S.ipo_all(kis, st, DAY)
+    assert [x[2] for x in z] == ["라마", "다라제3호스팩", "가나"] and z[0][3] == "0001A0" and z[0][8] == "2027-01-05"      # 한투에 있으면 한투 것
+    assert [x[2] for x in S.ipo_all([], st, D("2027-01-13"))] == ["가나"]
+
+
 def test_telegram_next_trading_day():
     from kis import brief
     w = lambda c: {"code": c, "name": c, "st": "지지 중", "new": False, "change_pct": 1}  # noqa: E731
