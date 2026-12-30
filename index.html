@@ -635,6 +635,7 @@ details.gstk:first-child{border-top:0}
 .mksub button{background:none;border:0;padding:8px 0;min-height:40px;font:inherit;font-size:14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
 .mksub button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 .iw .sw{flex:none;min-height:44px;padding-left:4px}
+.nl{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -903,7 +904,7 @@ function pastBox(){const L=R.past;if(!L||!L.length)return'';
   const row=x=>{const e=x.state==='깨짐',st=e?'깨짐':x.state==='시세 없음'?x.state:flowSt(x.code),c=e?'':(WS.find(w=>w[0]===st)||[])[1]||'';
     return `<li class="${e?'off':''}">${av(x.name,kcls(x.kind||'대기'),x.code)}<div class="hnm"><b class="name" data-code="${x.code}" data-nm="${esc(x.name)}">${esc(x.name)}</b>${st?`<span class="hs s-${c}">${st}</span>`:''}
      <div class="hl">${md(x.pick_date)} 픽${x.days?` · ${x.days}거래일`:''}${x.close_date!==R.date?` · ${md(x.close_date)} 시세`:''}</div>
-     <div class="hl">종가 ${f(x.close)} · 손절 자리 ${f(x.stop)}</div></div>
+     <div class="hl">${x.now?'지금':'종가'} ${f(x.close)} · 손절 자리 ${f(x.stop)}${x.now&&x.close<x.stop?' <b class="dn">아래</b>':''}</div></div>
      <div class="hr ${x.ret>0?'up':x.ret<0?'dn':''}">${pct(x.ret,1)}<small>픽 뒤</small></div></li>`};
   return `<details class="since hold" id="hold"${holdOpen?' open':''}><summary><b>지난 픽 ${ok}</b><span class="sum">오름 ${up}${bad?` · 오늘 깨짐 ${bad}`:''}</span></summary>
    <p>앞서 픽한 종목이 지금 어떤지예요. 종가가 손절 자리 아래로 내려가기 전까지 계속 보여요. <b>지금 사라는 뜻은 아니에요.</b></p><ul>${L.map(row).join('')}</ul></details>`}
@@ -993,7 +994,7 @@ function pRow(p,i){const k=kindsOf(p),r=p.risk||{};
   const g=(R.going||[]).find(x=>x.code===p.code&&x.state!=='끝남'),a=trOf(p.code);
   return `<div class="row prow" role="listitem" data-pk="${i}"><div><div class="name">${esc(p.name)}${star(p,'P')}</div><div class="tags">${kbadges(k)}${sqTag(p)}${trChip(a)}${g&&g.gain!=null?`<span class="tg">시작 뒤 ${pct(g.gain,0)}</span>`:''}</div></div>${pxR(p)}
    <div class="wide" data-w="${p.code}">${wide(p.code)}</div>
-   ${cells([['진입',r.entry!=null?f(r.entry):'-'],['손절',r.stop!=null?`${f(r.stop)}<small>−${p1(r.stop_pct)}%</small>`:'-'],['점수',f(p.score.total,0)]])}${heldLine(p)}</div>`}
+   ${cells([['진입',r.entry!=null?f(r.entry):'-'],['손절',r.stop!=null?`${f(r.stop)}<small>−${p1(r.stop_pct)}%</small>`:'-'],['점수',f(p.score.total,0)]])}${nowLine(p)}${heldLine(p)}</div>`}
 function openPick(i){const p=R.picks[i];if(!p)return;DOPEN='pick'+i;
   sheetOpen(`<button type="button" class="x xabs" data-x aria-label="닫기">×</button>${pickCard(p,i)}`);
   const sh=$('#dsh'),d=sh.querySelector('details.more');
@@ -1028,10 +1029,13 @@ const cells=L=>`<div class="cells">${L.map(([l,v,c])=>`<div><span>${l}</span><b 
 const trOf=c=>{const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남');return g?[g.state,g.days,g.gain]:(R.started||[]).some(x=>x.code===c)?['오늘 시작',0,0]:null};
 const trChip=a=>a?`<span class="tag t-tr">${a[1]?`추세 ${a[1]}일째`:'오늘 추세 시작'}</span>`:'';
 const updn=v=>v>0?'up':v<0?'dn':'';
-const pxR=p=>`<div class="r"><b>${f(p.close)}</b><br><span class="${updn(p.change_pct)}">${pct(p.change_pct)}</span></div>`;
+/* 현재가로 보기를 켰을 때: 지금 가격이 진입·손절 자리에서 어디인지 (픽 목록과 진입·손절 값은 종가로 정한 그대로) */
+function nowLine(p){if(p.noP)return `<div class="s">${chip('종가 기준')}</div>`;const r=p.risk||{},c=p.now&&p.now[0];if(!c||r.stop==null||r.entry==null)return'';const g=(c/r.entry-1)*100;
+  return `<div class="s nl">지금 ${c<r.stop?`<b class="dn">손절 자리 아래</b> (${pct((c/r.stop-1)*100,1)})`:c>=r.entry?`<b class="up">진입가 위</b> (${pct(g,1)})`:`<b>진입가 아래</b> (${pct(g,1)}) · 손절까지 ${pct((r.stop/c-1)*100,1)}`}</div>`}
+const pxR=p=>`<div class="r"><b>${f(p.now?p.now[0]:p.close)}</b><br><span class="${updn(p.change_pct)}">${pct(p.change_pct)}</span></div>`;
 const cTop=(p,g,cls,tags,r)=>`${av(p.name,cls,p.code)}<div><div class="name">${esc(p.name)}${star(p,g)}</div><div class="tags">${g==='B'||mixed()?grp(g):''}${tags}${trChip(trOf(p.code))}</div></div>${r}`;
 function wRow(p){const z=p.pullback,k=p.risk;return `<div class="row ar">${cTop(p,'W',kcls(kindsOf(p)[0]||'대기'),`${kbadges(kindsOf(p))}${sqTag(p)}${mtags(p.methods)}`,`<div class="r"><b>${f(p.score,1)}점</b><br><span class="mute">${p.grade}등급</span></div>`)}
-   ${z?cells([['종가',f(p.close)],['눌림 진입',`${f(z.low)}~`],['손절',f(z.stop)],['RS',p.rs]]):cells([['진입',k?f(k.entry):'-'],['손절',k?f(k.stop):'-'],['손절폭','−'+p1(p.stop_pct)+'%'],['RS',p.rs]])}
+   ${z?cells([['종가',f(p.close)],['눌림 진입',`${f(z.low)}~`],['손절',f(z.stop)],['RS',p.rs]]):cells([['진입',k?f(k.entry):'-'],['손절',k?f(k.stop):'-'],['손절폭','−'+p1(p.stop_pct)+'%'],['RS',p.rs]])}${p.now?`<div class="s">지금 <b>${f(p.now[0])}</b> <span class="${updn(p.now[1])}">${pct(p.now[1],1)}</span></div>`:''}${nowLine(p)}
    <div class="s">${esc(p.main_setup)}${p.mcap_eok!=null?` · 시총 ${big(p.mcap_eok)}`:''}${z?` · 손절폭이 8%를 넘어 픽에서 빠졌어요. ${f(z.low)}~${f(z.high)}원까지 눌리면 진입 자리`:atrTag(k)}</div>${difChips(p,kindsOf(p))}${brkChip(p)}${p.check_counts?`<div class="s">조건 체크 ${cnt(p.check_counts).replace('class="cnt"','class="cnt" style="display:inline-flex;gap:6px;font-size:12px"')}</div>`:''}</div>`}
 const c4=p=>cells([['RS',p.rs??'-'],['템플릿',p.tt+'/8'],['고점 대비',pct(p.from_high_pct,0)],...(p.ma50_pct!=null?[['50일선',pct(p.ma50_pct,0)]]:[]),['거래대금',big(p.value_eok)]]);
 const sz=p=>ord==='mcap'&&p.mcap_eok!=null?'시총 '+big(p.mcap_eok):'';
@@ -1274,11 +1278,11 @@ const MVK={mood:'분위기',ipo:'신규상장',mflow:'시장 수급',run:'연속
 /* 장중: intraday/now.json 하나 (평일 10:30·13:00·14:50, screener/intraday.py). 그날 저녁 스캔이 올라오면 사라짐. 픽·흐름과 무관 */
 let IN=null,INt=0;
 const inOn=()=>IN&&CUR===DATES[0]&&IN.date>DATES[0]&&IN.date===new Date(Date.now()+324e5).toISOString().slice(0,10);
-function inGet(now){if(!now&&Date.now()-INt<3e5)return;INt=Date.now();return j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&['flow','cand','mine'].includes(tab)&&inOn())render()}).catch(()=>{})}
-/* 현재가로 보기 (흐름·MY): 켜면 intraday/flow.json 으로 화면만 다시 그림. 종가 기록·오늘 픽·승률은 그대로. 새로 열면 꺼져 있음 */
+function inGet(now){if(!now&&Date.now()-INt<3e5)return;INt=Date.now();return j('intraday/now.json').then(x=>{const k=IN&&IN.date+IN.at;IN=x;if(k!==x.date+x.at&&['flow','picks','cand','mine'].includes(tab)&&inOn())render()}).catch(()=>{})}
+/* 현재가로 보기 (오늘 픽·흐름·MY): 켜면 intraday/flow.json 으로 화면만 다시 그림. 종가 기록·오늘 픽·승률은 그대로. 새로 열면 꺼져 있음 */
 let nowPx=false,FN=null,fnFor='',NLV=null;
 const liveOn=()=>nowPx&&inOn()&&!!FN&&FN.date===IN.date;
-function fnGet(){const k=IN.date+IN.at;if(fnFor===k)return;fnFor=k;j('intraday/flow.json').then(x=>{FN=x}).catch(()=>{FN=FN||false}).then(()=>{NLV=null;if(nowPx&&(tab==='cand'||tab==='mine')){const y=scrollY;render();scrollTo(0,y)}})}
+function fnGet(){const k=IN.date+IN.at;if(fnFor===k)return;fnFor=k;j('intraday/flow.json').then(x=>{FN=x}).catch(()=>{FN=FN||false}).then(()=>{NLV=null;if(nowPx&&['picks','cand','mine'].includes(tab)){const y=scrollY;render();scrollTo(0,y)}})}
 function nowData(){if(NLV&&NLV.r===R&&NLV.w===WB)return NLV;const P=FN.px,in_=new Set([...FN.wide,...FN.thin].map(x=>x.code)),B=WB&&WB.date===R.date?WB.b:{},b={};
   for(const c in B){const p=P[c];b[c]=p?[...B[c].slice(B[c].length>=90?1:0),[p[2],p[3],p[4],p[0]]]:B[c]}
   const was={},noP=x=>({...x,pc:x.close,noP:1,new:false}),stay=L=>(L||[]).filter(x=>!P[x.code]).map(noP);          // 현재가가 없는 종목은 종가 그대로 둔다
@@ -1286,7 +1290,9 @@ function nowData(){if(NLV&&NLV.r===R&&NLV.w===WB)return NLV;const P=FN.px,in_=ne
   const put=x=>{const p=P[x.code];if(!p)return noP(x);const top=Math.max(x.top,...(B[x.code]||[]).slice(-1).map(z=>z[1]));
     return{...x,pc:x.close,close:p[0],change_pct:p[1],top,st:p[0]>top?WS[0][0]:p[3]>top?WS[3][0]:p[0]>=top*.97?WS[1][0]:WS[2][0],sup:x.sup&&x.sup<=p[0]?x.sup:null,new:false}};
   const old=x=>({...x,pc:(P[x.code]||[])[5]||x.close,was:was[x.code]&&was[x.code]!==x.st?was[x.code]:''});
-  return NLV={r:R,w:WB,R:{...R,wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
+  const pk=x=>{const p=P[x.code];return p?{...x,now:p,change_pct:p[1]}:{...x,noP:1}};           // 진입·손절은 그대로, 현재가만 붙임
+  const pa=x=>{const p=P[x.code];return p&&x.state!=='깨짐'?{...x,close:p[0],ret:(p[0]/x.pick_close-1)*100,close_date:R.date,now:p}:x};
+  return NLV={r:R,w:WB,R:{...R,picks:(R.picks||[]).map(pk),watch:(R.watch||[]).map(pk),past:(R.past||[]).map(pa),wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
 function withLive(draw){if(!liveOn())return draw();wbLoad();const r=R,w=WB,l=nowData();R=l.R;WB=l.WB;try{return draw()}finally{R=r;WB=w}}
 function nowBar(){inGet();lkGet();if(!inOn())return lkOn()?lkHead():'';if(nowPx)fnGet();const s=lkOn()?lkState():'';
   return `<div class="iw nb"><p><b>현재가로 보기</b><span${nowPx&&(FN===false||s==='fail')?' class="up"':''}>${!nowPx?`꺼짐 · ${md(CUR)} 종가예요`:FN===false?'현재가를 못 받았어요':!FN||FN.date!==IN.date?'불러오는 중…':s==='wait'||s==='fail'?lkSay():`오늘 ${FN.at} 가격 · 종가 아님`}</span></p>${nowPx?lkBtn():''}<button type="button" class="sw" role="switch" aria-checked="${nowPx}" aria-label="현재가로 보기" data-nowpx><i></i></button></div>`}
@@ -1302,8 +1308,8 @@ const lkSay=()=>{const s=lkOn()?lkState():'';return s==='wait'?'1~2분 걸려요
 const lkHead=()=>`<div class="iw"><p><b>${inOn()?`오늘 ${IN.at} 기준`:'아직 오늘 자료가 없어요'}</b><span${lkOn()&&lkState()==='fail'?' class="up"':''}>${lkSay()}</span></p>${lkBtn()}</div>`;
 function lkPaint(){const e=$('#view .iw');if(!e)return;if(tab!=='flow'){const h=nowBar();if(!h)return render();e.outerHTML=h;return lkBind()}if(mk!=='now')return;if(!inOn()&&!lkOn())return render();e.outerHTML=lkHead();lkBind()}
 function lkBind(){const b=$('#look');if(b)b.onclick=async()=>{if(lkBusy)return;lkBusy=1;lkErr=0;lkPaint();try{const x=await MYC.call('POST','/v1/look',{});lkBusy=0;lkSet(x)}catch(e){lkBusy=0;lkErr=1}lkPaint()}}
-function lkGo(){clearTimeout(lkTm);if(!LK||!LK.asked||Date.now()-LK.asked>LKGAP+2e4)return;lkTm=setTimeout(async()=>{if(document.visibilityState==='visible'){if(lkState()==='wait')await inGet(1);if(['flow','cand','mine'].includes(tab))lkPaint()}lkGo()},1e4)}
-function lkGet(){if(!lkHour()||!MYC.linked()||MYC.away||Date.now()-LKt<6e4)return;LKt=Date.now();MYC.call('GET','/v1/look').then(x=>{const was=lkOn();lkSet(x);if(['flow','cand','mine'].includes(tab)&&lkOn()!==was)render();else lkPaint()}).catch(()=>{})}
+function lkGo(){clearTimeout(lkTm);if(!LK||!LK.asked||Date.now()-LK.asked>LKGAP+2e4)return;lkTm=setTimeout(async()=>{if(document.visibilityState==='visible'){if(lkState()==='wait')await inGet(1);if(['flow','picks','cand','mine'].includes(tab))lkPaint()}lkGo()},1e4)}
+function lkGet(){if(!lkHour()||!MYC.linked()||MYC.away||Date.now()-LKt<6e4)return;LKt=Date.now();MYC.call('GET','/v1/look').then(x=>{const was=lkOn();lkSet(x);if(['flow','picks','cand','mine'].includes(tab)&&lkOn()!==was)render();else lkPaint()}).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){inGet();lkGet()}});
 const inRow=(x,i,sub)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(x[1],'',x[0],x[3])}<div><div class="name" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}</div><div class="sub">${sub(x)}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></div>`;
 const inSlim=(x,i)=>`<div class="sl"><em>${i+1}</em><span class="sv">${av(x[1],'',x[0],x[3])}</span><span class="name sn" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}</span>${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}<small>${f(x[3])}</small><b class="${updn(x[4])}">${pct(x[4],1)}</b></div>`;
@@ -1827,7 +1833,7 @@ function guide(){return `<div class="panel guide">
 function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>`:''}${retry?'<button type="button" id="retry">다시 불러오기</button>':''}</div>`}
 function render(){
   if(!R)return;
-  $('#view').innerHTML=tab==='picks'?picks():tab==='cand'?cand():tab==='mine'?(WL.length?nowBar():'')+withLive(mineView):tab==='cal'?calView():tab==='flow'?marketView():tab==='group'?sectorView():tab==='wr'?wrSub():guide();
+  $('#view').innerHTML=tab==='picks'?nowBar()+withLive(picks):tab==='cand'?cand():tab==='mine'?(WL.length?nowBar():'')+withLive(mineView):tab==='cal'?calView():tab==='flow'?marketView():tab==='group'?sectorView():tab==='wr'?wrSub():guide();
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
@@ -1865,7 +1871,7 @@ function render(){
   document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{const g=b.dataset.cf;CF[g]=!CF[g];try{localStorage.setItem('cf',JSON.stringify(CF))}catch(e){}render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);if(tab==='mine')render()});
   if(tab==='mine')bindMine();
-  if(tab==='flow'&&mk==='now'){inBind();lkBind()}else if(tab==='cand'||tab==='mine')lkBind()
+  if(tab==='flow'&&mk==='now'){inBind();lkBind()}else if(['picks','cand','mine'].includes(tab))lkBind()
   bindSizer();
 }
 function go(t){tab=t;const b=document.querySelector(`.seg [data-t="${t}"]`);
