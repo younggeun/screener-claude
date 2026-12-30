@@ -477,6 +477,8 @@ def run(out: Path, day: str, c, dart) -> str:
         raise RuntimeError("종목 이름 없음")
     d = out / "cal"
     st = load(d / "state.json") or load(SEED)
+    if "ipo_to" not in st:                                   # 공모주를 넣기 전부터 쌓던 자료면 출발점만 가져옴
+        st.update({k: v for k, v in load(SEED).items() if k.startswith("ipo")})
     old = load(d / "latest.json", {})
     mine = ours(load(out / "reports" / f"{day}.json", {}))
     note = []

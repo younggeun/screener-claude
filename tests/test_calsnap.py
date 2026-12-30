@@ -150,7 +150,7 @@ def test_dart_never_shows_key(monkeypatch):
 
 def test_seed_loads():
     s = json.loads(S.SEED.read_text())
-    assert {"dep", "dep_to", "last", "rows", "plan", "dart_to", "seen"} == set(s) and len(s["last"]) > 1500 and s["last"]["005930"]["2026-4Q"][0] == "2026-01-08"
+    assert {"dep", "dep_to", "last", "rows", "plan", "dart_to", "seen", "ipo", "ipo_to"} == set(s) and len(s["ipo"]) == 9 and len(s["last"]) > 1500 and s["last"]["005930"]["2026-4Q"][0] == "2026-01-08"
 
 
 class Offers:
