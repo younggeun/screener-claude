@@ -1,6 +1,9 @@
-"""12/30 10:30 장중 화면 첫 확인: 사이트에 올라간 now.json 을 받아 저장. 조회만."""
-import json, time, requests
-from pathlib import Path
-r = requests.get(f"https://screener-claude.pages.dev/intraday/now.json?t={time.time()}", timeout=20); d = r.json()
-Path("test/out").mkdir(exist_ok=True); Path("test/out/now-1230-1030.json").write_text(json.dumps(d, ensure_ascii=False))
-print("##", r.status_code, {k: d[k] for k in ("date", "at", "n", "index", "updown", "up_n")})
+"""배포 확인: 사이트 index.html 이 메인과 같은가. 조회만."""
+import hashlib, subprocess, time, requests
+subprocess.run("git fetch -q origin main", shell=True, check=True)
+m = hashlib.sha256(subprocess.check_output(["git", "show", "FETCH_HEAD:docs/index.html"])).hexdigest()
+for i in range(8):
+    r = requests.get(f"https://screener-claude.pages.dev/?t={time.time()}", timeout=20); s = hashlib.sha256(r.content).hexdigest()
+    if s == m: break
+    time.sleep(8)
+print("##", r.status_code, "같음" if s == m else "다름", m[:12], s[:12], "mksub" in r.text)
