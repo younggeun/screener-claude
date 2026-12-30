@@ -3,7 +3,7 @@
 미너비니(트렌드 템플릿·VCP) · 오닐(CAN SLIM·컵핸들·플랫베이스) · 쿨라메기(주도 모멘텀주 눌림·하이타이트 플래그·EP) ·
 와인스타인(30주선 위 2단계 돌파) · 터틀(55일 신고가)을 한 번에 스캔하고, 시장 국면(오닐의 M)과 손절폭(최대 8%)으로 걸러 하루 10개만 보여준다.
 
-- 매 거래일 18:10 KST 실행: Cloudflare Worker(`cloudflare/worker`, 배포는 `cf-worker.yml`)가 `scan.yml`을 부름 (19:10 Worker 예비, GitHub 19:40·20:30 예비, 21:05 누락 감시). Render MCP 10분 깨우기와 차트(Chart 저장소) 시세 갱신 요청도 Worker
+- 매 거래일 18:10 KST 실행: Cloudflare Worker(`cloudflare/worker`, 배포는 `cf-worker.yml`)가 `scan.yml`을 부름 (19:10·19:40·20:30 Worker 예비, GitHub 예약은 비상용, 21:05 누락 감시). Render MCP 10분 깨우기와 차트(Chart 저장소) 시세 갱신 요청도 Worker
 - 결과는 같은 저장소 gh-pages 브랜치(데이터 보관) → Cloudflare Pages https://screener-claude.pages.dev 로 배포 (`.github/actions/cf-pages`). GitHub Pages는 2026-12-22에 끔
   - 종목별 캔들 차트 파일은 매일 전부 바뀌어 gh-pages 대신 `cfdata` 브랜치(커밋 하나로 덮어씀)에 두고 Cloudflare 배포 때만 얹음
 - 시크릿: KIS_APP_KEY/SECRET, 텔레그램, CLOUDFLARE_API_TOKEN/ACCOUNT_ID, GH_DISPATCH_TOKEN(Worker의 스캔·차트 갱신 요청용, fine-grained·이 저장소와 Chart의 Actions만·만료 없음)
