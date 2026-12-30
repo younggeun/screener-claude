@@ -26,3 +26,19 @@ def test_kosdaq_global_is_kosdaq(monkeypatch):
     monkeypatch.setitem(sys.modules, "FinanceDataReader", types.SimpleNamespace(StockListing=lambda m: df.copy()))
     u = data.universe().set_index("code")
     assert u.at["000010", "market"] == "KOSDAQ" and "000020" not in u.index and u.at["000030", "market"] == "KOSDAQ" and len(u) == n - 1
+
+
+def test_half_filled_krx_list_falls_back(monkeypatch):
+    """장 시작 무렵 KRX 목록은 시총이 비고 종목도 덜 온다 → 네이버 목록을 쓴다."""
+    import sys
+    import types
+
+    import pandas as pd
+
+    from screener import data
+    df = pd.DataFrame({"Code": [f"{i:05d}0" for i in range(1600)], "Name": "가나", "Market": "KOSPI", "Marcap": None})
+    monkeypatch.setitem(sys.modules, "FinanceDataReader", types.SimpleNamespace(StockListing=lambda m: df.copy()))
+    page = {"stocks": [{"itemCode": "005930", "stockName": "삼성전자", "marketValue": "10,301,143", "stockEndType": "stock"}]}
+    monkeypatch.setattr(data, "_get", lambda *a, **k: types.SimpleNamespace(json=lambda: page))
+    u = data.universe()
+    assert u["code"].tolist() == ["005930"] and u["mcap_eok"].tolist() == [10301143.0]

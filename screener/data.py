@@ -69,8 +69,9 @@ def universe() -> pd.DataFrame:
         df["mcap_eok"] = (pd.to_numeric(df["Marcap"], errors="coerce") / 1e8).round(0) if "Marcap" in df else None
         df["market"] = df["market"].replace("KOSDAQ GLOBAL", "KOSDAQ")     # 코스닥 글로벌 세그먼트 50종목(알테오젠·에코프로비엠 등)도 코스닥
         df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market", "mcap_eok"]]
-        if len(df) > 1500:
+        if len(df) > 1500 and df["mcap_eok"].notna().mean() > .9:     # 장 시작 무렵엔 시총이 비고 종목도 덜 온다 (12/30 09시: 55개 빠짐)
             return _clean(df)
+        print(f"[universe] KRX 목록이 덜 참 ({len(df)}종목 · 시총 {int(df['mcap_eok'].notna().sum())}) → 네이버로 대체")
     except Exception as e:  # noqa: BLE001
         print(f"[universe] FinanceDataReader 실패 → 네이버로 대체: {e}")
     rows = []
