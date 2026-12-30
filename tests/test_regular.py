@@ -149,7 +149,7 @@ def test_snap_saves_when_minutes_are_late_and_evening_checks_first(monkeypatch):
     assert len(R.snap(late, [*K.CODES], at(15, 40))["bars"]) == 10
     good = {c: [100, 120, 90, 98] for c in K.CODES}
     assert R.trusted(Snap(), good, S) is good and R.trusted(Snap(), {}, S) == {}
-    assert R.trusted(Snap(), {c: [100, 120, 90, 97] for c in K.CODES}, S) == {} and R.trusted(late, good, S) == {}
+    assert R.trusted(Snap(), {c: [100, 120, 90, 97] for c in K.CODES}, S) == {} and R.trusted(late, good, S) is good
 
 
 def test_today_minutes_fill_in_when_past_day_query_is_empty():
@@ -160,8 +160,11 @@ def test_today_minutes_fill_in_when_past_day_query_is_empty():
             return minutes({})
 
         def minute_today(self, code, until, pages):
-            return pd.DataFrame({"close": [98.0]}, index=pd.to_datetime([f"{now} 15:30"]))
+            return pd.DataFrame({"close": [98.0], "volume": [vol]}, index=pd.to_datetime([f"{now} 15:30"]))
+    vol = 5
     assert K.against(Today(), now, {"005930": 98.0, "000660": 97.0})[0] == 2
+    vol = 0                                                           # 단일가가 아직 안 들어와 15:19 가격으로 채운 빈 봉
+    assert K.against(Today(), now, {"005930": 98.0, "000660": 97.0}) == (0, [])
 
 
 def test_missing_closing_auction_is_taken_from_todays_minutes(monkeypatch):
@@ -183,5 +186,15 @@ def test_missing_closing_auction_is_taken_from_todays_minutes(monkeypatch):
     assert R.from_minutes(c, "A", S.date(), 120.0, 90.0) == (120.0, 90.0, 98.0)
     c.today = day.iloc[-30:-1]                                        # 단일가 거래가 정말 없던 종목
     assert R.from_minutes(c, "A", S.date(), 120.0, 90.0)[2] == 100.0
+    c.today = day.iloc[-30:].assign(volume=[1.0] * 29 + [0.0])        # 15:30 이 거래량 0 인 채움 봉
+    assert R.from_minutes(c, "A", S.date(), 120.0, 90.0)[2] == 100.0
     whole = Cut({"A": day})
     assert R.from_minutes(whole, "A", S.date(), 120.0, 90.0)[2] == 98.0 and ("A", "today") not in whole.calls
+
+
+def test_load_uses_dated_file_when_automatic_save_failed(tmp_path):
+    f = tmp_path / "bars.json"
+    (tmp_path / "2026-12-28.json").write_text(json.dumps({"date": "2026-12-28", "bars": {"A": [1, 2, 1, 2]}}))
+    assert R.load(f, S) == {"A": [1, 2, 1, 2]} and R.load(f, S + pd.Timedelta(days=1)) == {}
+    f.write_text(json.dumps({"date": "2026-12-24", "bars": {"A": [9, 9, 9, 9]}}))
+    assert R.load(f, S)["A"][3] == 2

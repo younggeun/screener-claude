@@ -455,6 +455,7 @@ footer p{margin:4px 0}
 .mine .row{grid-template-columns:1fr auto}.mine .myl,.mine .myc{grid-column:1/-1}.mine .myl{margin-top:4px;font-size:13px}.mine .myc{min-height:0;margin:6px 0}.mine .tags .wn{margin-left:0}.mine .tags .mute{font-size:12.5px}
 .mine .spark{grid-column:1/-1;width:100%;height:56px;margin:6px 0 2px}
 .mine .hist{grid-column:1/-1;font-size:12.5px;color:var(--mute);line-height:1.5}
+.mine .mpc{display:grid;grid-template-columns:auto auto;justify-content:end;gap:0 7px;align-items:baseline;margin-top:2px;font-size:13.5px;line-height:1.45;white-space:nowrap}.mine .mpc span{color:var(--mute);font-size:12.5px}.mine .mpc i{font-style:normal;font-weight:600;text-align:right}
 .mine .msb{margin-top:2px;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .mine .hist b{color:var(--ink);font-weight:600}
 .stp{font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--wash);color:var(--mute);white-space:nowrap}
@@ -1179,7 +1180,7 @@ let mord=(()=>{try{const k=localStorage.getItem('mord');return MO[k]?k:'added'}c
 const mKey={added:()=>0,top:r=>r.x?(r.x.st==='오늘 돌파'?1e3:0)+Math.abs(r.x.top/r.x.close-1):null,sup:r=>r.x&&r.x.st!=='오늘 돌파'&&r.x.sup?r.x.close/r.x.sup-1:null,
   chg:r=>r.chg!=null?-r.chg:null,value:r=>r.val!=null?-r.val:null,mcap:r=>r.cap?-r.cap:null,ret:r=>-r.r,name:()=>0};
 const mSorted=l=>{const k=mKey[mord];return l.map(r=>[k(r),r]).sort((a,b)=>(a[0]==null)-(b[0]==null)||a[0]-b[0]||(mord==='name'?a[1].w.name.localeCompare(b[1].w.name,'ko'):0)||b[1].w.added.localeCompare(a[1].w.added)||(b[1].w.t||0)-(a[1].w.t||0)).map(x=>x[1])};
-const mSub=r=>mord==='chg'&&r.chg!=null?`오늘 <span class="${updn(r.chg)}">${pct(r.chg)}</span>`:mord==='value'&&r.val!=null?'거래대금 '+big(r.val):mord==='mcap'&&r.cap?'시총 '+big(r.cap):'';
+const mSub=r=>mord==='value'&&r.val!=null?'거래대금 '+big(r.val):mord==='mcap'&&r.cap?'시총 '+big(r.cap):'';
 function mineView(){const loading=snapLoad();histLoad();
   if(WL.length&&(mord==='mcap'&&GMAP==null||mord==='value'&&!DT))(mord==='mcap'?mapLoad():dtLoad()).then(()=>{if(tab==='mine'&&(mord==='mcap'?GMAP:DT))render()});if(WL.some(w=>flowRow(w.code)))wbLoad();
   if(!WL.length)return empty('아직 담은 종목이 없어요','맨 위 돋보기로 찾거나 목록에서, 종목 이름 옆 ☆를 누르면 여기에 담겨요. 담은 날 가격부터 어떻게 움직이는지, 스캔에서 어디로 옮겨 가는지 따라가요.')+myBox();
@@ -1190,12 +1191,12 @@ function mineView(){const loading=snapLoad();histLoad();
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
   <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(cur?trOf(w.code):null),wd=cur?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="tags">${liveOn()&&!now.lv?chip('종가 기준'):''}${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
-   <div class="r"><b>${f(now.c)}</b><br><span class="${updn(r)}">${pct(r)}</span>${sb?`<div class="msb">${sb}</div>`:''}</div>
+   <div class="r"><b>${f(now.c)}</b><div class="mpc">${q.chg!=null?`<span>등락</span><i class="${updn(q.chg)}">${pct(q.chg,1)}</i>`:''}<span>담은 뒤</span><i class="${updn(r)}">${pct(r,1)}</i></div>${sb?`<div class="msb">${sb}</div>`:''}</div>
    ${x?`<div class="ws myl">${x.st==='오늘 돌파'?`뚫은 자리 <b>${f(x.top)}</b>`:`뚫을 자리 <b>${f(x.top)}</b> (${pct((x.top/x.close-1)*100,1)})`}${x.st!=='오늘 돌파'&&x.sup?` · 지지 <b>${f(x.sup)}</b>`:''}</div>`:''}
    ${cd?`<div class="wc myc">${cd}</div>`:wd?`<div class="wide">${wd}</div>`:mChart(w,pts)}${HI||cd?'':`<p class="note" style="grid-column:1/-1;margin:0">${HI===null?'60일 차트 불러오는 중…':'담기 전 60일 흐름은 다음 스캔(평일 저녁 7시쯤) 뒤부터 그려져요.'}</p>`}
    <div class="hist">${md(w.added)} ${f(w.px)}원에 담음${wd&&!cd?' (점선)':''}${pts.length>1?` · ${pts.length-1}거래일 · 최고 ${pct(hi)} · 최저 ${pct(lo)}`:''}<span data-al="${w.code}"></span>${tr.length?`<br><b>오늘 픽</b>에 오른 날 ${tr.slice(-3).join(', ')}`:''}</div></div>`}).join('')}</div>
   <div class="minetools"><button type="button" id="wlx">내보내기</button><button type="button" id="wli">가져오기</button></div>
-  <p class="note">%는 담은 가격 대비예요. ${MYC.linked()||MYC.away?'':'기기를 바꾸기 전에 연동하거나 내보내기로 복사해 두세요. '}★를 누르면 빠져요.</p>${myBox()}`}
+  <p class="note">등락은 전날 대비, 담은 뒤는 담은 가격 대비예요. ${MYC.linked()||MYC.away?'':'기기를 바꾸기 전에 연동하거나 내보내기로 복사해 두세요. '}★를 누르면 빠져요.</p>${myBox()}`}
 function bindMine(){myBind();
   document.querySelectorAll('[data-mord]').forEach(s=>s.onchange=()=>{mord=s.value;try{localStorage.setItem('mord',mord)}catch(e){}const y=scrollY;render();scrollTo(0,y)});
   const x=$('#wlx');if(x)x.onclick=async()=>{const s=JSON.stringify(WL);try{await navigator.clipboard.writeText(s);alert('MY '+WL.length+'종목을 복사했어요. 메모 등에 붙여 두세요.')}catch(e){prompt('아래 글을 복사해 두세요',s)}};

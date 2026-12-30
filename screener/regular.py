@@ -42,26 +42,32 @@ def snap(client, codes: list[str], now: datetime | None = None) -> dict:
     n, bad = closecheck.against(client, now.date(), {c: b[3] for c, b in bars.items()})
     if bad:
         raise ValueError(f"15:30 분봉과 {n}종목 비교 · 다름 {len(bad)} {bad[:3]}")
-    if n < closecheck.NEED:                      # 분봉이 아직 안 나옴. 시각은 맞으니 저장하고, 저녁 스캔이 쓰기 전에 확인한다 (trusted)
+    if n < closecheck.NEED:                      # 분봉이 아직 안 나옴. 시각은 맞으니 저장하고, 저녁 스캔이 쓰기 전에 다시 본다 (trusted)
         print(f"[정규장 봉] 15:30 분봉을 {n}종목만 비교함 → 저장하고 저녁에 확인")
     return {"date": now.date().isoformat(), "at": now.isoformat(timespec="seconds"), "bars": bars}
 
 
 def load(path: Path, session: pd.Timestamp) -> dict[str, list[float]]:
-    """그 장 날짜의 저장분만. 없거나 다른 날이면 빈 것."""
-    try:
-        j = json.loads(Path(path).read_text())
-    except (OSError, ValueError):
-        return {}
-    return j.get("bars", {}) if j.get("date") == session.date().isoformat() else {}
+    """그 장 날짜의 저장분만. 없거나 다른 날이면 빈 것. 자동 저장이 실패한 날은 옆에 둔 `날짜.json` (같은 시각에 따로 받은 것)."""
+    d = session.date().isoformat()
+    for p in (Path(path), Path(path).with_name(f"{d}.json")):
+        try:
+            j = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if j.get("date") == d and j.get("bars"):
+            return j["bars"]
+    return {}
 
 
 def trusted(client, saved: dict[str, list[float]], session: pd.Timestamp) -> dict[str, list[float]]:
-    """저장분의 종가가 15:30 분봉과 맞을 때만 그대로. 다르거나 확인할 수 없으면 빈 것 → 분봉으로 되살린다."""
+    """저장분의 종가가 15:30 분봉과 다르면 빈 것 → 분봉으로 되살린다.
+
+    15:30 분봉이 아직 없어 확인할 수 없으면 저장분을 쓴다: 저장 시각(15:40~15:59)이 이미 정규장 값임을 보장하고, 분봉으로 되살리면 15:19 가격이 종가가 된다."""
     if not saved:
         return {}
     n, bad = closecheck.against(client, session.date(), {c: b[3] for c, b in saved.items()})
-    if bad or n < closecheck.NEED:
+    if bad:
         print(f"[정규장 봉] 저장분을 쓰지 않음 (비교 {n} · 다름 {len(bad)}) → 분봉으로", flush=True)
         return {}
     return saved
@@ -74,6 +80,7 @@ def _with_auction(client, code: str, day, m: pd.DataFrame) -> pd.DataFrame:
         return m
     t = client.minute_today(code, until="153900", pages=1)
     t = t[(t.index.date == day) & (t.index > m.index[-1]) & (t.index.time < clock(15, 40))] if len(t) else t
+    t = closecheck.real(t)
     return pd.concat([m, t]) if len(t) else m
 
 
