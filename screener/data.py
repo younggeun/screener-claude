@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import gzip
 import os
+import io
 import pickle
 import json
+import zipfile
 import re
 import threading
 import time
@@ -49,7 +51,7 @@ def _get(url: str, params: dict, tries: int = 3) -> requests.Response:
 
 # ---------- 종목 목록 ----------
 # 스팩·리츠·인프라 펀드. 글자만 겹치는 회사(메리츠금융지주·블리츠웨이·NICE인프라·아인스팩씨엔에스)는 빼지 않는다
-NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|맥쿼리인프라|발해인프라")
+NOT_STOCK = re.compile(r"호스팩|스팩\d|스팩$|SPAC|리츠$|이리츠코크렙|ETN|기업인수목적|맥쿼리인프라|발해인프라")
 
 
 def _is_common_stock(code: str, name: str) -> bool:
@@ -67,8 +69,9 @@ def universe() -> pd.DataFrame:
         df["mcap_eok"] = (pd.to_numeric(df["Marcap"], errors="coerce") / 1e8).round(0) if "Marcap" in df else None
         df["market"] = df["market"].replace("KOSDAQ GLOBAL", "KOSDAQ")     # 코스닥 글로벌 세그먼트 50종목(알테오젠·에코프로비엠 등)도 코스닥
         df = df[df["market"].isin(["KOSPI", "KOSDAQ"])][["code", "name", "market", "mcap_eok"]]
-        if len(df) > 1500:
+        if len(df) > 1500 and df["mcap_eok"].notna().mean() > .9:     # 장 시작 무렵엔 시총이 비고 종목도 덜 온다 (12/30 09시: 55개 빠짐)
             return _clean(df)
+        print(f"[universe] KRX 목록이 덜 참 ({len(df)}종목 · 시총 {int(df['mcap_eok'].notna().sum())}) → 네이버로 대체")
     except Exception as e:  # noqa: BLE001
         print(f"[universe] FinanceDataReader 실패 → 네이버로 대체: {e}")
     rows = []
@@ -95,10 +98,54 @@ def _num(x) -> float | None:
         return None
 
 
+LEFT_OUT: dict[str, list] = {}         # 스캔에서 빼는 종목: 코드 → [이름, 이유]. 사이트 검색에만 쓴다
+
+
+def _left_out(code: str, name: str) -> str:
+    if "스팩" in name or "SPAC" in name or "기업인수목적" in name:
+        return "스팩"
+    if NOT_STOCK.search(name):
+        return "ETN" if "ETN" in name else "인프라 펀드" if "인프라" in name else "리츠"
+    return "우선주"
+
+
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop_duplicates("code")
     mask = [_is_common_stock(c, n) for c, n in zip(df["code"], df["name"])]
+    LEFT_OUT.clear()
+    LEFT_OUT.update({c: [n, _left_out(c, n)] for c, n, ok in zip(df["code"], df["name"], mask) if not ok})
     return df[mask].reset_index(drop=True)
+
+
+MASTER = "https://new.real.download.dws.co.kr/common/master/{}_code.mst.zip"    # 한투 공개 종목 파일 (로그인·토큰 없음)
+LISTED_AT = {"kospi": -122, "kosdaq": -121}                                      # 줄 끝에서 센 상장일 8자리의 자리
+
+
+def parse_listed(raw: bytes, at: int) -> dict[str, str]:
+    out = {}
+    for ln in raw.split(b"\n"):
+        ln = ln.rstrip(b"\r")
+        d = ln[at:at + 8].decode("ascii", "ignore")
+        if re.fullmatch(r"(19|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])", d):
+            out[ln[:9].decode("ascii", "ignore").strip()] = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    return out
+
+
+def newly_listed(session: pd.Timestamp) -> set[str]:
+    """새로 상장해 아직 1년치(260봉) 기록이 없을 수 있는 종목: 상장 400일 안 (화면의 '신규상장' 표시용). 오래 멈췄다 다시 거래되는 회사와 가르려고 상장일을 본다. 못 받으면 빈 것."""
+    out = {}
+    try:
+        for m, at in LISTED_AT.items():
+            r = requests.get(MASTER.format(m), headers=UA, timeout=30)
+            r.raise_for_status()
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            out |= parse_listed(z.read(z.namelist()[0]), at)
+        if out.get("005930") != "1975-06-11":            # 파일 모양이 바뀌면 틀린 날짜를 쓰지 않는다
+            raise ValueError("상장일 자리가 달라짐")
+    except Exception as e:  # noqa: BLE001
+        print(f"[상장일] 건너뜀: {e!r}")
+        return set()
+    return {c for c, d in out.items() if pd.Timestamp(d) > session - pd.Timedelta(days=400)}
 
 
 # ---------- 일봉 ----------

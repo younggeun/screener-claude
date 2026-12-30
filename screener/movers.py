@@ -19,11 +19,11 @@ KEYS = ("code", "name", "group", "close", "chg", "value", "x", "mcap")
 
 def row(d: pd.DataFrame, date: str) -> dict | None:
     """한 종목의 그날 숫자. 그날 거래가 없으면 None."""
-    if len(d) < 22 or str(d.index[-1])[:10] != date or not d["volume"].iloc[-1] > 0:
+    if len(d) < 2 or str(d.index[-1])[:10] != date or not d["volume"].iloc[-1] > 0:
         return None
     c, v = d["close"].to_numpy(float), d["volume"].to_numpy(float)
     val = c[-21:] * v[-21:] / 1e8
-    base = val[:-1].mean()
+    base = val[:-1].mean() if len(d) >= 22 else 0               # 새로 상장한 종목: 급등주에는 들고 20일 평균은 아직 없음
     r = {"close": c[-1], "chg": (c[-1] / c[-2] - 1) * 100, "value": val[-1], "x": val[-1] / base if base > 0 else None, "high": False, "low": False}
     if len(d) >= YEAR:                   # 상장 1년이 안 된 종목은 1년 최고·최저가 없음
         h, lo = d["high"].to_numpy(float)[-YEAR:], d["low"].to_numpy(float)[-YEAR:]

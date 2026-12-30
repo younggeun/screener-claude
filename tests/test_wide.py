@@ -22,7 +22,8 @@ def test_on_only_when_held():
     assert not on(11000, 14000)              # 오른 폭의 60% 넘게 토함
     assert not on(12500, 12600)              # 고점에서 15% 넘게 떨어져 있음
     assert on(13000, 14000, vol=100.)        # 거래량이 안 붙어도 오르고 버티면 올림
-    assert not on(13000, 14000, n=-10)       # 상장한 지 얼마 안 됨
+    assert on(13000, 14000, n=-10) and on(13000, 14000, n=-220)      # 새로 상장한 종목도 같은 규칙
+    assert not on(11000, 14000, n=-10)
 
 
 def test_no_future_and_last():
@@ -79,3 +80,18 @@ def test_thin():
     rows, more, thin, bars = wide.build(d, meta, "2026-12-24", {}, ["5"])
     assert [r["code"] for r in rows] == ["1"] and [r["code"] for r in more] == ["5"]
     assert [r["code"] for r in thin] == ["2", "3"] and all(15 <= r["value_eok"] < 30 for r in thin) and "2" in bars and "4" not in bars
+
+
+def test_young_same_rule():
+    x = make(13000, 14000)
+    for m in (150, 200, 259):                                   # 필요한 날이 다 있으면 긴 종목과 판정이 같음
+        a, b = wide.flags(*x, 2).iloc[-2:], wide.flags(*(q[-m:] for q in x), 2).iloc[-2:]
+        assert a["on"].tolist() == b["on"].tolist() and (b["p"] + len(x[2]) - m).tolist() == a["p"].tolist()
+    c = np.array([20000., 26000, 28000, 26000, 30000, 31000, 33000])
+    d = df((c * 1.01, c * .97, c, np.full(7, 1e6)))
+    meta = {"9": {"name": "새회사", "market": "KOSDAQ"}}
+    day = lambda k: wide.build({"9": d.iloc[:k]}, meta, str(d.index[k - 1])[:10], {}, (), {"9"})[0]   # noqa: E731
+    assert not day(4) and day(5)[0]["ipo"] and day(5)[0]["new"] and not day(6)[0]["new"]
+    c2 = c * [1, 1, 1, .8, .7, .7, .7]                          # 상장 뒤 밀린 종목은 안 올림
+    assert not wide.build({"9": df((c2 * 1.01, c2 * .97, c2, np.full(7, 1e6)))}, meta, "2026-12-24", {})[0]
+    assert "ipo" not in wide.build({"9": d}, meta, "2026-12-24", {})[0][0]      # 오래 멈췄다 다시 거래되는 회사
