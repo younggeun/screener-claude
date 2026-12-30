@@ -19,3 +19,23 @@ def test_trend_sums_twenty_days():
     rows = [{"organPureBuyQuant": "+1,000", "foreignerPureBuyQuant": "-500"}] * 25
     assert parse_trend(rows) == {"inst_20d": 20000.0, "foreign_20d": -10000.0}
     assert parse_trend([]) == {"inst_20d": None, "foreign_20d": None}
+
+
+def test_institutions_prefers_kis(monkeypatch):
+    """네이버 수급은 저녁 스캔 때 하루 늦다 (2026-12-30 확인) → 한투가 되면 한투, 안 되면 네이버."""
+    import pandas as pd
+    from screener import fundamentals as F
+
+    class K:
+        bad = False
+
+        def investor(self, code):
+            if self.bad:
+                raise RuntimeError
+            return pd.DataFrame({"inst_qty": [10] * 21, "foreign_qty": [-5] * 21, "inst_amt": [200] * 21, "foreign_amt": [-100] * 21})
+    k = K()
+    monkeypatch.setattr(F, "_kis", lambda: k)
+    monkeypatch.setattr(F, "_json", lambda code, path: [{"organPureBuyQuant": "1", "foreignerPureBuyQuant": "2"}] * 20)
+    assert F.institutions("1") == {"inst_20d": 200.0, "foreign_20d": -100.0, "inst_amt": 40.0, "foreign_amt": -20.0, "source": "한투"}
+    k.bad = True
+    assert F.institutions("1") == {"inst_20d": 20, "foreign_20d": 40, "source": "네이버"}

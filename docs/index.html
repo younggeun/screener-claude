@@ -1018,7 +1018,7 @@ const k1n=L=>`<div class="k1n">${L.filter(x=>x&&x[1]!=null&&x[1]!=='-').map(([l,
 function pickSheet(p,i){const r=p.risk||{},chg=p.change_pct,P=p.score.parts,F=p.fund||{},I=p.inst||{},X=p.sector||{};
   const tr=(sec(p,'추세 템플릿')||{items:[]}).items,ma=n=>{const m=tr.map(x=>x.value.match(new RegExp('(?:^|\\D)'+n+'일 ([\\d,]+)'))).find(Boolean);return m?+m[1].replace(/,/g,''):null};
   const gap=n=>{const m=ma(n);return m?[`${n}일선 대비`,pct((p.close/m-1)*100,1),f(m),updn(p.close-m)]:null},pv=(p.setups||[]).find(x=>x.kind==='대기');
-  const amt=n=>{if(n==null)return null;const v=Math.round(n*p.close/1e8);return (v>0?'+':v<0?'−':'')+f(Math.abs(v))+'억'},yo=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
+  const amt=(n,a)=>{if(a==null)return null;const v=Math.round(a);return (v>0?'+':v<0?'−':'')+f(Math.abs(v))+'억'},yo=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
   return `<article class="pick" id="p-${p.code}"><div class="ph"><div class="rank">${i+1}</div>
    <div><div class="name">${esc(p.name)}${star(p,'P')}</div><div class="sub">${dots((p.market==='KOSPI'?'코스피':'코스닥')+' '+p.code,X.name?esc(X.name):'')}</div>
     <div class="price"><b>${f(p.close)}</b> <span class="${updn(chg)}">${pct(chg)}</span></div></div>
@@ -1034,13 +1034,14 @@ function pickSheet(p,i){const r=p.risk||{},chg=p.change_pct,P=p.score.parts,F=p.
    pv?['돌파 자리',f(pv.pivot),pct((p.close/pv.pivot-1)*100,1)]:null,['52주 고점 대비',pct(p.from_high_pct,1)],
    gap(50),gap(200),['상대강도 RS',p.rs,`상위 ${Math.max(1,100-p.rs)}%`],['하루 변동폭',p.adr&&p.adr['20']!=null?f(p.adr['20'],1)+'%':null,p.adr_contracting?'줄어드는 중':''],
    yo('분기 이익',F.eps_q_yoy),yo('분기 매출',F.sales_q_yoy),yo('연간 이익',F.eps_a_yoy),X.rank?['업종 순위',`${X.rank}위`,`${X.of}개 중`]:null,
-   ['외국인 20일',amt(I.foreign_20d),'',updn(I.foreign_20d)],['기관 20일',amt(I.inst_20d),'',updn(I.inst_20d)]])}</div>
+   ['외국인 20일',amt(I.foreign_20d,I.foreign_amt),'',updn(I.foreign_20d)],['기관 20일',amt(I.inst_20d,I.inst_amt),'',updn(I.inst_20d)]])}</div>
+  <div class="k1 pko" hidden></div>
   <details class="more" data-code="${p.code}"><summary>자세한 근거</summary><div class="body">${mainSetupLine(p)?`<p class="why">${esc(mainSetupLine(p).value)}</p>`:''}${brkLine(p)}${sqLine(p)}${bearChip(p)}${exitLine(p)}${checklist(p)}${evidence(p)}</div></details></article>`}
 function openPick(i){const p=R.picks[i];if(!p)return;DOPEN='pick'+i;
   sheetOpen(`<button type="button" class="x xabs" data-x aria-label="닫기">×</button>${pickSheet(p,i)}`);
   const sh=$('#dsh');
   sh.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleStar(b);render()});
-  const a=sh.querySelector('.pick');a.dataset.code=p.code;drawChart(a)}
+  const a=sh.querySelector('.pick');a.dataset.code=p.code;drawChart(a);ownLoad().then(()=>{const e=a.querySelector('.pko'),h=OB&&OB.date===R.date?ownBox(p.code):'';if(e&&h){e.innerHTML=h;e.hidden=false}})}
 /* ---------- 후보: 관심 · 다음 순위 · 1.3 기준 미달을 칩으로 골라 한 목록으로 합쳐 정렬 ---------- */
 const nearN=()=>R.near.filter(p=>!(R.below||[]).some(b=>b.code===p.code)).length;
 const CG={W:'관심',N:'다음 순위',B:'기준 미달'};

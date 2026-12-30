@@ -137,17 +137,14 @@ def kis_trend(df) -> dict:
     d = df[(df["inst_qty"].fillna(0) != 0) | (df["foreign_qty"].fillna(0) != 0)].tail(20)
     if len(d) < 15:
         return out
-    return {"inst_20d": float(d["inst_qty"].sum()), "foreign_20d": float(d["foreign_qty"].sum())}
+    out = {"inst_20d": float(d["inst_qty"].sum()), "foreign_20d": float(d["foreign_qty"].sum())}
+    if "inst_amt" in d and "foreign_amt" in d:   # 실제 거래 금액 (백만원 → 억)
+        out |= {"inst_amt": round(float(d["inst_amt"].sum()) / 100, 1), "foreign_amt": round(float(d["foreign_amt"].sum()) / 100, 1)}
+    return out
 
 
 def institutions(code: str) -> dict:
-    """최근 20거래일 기관·외국인 순매매량 합 (주)."""
-    try:
-        out = parse_trend(_json(code, "trend?pageSize=20"))
-    except Exception:  # noqa: BLE001
-        out = {"inst_20d": None, "foreign_20d": None}
-    if out["inst_20d"] is not None:
-        return out | {"source": "네이버"}
+    """최근 20거래일 기관·외국인 순매매 합 (주, 억). 한투가 먼저: 네이버는 저녁 스캔 때 오늘 치가 아직 없어 하루 늦다."""
     if c := _kis():
         try:
             k = kis_trend(c.investor(code))
@@ -155,4 +152,8 @@ def institutions(code: str) -> dict:
             k = None
         if k and k["inst_20d"] is not None:
             return k | {"source": "한투"}
-    return out | {"source": None}
+    try:
+        out = parse_trend(_json(code, "trend?pageSize=20"))
+    except Exception:  # noqa: BLE001
+        out = {"inst_20d": None, "foreign_20d": None}
+    return out | {"source": "네이버" if out["inst_20d"] is not None else None}

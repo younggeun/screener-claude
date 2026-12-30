@@ -499,7 +499,7 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         return s
     with ThreadPoolExecutor(4) as ex:
         cands = list(ex.map(enrich, cands))
-    lap("실적·수급 (네이버)", f"{len(cands)}종목")
+    lap("실적·수급", f"{len(cands)}종목")
     sec = sector_context([s["code"] for s in cands], cache.parent / "sector_map.json")
     lap("업종 강도", f"한투 호출 누적 {_kis_calls()}")
     for s in cands:
