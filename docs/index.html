@@ -213,7 +213,7 @@ details.since[open]>summary:after{transform:translateY(1px) rotate(-135deg)}
 .wbox .wg li[data-code]>.name{grid-column:1/-1;margin:0 0 -8px;line-height:1.35}
 .frow .name:has(>.nt){display:flex;align-items:center;white-space:nowrap;min-width:0}.nt{min-width:0;overflow:hidden;text-overflow:ellipsis}.frow .name>:not(.nt){flex:none}
 details.since>summary .sum,.sizer>summary .sum,.below>summary .sum{margin-left:auto}.since>h2{margin:4px 0 0}
-.panel.ebx{padding:4px 16px}.nb+#view>.wbox:first-child,#view>.wbox:first-child{margin-top:14px}.hnt{font-size:12.5px;color:var(--mute);line-height:32px}:has(>.hnt)+.cbar{margin-top:-32px}
+.panel.ebx{padding:4px 16px}.nb+#view>.wbox:first-child,#view>.wbox:first-child{margin-top:14px}.wc svg[viewBox="0 0 44 44"]{width:84px;margin-left:auto}.hnt{font-size:12.5px;color:var(--mute);line-height:32px}:has(>.hnt)+.cbar{margin-top:-32px}
 /* 핵심 체크 */
 .checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 0}
 .ck{display:flex;gap:7px;align-items:baseline;font-size:13px;background:var(--paper);border-radius:8px;padding:7px 9px;line-height:1.35}
@@ -1375,7 +1375,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const inRow=(x,i,sub)=>`<div class="row frow mv"><div class="rk">${i+1}</div>${av(x[1],'',x[0],x[3])}<div><div class="name" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}</div><div class="sub">${sub(x)}</div></div><div class="r"><b class="${updn(x[4])}">${pct(x[4],1)}</b><small>${f(x[3])}</small></div></div>`;
 const inSlim=(x,i)=>`<div class="sl"><em>${i+1}</em><span class="sv">${av(x[1],'',x[0],x[3])}</span><span class="name sn" data-code="${x[0]}" data-nm="${esc(x[1])}">${esc(x[1])}</span>${star({code:x[0],name:x[1],close:x[5]},(inReport(x[0])||{}).st||'',CUR)}<small>${f(x[3])}</small><b class="${updn(x[4])}">${pct(x[4],1)}</b></div>`;
 const inSec=(t,n,L,sub)=>`<h3 class="ih">${t}${n?`<small>${n}개</small>`:''}</h3>${L.length?`<div class="list rows">${L.slice(0,5).map((x,i)=>inRow(x,i,sub)).join('')}${L.length>5?`<details class="mo30 one"><summary>${L.length-5}개 더 보기</summary>${L.slice(5).map((x,i)=>inSlim(x,i+5)).join('')}<button type="button" class="ifold">접기</button></details>`:''}</div>`:'<p class="lead">지금은 없어요</p>'}`;
-function nowView(){if(!inOn())return lkHead();histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>${L.map(x=>`<div><span>${esc(x[0])}</span><i class="${updn(x[1])}">${pct(x[1],1)}</i></div>`).join('')}</div>`;
+function nowView(){if(!inOn())return lkHead();histLoad();const J=IN,sl=(t,L)=>`<div class="ic"><b>${t}</b>${L.map(x=>`<div><span>${esc(hn(x[0]))}</span><i class="${updn(x[1])}">${pct(x[1],1)}</i></div>`).join('')}</div>`;
   return `${lkHead()}
   <div class="ig">${[['KOSPI','코스피'],['KOSDAQ','코스닥']].map(([k,n])=>{const [u,z,d]=J.updown[k];return `<div class="ic"><b>${n}</b><div class="big ${updn(J.index[k])}">${pct(J.index[k],2)}</div><div class="ib" aria-hidden="true"><u style="flex:${u};background:var(--up)"></u><u style="flex:${z};background:var(--faint)"></u><u style="flex:${d};background:var(--dn)"></u></div><div><span class="up">▲ ${f(u)}</span><span class="dn">▼ ${f(d)}</span></div></div>`}).join('')}
   ${sl('강한 업종',J.strong)}${sl('약한 업종',J.weak)}</div>
@@ -1901,6 +1901,7 @@ function empty(t,s,retry){return `<div class="empty"><b>${t}</b>${s?`<p>${s}</p>
 function render(){
   if(!R)return;
   $('#view').innerHTML=tab==='picks'?nowBar()+withLive(picks):tab==='cand'?cand():tab==='mine'?(WL.length?nowBar():'')+withLive(mineView):tab==='cal'?calView():tab==='flow'?marketView():tab==='group'?sectorView():tab==='wr'?wrSub():guide();
+  if(hasFlow())$('#n-cand').textContent=(liveOn()?nowData().R:R).wide.length;
   document.querySelectorAll('details.more').forEach(d=>d.addEventListener('toggle',()=>{if(d.open){d.closest('.pick').setAttribute('open-full','');drawChart(d)}else d.closest('.pick').removeAttribute('open-full')}));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hz=b.dataset.h;render()});
   document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{tt=b.dataset.tt;render()});
