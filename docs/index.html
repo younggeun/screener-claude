@@ -631,6 +631,9 @@ details.gstk:first-child{border-top:0}
 .wp{font-size:14.5px;margin:1px 0 3px}.wp b{font-weight:600}.ws{font-size:12.5px;line-height:1.55;color:var(--mute)}.ws b{color:var(--ink);font-weight:600}.ws:empty{display:none}.wc{min-height:80px}.wc svg{display:block;width:100%;height:auto}
 @media(min-width:900px){.wg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
 @media(prefers-reduced-motion:no-preference){.draw .wide svg{animation:draw .9s cubic-bezier(.2,.7,.2,1) both}.draw .wide i{animation:pop .25s .75s both}@keyframes draw{from{clip-path:inset(-10px 100% -10px 0)}to{clip-path:inset(-10px -10px -10px 0)}}@keyframes pop{from{opacity:0;transform:scale(.3)}}}
+.mksub{display:flex;gap:18px;padding:2px 4px 0;margin:0 0 14px;border-bottom:1px solid var(--line)}
+.mksub button{background:none;border:0;padding:8px 0;min-height:40px;font:inherit;font-size:14px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.mksub button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1310,7 +1313,11 @@ function ipoView(){const d=CUR,M=IP[d],again=()=>{if(tab==='flow'&&mk==='ipo'&&C
     <div class="ws">${dots(x.group?esc(x.group):'',big(x.value_eok))}</div></div><div class="wc">${IB&&IB.date===d&&IB.b[x.code]?wCandle(x.code,{top:x.h1},IB.b[x.code]):''}</div></li>`;
   return `<section class="wbox"><p>상장 60거래일 안, 거래대금이 충분한 ${M.rows.length}종목이에요.</p><div class="wk"><span><i class="k1"></i>첫날 고가 · %는 그 값과 지금의 차이</span></div>
    ${IS.map(([s,c,t])=>{const z=M.rows.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="ipo-${s}"${(wdOpen['ipo-'+s]??s!=='나머지')?' open':''}><summary><b>${s} ${z.length}</b></summary><p>${t}</p><ul>${z.map(row).join('')}</ul></details>`:''}).join('')}</section>`}
-const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `<div class="mkbar" role="tablist" aria-label="시장 보기">${[...(on?[['now','장중']]:[]),...Object.entries(MVK)].map(([k,t])=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${k===mk}">${t}</button>`).join('')}</div>${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView,ipo:ipoView}[mk]||moverView)()}`};
+/* 큰 묶음 → 그 안의 화면. 묶음을 누르면 마지막에 보던 화면으로 */
+const MG=[['장중',['now']],['분위기',['mood','mflow']],['수급',['flow','run']],['순위',['up','val','high','low']],['신규상장',['ipo']]],MGL={};
+function mkBar(on){const g=MG.find(z=>z[1].includes(mk));MGL[g[0]]=mk;const b=(k,t,s)=>`<button type="button" role="tab" data-mk="${k}" aria-selected="${s}">${t}</button>`;
+  return `<div class="mkbar" role="tablist" aria-label="시장 보기">${MG.filter(z=>z[0]!=='장중'||on).map(z=>b(MGL[z[0]]||z[1][0],z[0],z===g)).join('')}</div>${g[1].length>1?`<div class="mksub" role="tablist" aria-label="${g[0]} 안에서">${g[1].map(k=>b(k,{mood:'지수·심리',val:'거래대금'}[k]||MVK[k],k===mk)).join('')}</div>`:''}`}
+const marketView=()=>{inGet();lkGet();const has=inOn(),on=has||lkOn();if(has&&!mkT)mk='now';if(!on&&mk==='now')mk='flow';return `${mkBar(on)}${({now:nowView,mood:moodView,mflow:mflowView,run:runView,flow:flowView,ipo:ipoView}[mk]||moverView)()}`};
 function moverView(){const d=CUR,M=MV[d];histLoad();
   if(M===undefined){j(`movers/${d}.json`).then(x=>{MV[d]=x}).catch(()=>{MV[d]=null}).then(()=>{if(tab==='flow'&&CUR===d)render()});return '<div class="skel"></div>'}
   if(!M)return empty(`${md(d)} ${MVK[mk]} 기록이 없어요`,'매 거래일 저녁 스캔 때 함께 저장해요.');
