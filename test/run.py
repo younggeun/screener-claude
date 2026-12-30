@@ -1,17 +1,10 @@
-"""현재가가 안 붙은 종목이 왜 빠졌나. 한투 4번쯤."""
-import subprocess, sys, json
-from collections import Counter
-from pathlib import Path
-subprocess.run("git fetch -q origin claude/v2 && git worktree add -q --detach /tmp/m FETCH_HEAD", shell=True, check=True)
-sys.path.insert(0, "/tmp/m")
-import kis, pandas as pd
-from screener import data
-P = data.load_cache(Path("cache/ohlcv-krx.pkl.gz")); have = set(json.load(open("test/out/intraday/flow.json"))["px"])
-U = data.universe(); nm = dict(zip(U.code, U.name)); miss = [c for c in nm if c in P and c not in have]
-Q = kis.get_client().multi_price(miss); L = pd.Timestamp("2026-12-29"); why = Counter(); ex = {}
-for c in miss:
-    q, d = Q.get(c), P[c]; b = d[d.index <= L]
-    w = "시세 없음" if q is None else "거래 없음" if not q.get("volume") else "값 0" if any(not q.get(k) for k in ("open", "high", "low", "close", "prev_close")) else "어제 봉 없음" if not len(b) or b.index[-1] != L else "종가 다름" if abs(b.close.iloc[-1] / q["prev_close"] - 1) >= .001 else "이제 됨"
-    why[w] += 1; ex.setdefault(w, []).append((nm[c], str(b.index[-1])[:10] if len(b) else None, float(b.close.iloc[-1]) if len(b) else None, q and q.get("prev_close"), q and q.get("volume")))
-print("##", len(miss), dict(why))
-for w, x in ex.items(): print("##", w, x[:14])
+"""12/29 저장된 종가와 확정 종가(오늘 한투 전일 종가) 비교. 한투 묶음 80번쯤, 조회만."""
+import sys, json, requests
+import kis
+B = "https://screener-claude.pages.dev/"; D = "2026-12-29"
+s = requests.get(B + f"snap/{D}.json", timeout=20).json()["c"]; r = requests.get(B + f"reports/{D}.json", timeout=20).json()
+q = kis.get_client().multi_price(list(s)); bad = {c: (x[0], x[1], q[c]["prev_close"], round((x[1] / q[c]["prev_close"] - 1) * 100, 2)) for c, x in s.items() if c in q and q[c].get("prev_close") and x[1] and x[1] != q[c]["prev_close"]}
+json.dump(bad, open("test/out/close-1229.json", "w"), ensure_ascii=False)
+v = sorted(abs(x[3]) for x in bad.values()); print("##", len(s), "다름", len(bad), "가운데값", v[len(v) // 2], "최대", v[-5:])
+for k in ("picks", "watch", "near", "wide", "strong", "thin", "past", "going"): print("##", k, len(r.get(k) or []), [bad[x["code"]] for x in r.get(k) or [] if x["code"] in bad][:30])
+w = [(x["name"], x["st"], x["close"], x["top"], bad[x["code"]][2]) for x in r["wide"] if x["code"] in bad and (x["close"] > x["top"]) != (bad[x["code"]][2] > x["top"])]; print("## 돌파 여부가 뒤집힘", w)
