@@ -124,11 +124,12 @@ def earnings_items(f: dict) -> list[dict]:
 
 
 def supply_items(inst: dict, close: float) -> list[dict]:
-    def row(label, x):
+    def row(label, x, amt=None):
         if x is None:
             return {"label": label, "value": "미확인", "ok": None}
-        return {"label": label, "value": f"{x:+,.0f}주 (약 {x * close / 1e8:+,.0f}억)", "ok": x > 0}
-    return [row("기관 20일 순매수", inst.get("inst_20d")), row("외국인 20일 순매수", inst.get("foreign_20d"))]
+        return {"label": label, "value": f"{x:+,.0f}주 (약 {x * close / 1e8 if amt is None else amt:+,.0f}억)", "ok": x > 0}
+    return [row("기관 20일 순매수", inst.get("inst_20d"), inst.get("inst_amt")),
+            row("외국인 20일 순매수", inst.get("foreign_20d"), inst.get("foreign_amt"))]
 
 
 def plan_items(s: dict, regime: dict) -> list[dict]:
