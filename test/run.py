@@ -1,14 +1,17 @@
-"""배포 확인 + 장중 자료 확인: 사이트 index.html 이 메인과 같은가, flow.json·now.json 이 오늘 것인가. 조회만."""
-import hashlib, json, subprocess, time, requests
-B = "https://screener-claude.pages.dev/"
-subprocess.run("git fetch -q origin main", shell=True, check=True)
-m = hashlib.sha256(subprocess.check_output(["git", "show", "FETCH_HEAD:docs/index.html"])).hexdigest()
-for i in range(12):
-    r = requests.get(f"{B}?t={time.time()}", timeout=20); s = hashlib.sha256(r.content).hexdigest()
-    if s == m: break
-    time.sleep(8)
-print("##", r.status_code, "같음" if s == m else "다름", "mpc" in r.text)
-n = requests.get(f"{B}intraday/now.json?t={time.time()}", timeout=20).json(); f = requests.get(f"{B}intraday/flow.json?t={time.time()}", timeout=20)
-print("## now", n["date"], n["at"], n["n"], n["up_n"], len(n["up"]), "flow", f.status_code)
-if f.ok and f.headers["content-type"].startswith("application/json"):
-    f = f.json(); print("##", f["date"], f["at"], len(f["wide"]), len(f["px"]), {c: f["px"].get(c, [])[:2] for c in ("036710", "028050", "236200", "003490", "437730")})
+"""12/30 18:10 스캔이 40분 넘게 안 끝남 → 같은 스캔을 사이트에 쓰지 않고 돌려 어디서 멈추는지 본다."""
+import faulthandler, os, signal, subprocess, sys
+subprocess.run("git fetch -q origin gh-pages:gh-pages && git worktree add -q /tmp/site gh-pages", shell=True, check=True)
+code = """
+import faulthandler, sys, time
+faulthandler.dump_traceback_later(75, repeat=True, file=sys.stdout)
+sys.argv = ["scan", "--out", "/tmp/site", "--cache", "cache/ohlcv-krx.pkl.gz"]
+sys.path.insert(0, ".")
+from pathlib import Path
+from screener import scan
+r = scan.run(Path("/tmp/site"), Path("cache/ohlcv-krx.pkl.gz"))
+print("## 끝", str(r)[:300], flush=True)
+"""
+try:
+    subprocess.run([sys.executable, "-u", "-c", code], timeout=420)
+except subprocess.TimeoutExpired:
+    print("## 7분 넘어 멈춤")
