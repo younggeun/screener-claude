@@ -2,7 +2,7 @@
 name: test
 on:
   push: { branches: [claude/test], paths: ["test/run.py", ".github/workflows/test.yml"] }
-permissions: { contents: write }
+permissions: { contents: write, actions: write }
 concurrency: { group: test, cancel-in-progress: false }
 jobs:
   run:
