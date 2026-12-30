@@ -1,13 +1,14 @@
-"""공모주 자동 받기를 실제로: 12월 30일 기준과 12월 11일 기준(확정가 읽기 확인). 조회만."""
-import datetime as dt, json, os, time
+"""확정 공모가를 [발행조건확정] 신고서 원문에서 맞게 읽나. 한투 확정가와 대조. 조회만."""
+import json, os, re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from kis import calsnap as S
-from kis.client import KisClient
-c = KisClient(); D = S.Dart(os.environ["DART_API_KEY"].strip()); o = {}
-k = S.ipo_kis(c.ksd, dt.date(2026, 12, 30)); print("## 한투", len(k), "조회", c.calls)
-for d in (dt.date(2026, 12, 30), dt.date(2026, 12, 11)):
-    st = {}; t = time.time(); S.ipo_dart(D, st, d); print("##", d, len(st["ipo"]), f"{time.time() - t:.0f}초", st.get("ipo_to"))
-    for v in st["ipo"].values(): print("##", v["row"])
-    t = time.time(); S.ipo_dart(D, st, d); print("## 두 번째", f"{time.time() - t:.0f}초")
-    o[str(d)] = S.ipo_all(k if d.day == 30 else [], st, d)
-print("## 합침", len(o["2026-12-30"])); Path("test/out/ipo-new.json").write_text(json.dumps(o, ensure_ascii=False))
+D = S.Dart(os.environ["DART_API_KEY"].strip()); O = json.loads(Path("test/out/ipo-dart.json").read_text())
+K = {S.ipo_name(x["isin_name"]).replace(" ", ""): int(S.num(x["fix_subscr_pri"])) for x in json.loads(Path("test/out/ipo-offer.json").read_text())}
+L = [(S.ipo_name(o["name"]), f[-1][2], K[S.ipo_name(o["name"]).replace(" ", "")]) for o in O if S.ipo_name(o["name"]).replace(" ", "") in K and (f := [f for f in o["files"] if "발행조건확정" in f[1]]) and "스팩" not in S.ipo_name(o["name"])][:16]
+def one(x):
+    try: t = D.text(x[1])
+    except Exception as e: return x, type(e).__name__, ""
+    p = S.fixed_price(t); return x, p, "" if p == x[2] else [t[max(0, m.start() - 20):m.end() + 60] for m in re.finditer("확정", t)][:6]
+with ThreadPoolExecutor(3) as ex:
+    for x, p, w in ex.map(one, L): print("##", "맞음" if p == x[2] else "틀림", x, p, w)
