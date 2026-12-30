@@ -1160,7 +1160,8 @@ function mChart(w,pts){const M={};
   if(HI&&HI.c&&HI.c[w.code])HI.d.forEach((d,i)=>{const v=HI.c[w.code][i];if(v!=null)M[d]=v});
   pts.forEach(p=>{M[p.d]=p.c});
   let ds=Object.keys(M).sort();let ia=ds.indexOf(w.added);if(ia<0){ds.push(w.added);ds.sort();ia=ds.indexOf(w.added);M[w.added]=w.px}
-  const s=Math.max(0,ia-40);ds=ds.slice(s);ia-=s;if(ds.length<2)return'';
+  const s=Math.max(0,ia-40);ds=ds.slice(s);ia-=s;if(ds.length<3)return'';     // 점 둘이면 대각선 하나라 뜻이 없음
+
   const W=320,H=56,P=3;const cs=ds.map(d=>M[d]).concat(w.px);const lo=Math.min(...cs),hi=Math.max(...cs),sp=hi-lo||1;
   const X=i=>P+(W-2*P)*i/(ds.length-1),Y=v=>H-P-(H-2*P)*(v-lo)/sp;const last=M[ds[ds.length-1]];
   const pl=(a,b)=>ds.slice(a,b+1).map((d,k)=>X(a+k).toFixed(1)+','+Y(M[d]).toFixed(1)).join(' ');
