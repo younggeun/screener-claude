@@ -747,7 +747,7 @@ details.gstk:first-child{border-top:0}
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const f=(n,d=0)=>n==null||isNaN(n)?'-':(+n).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:0});
+const NF={},f=(n,d=0)=>n==null||isNaN(n)?'-':(NF[d]||(NF[d]=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:0}))).format(+n);   // 부를 때마다 새로 만들면 느림
 const pct=(n,d=1)=>n==null||isNaN(n)?'-':(n>0?'+':n<0?'−':'')+Math.abs(+n).toFixed(d)+'%';
 const p1=n=>n==null?'-':(+n).toFixed(1);
 const rr=(n,d=2)=>n==null||isNaN(n)?'-':(n>0?'+':n<0?'−':'')+Math.abs(+n).toFixed(d)+'R';
