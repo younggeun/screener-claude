@@ -571,11 +571,11 @@ def run(out: Path, cache: Path, force: bool = False) -> dict:
         gm = G0.load_map(cache.parent / "group_map.json") or {"groups": {}, "stocks": {}}
         report["wide"], report["strong"], report["thin"], wbars = wide.build(
             more, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()}, [x["code"] for x in report["near"]], ipo)
-        try:  # 살아나는 종목 (참고용, 시험 36 에서 떨어짐)
+        try:  # Re-birth (참고용, 시험 36 에서 떨어짐)
             from . import rebirth
             report["alive"], abars = rebirth.build(more, meta, report["date"], {k: gm["groups"].get(no, "") for k, no in gm["stocks"].items()})
             wbars = abars | wbars
-            print(f"[rebirth] 살아나는 종목 {len(report['alive'])}")
+            print(f"[rebirth] Re-birth {len(report['alive'])}")
         except Exception as e:  # noqa: BLE001
             print(f"[rebirth] 건너뜀: {e!r}")
             report["alive"] = []
