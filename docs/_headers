@@ -2,3 +2,6 @@
 /levels/*
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
+# 글꼴·차트 라이브러리는 바뀌지 않는다: 열 때마다 다시 묻지 않게. 새 판으로 바꿀 때는 폴더나 파일 이름을 바꾼다
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
