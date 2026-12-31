@@ -1,19 +1,25 @@
-"""미리보기(위젯 시안 widget.html, 사이트 전체 색 규칙, 일정 달력의 매크로): 지금 사이트 자료 + 작업 중인 화면 + 가상 수급. 주소는 claude-test.screener-claude.pages.dev (실제 주소 아님)."""
-import datetime as dt, glob, json, pathlib, re, shutil, subprocess, sys
-sys.path.insert(0, "test")
-from macro import macro
-subprocess.run("git fetch -q --depth 1 origin gh-pages && mkdir -p site && git archive FETCH_HEAD | tar -x -C site", shell=True, check=True)
-P = pathlib.Path("site"); (P / "live").mkdir(exist_ok=True)
-shutil.copy("test/preview/index.html", P / "index.html"); shutil.copy("test/preview/flow.json", P / "live/flow.json")
-shutil.copy("test/preview/widget.html", P / "widget.html")
-shutil.copy("test/preview/widget.js", P / "widget.js")
-cal = json.load(open(P / "cal/latest.json"))          # 공모주 예시 한 줄
-cal["ipo"] = [["2027-01-05", "2027-01-06", "가나다테크(예시)", "", 10000, 12000, 0, "예시증권", "2027-01-14", ""]]
-cal["mac"] = macro(dt.date(2026, 6, 1), dt.date(2027, 4, 9), cal["hol"])
-print("## mac", len(cal["mac"]), json.dumps([x for x in cal["mac"] if x[0] > "2026-12-20"], ensure_ascii=False))
-json.dump(cal, open(P / "cal/latest.json", "w"), ensure_ascii=False)
-print("## 준비", len(glob.glob("site/**", recursive=True)), json.load(open("site/live/flow.json"))["at"])
-import urllib.request                                   # 실제 사이트에 배포한 것이 먹었는지 한 번
-for p in ("/", "/vendor/pretendard/pretendardvariable-dynamic-subset.css", "/vendor/d3-7.9.0.min.js", "/dates.json"):
-    r = urllib.request.urlopen(urllib.request.Request("https://screener-claude.pages.dev" + p, headers={"User-Agent": "Mozilla/5.0"}), timeout=20)
-    b = r.read().decode("utf-8", "ignore"); print("## 실제", p, r.status, r.headers.get("cache-control"), "NumberFormat" in b if p == "/" else "")
+"""시험 35 자료: 옛 공모가 (한투 pub-offer) 와 상장 첫날의 수정 안 한 종가. 순위·수익은 안 봄"""
+import datetime as dt, json, pathlib, re, time
+import kis
+from kis import calsnap as cs
+c, out, bad, a, t0 = kis.get_client(), {}, 0, dt.date(2015, 12, 1), time.time()
+while a < dt.date(2026, 12, 31):
+    b = min(a + dt.timedelta(days=45), dt.date(2026, 12, 31))
+    try:
+        for x in cs.split(lambda p, q: c.ksd("pub-offer", p, q), a, b, 40):
+            out[x["sht_cd"]] = [x.get("isin_name"), x.get("fix_subscr_pri"), re.sub(r"\D", "", x.get("list_dt") or "")]
+    except Exception as e:
+        bad += 1; print(a, repr(e)[:200])
+        if bad > 3: break
+    a = b + dt.timedelta(days=1)
+print("받음", len(out), "실패", bad, f"{time.time()-t0:.0f}초", list(out.items())[:2], list(out.items())[-2:])
+miss = 0
+for k, v in out.items():
+    if time.time() - t0 > 420: print("시간 다 됨"); break
+    if len(v[2]) != 8 or not v[1]: continue
+    d = dt.date(int(v[2][:4]), int(v[2][4:6]), int(v[2][6:]))
+    try:
+        r = c.daily(k, 5, adjusted=False, start=d, end=d + dt.timedelta(days=6)); v += [str(r.index[0].date()), float(r["open"].iloc[0]), float(r["close"].iloc[0])]
+    except Exception as e: miss += 1; miss < 4 and print(k, repr(e)[:150])
+print("첫날 값", sum(len(v) > 3 for v in out.values()), "못 받음", miss)
+pathlib.Path("test/out/ipo-price.json").write_text(json.dumps(out, ensure_ascii=False))
