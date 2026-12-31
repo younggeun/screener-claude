@@ -1054,10 +1054,10 @@ function aLi(x){const st=flowSt(x.code),bad=x.close<x.cut,q=inReport(x.code);ret
     <div class="ws">1년 고점 ${f(x.peak)}에서 <b>${pct((x.close/x.peak-1)*100,0)}</b></div>
     <div class="ws">깨지는 자리 <b>${f(x.cut)}</b> (${pct((x.cut/x.close-1)*100,0)})</div>
     <div class="ws">${dots(x.group?esc(hn(x.group)):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div>${x.mates?`<div class="ws"><b>같은 업종 ${x.mates}종목도 터짐</b></div>`:''}</div><div class="wc" data-al data-wc="${x.code}">${wCandle(x.code,aliveX(x.code))}</div></li>`}
-let aSel='';const sd=d=>+d.slice(5,7)+'/'+ +d.slice(8,10);
-function aliveBox(ok){const A=(R.alive||[]).filter(ok),M=A.filter(x=>x.mates>=MATE),O=A.filter(x=>rbOnly(x.code)),L=aSel==='o'?O:aSel==='m'?M:A,sw=(k,l,X)=>X.length||aSel===k?`<button type="button" data-asel="${k}" aria-pressed="${aSel===k}">${l} ${X.length}</button>`:'',tip={m:`같은 업종에서 5거래일 안에 ${MATE}종목 이상 더 터진 것`,o:'업종이 함께 터졌고 픽·관심·흐름에는 없는 것'}[aSel],t='Re-birth',n=A.filter(x=>x.again===R.date).length;return !A.length?'':`<details class="wg w-st" id="alive" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${A.length} <span class="ref">참고용</span></b></summary>
+const aSel={m:false,o:false};const sd=d=>+d.slice(5,7)+'/'+ +d.slice(8,10);
+function aliveBox(ok){const A=(R.alive||[]).filter(ok),T={m:x=>x.mates>=MATE,o:x=>noList(x.code)},L=A.filter(x=>(!aSel.m||T.m(x))&&(!aSel.o||T.o(x))),sw=(k,l)=>`<button type="button" data-asel="${k}" aria-pressed="${aSel[k]}">${l} ${A.filter(T[k]).length}</button>`,tip=aSel.m&&aSel.o?`둘 다 맞는 ${L.length}종목`:aSel.m?`같은 업종에서 5거래일 안에 ${MATE}종목 이상 더 터진 것`:aSel.o?'픽·관심·흐름 등 다른 목록에 없는 것':'',t='Re-birth',n=A.filter(x=>x.again===R.date).length;return !A.length?'':`<details class="wg w-st" id="alive" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${A.length} <span class="ref">참고용</span></b></summary>
    <p>1년 고점에서 반토막 났다가, 거래가 터지며 오른 뒤 <b>안 무너지고 다시 넘은</b> 종목이에요. 최근 20거래일 것만 보여요.${n?` 오늘 넘은 것은 ${n}종목.`:''}</p>
-   <p><b class="cau">좋은 신호가 아니에요.</b> 과거(2016~2022년)에 재 보니 두 달 반 뒤 평균이 지수보다 4.8%p 낮았고, 100개 중 47개는 그 사이 20% 넘게 빠졌어요. 테마를 보고 직접 고르세요.</p>${M.length||aSel?`<div class="ownf" role="group" aria-label="골라 보기">${sw('m','업종 함께',M)}${sw('o','Re-birth만',O)}</div>`:''}${tip?`<p>${tip}</p>`:''}<ul>${wdOpen[t]?wRows(L.map(x=>({...x,sup:x.cut})),aLi):''}</ul></details>`}
+   <p><b class="cau">좋은 신호가 아니에요.</b> 과거(2016~2022년)에 재 보니 두 달 반 뒤 평균이 지수보다 4.8%p 낮았고, 100개 중 47개는 그 사이 20% 넘게 빠졌어요. 테마를 보고 직접 고르세요.</p><div class="ownf" role="group" aria-label="골라 보기">${sw('m','업종 함께')}${sw('o','다른 데 없음')}</div>${tip?`<p>${tip}</p>`:''}<ul>${wdOpen[t]?wRows(L.map(x=>({...x,sup:x.cut})),aLi):''}</ul></details>`}
 /* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
 /* 외인 상위: mood/날짜.json 의 fx {코드: [외국인 20일 순매수 ÷ 거래대금 %, 상위면 1]}. 같은 시장 흐름 종목의 위 20% (시험 34) */
 const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1],hasFx=()=>{const M=MD[R&&R.date];return !!(M&&Object.keys(M.fx||{}).length)};
@@ -1070,7 +1070,7 @@ const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.c
 const flowLb=c=>flowSt(c)||((R.thin||[]).some(x=>x.code===c)?'거래 적음':'');
 const chip=(t,k)=>`<span class="wn ${k||'s-'+((WS.find(z=>z[0]===t)||[])[1]||'')}">${t}</span>`;
 /* Re-birth 태그: 업종이 함께 터졌고 오늘 픽·관심·흐름·강한 종목·거래 적은 종목 어디에도 없는 것만 (참고용이라 회색) */
-const MATE=3,rbOnly=c=>(R.alive||[]).some(x=>x.code===c&&x.mates>=MATE&&x.close>=x.cut)&&!['picks','watch','wide','strong','thin'].some(k=>(R[k]||[]).some(x=>x.code===c));
+const MATE=3,noList=c=>!['picks','watch','wide','strong','thin'].some(k=>(R[k]||[]).some(x=>x.code===c)),rbOnly=c=>(R.alive||[]).some(x=>x.code===c&&x.mates>=MATE&&x.close>=x.cut)&&noList(c);
 function whereTags(c,st){const p=R.picks.some(y=>y.code===c),l=flowLb(c),h=pastOf(c);
   return (l?chip(l):p?'':rbOnly(c)?chip('Re-birth'):chip(hasFlow()?'흐름 밖':MST[st]||'목록 밖'))+(h&&h.state!=='깨짐'?chip('지난 픽'):'')+(p?chip('오늘 픽','p'):'')}
 /* 종목 찾기 (맨 위 돋보기): 이름·코드·업종·첫소리. 흐름 목록에 있으면 그 줄 그대로, 없으면 그날 전 종목 기록(snap/날짜.json)에서 */
@@ -1113,7 +1113,7 @@ document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.datase
 document.addEventListener('click',e=>{if(e.target.closest('[data-nowpx]')){nowPx=!nowPx;const y=scrollY;render();scrollTo(0,y);return}const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
   const ow=e.target.closest('[data-own]');if(ow){own=own===ow.dataset.own?'':ow.dataset.own;const y=scrollY;render();scrollTo(0,y);return}
-  const as=e.target.closest('[data-asel]');if(as){aSel=aSel===as.dataset.asel?'':as.dataset.asel;const y=scrollY;render();scrollTo(0,y);return}
+  const as=e.target.closest('[data-asel]');if(as){aSel[as.dataset.asel]=!aSel[as.dataset.asel];const y=scrollY;render();scrollTo(0,y);return}
   if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(hasFlow()?' 직접 골라 보려면 흐름 탭을 보세요.':''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
