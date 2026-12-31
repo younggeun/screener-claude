@@ -4,8 +4,14 @@
 name: close-snap
 on:
   workflow_dispatch:
+    inputs:
+      swap:
+        description: "한투 접속이 안 돼 컴퓨터를 바꾼 횟수 (자동으로 채움)"
+        type: string
+        default: "0"
 permissions:
   contents: read
+  actions: write   # 한투에 접속이 안 되는 컴퓨터면 이 작업을 다시 부름 (tools/snap_reach.sh)
 concurrency: { group: close-snap, cancel-in-progress: false }
 jobs:
   snap:
@@ -23,6 +29,11 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - if: steps.have.outputs.cache-hit != 'true'
         run: pip install -q -r requirements.txt
+      - name: 한투 접속 확인 (1분 안에 안 되면 다른 컴퓨터에서 다시)
+        id: reach
+        if: steps.have.outputs.cache-hit != 'true'
+        env: { GH_TOKEN: "${{ github.token }}", SWAP: "${{ inputs.swap }}" }
+        run: bash tools/snap_reach.sh
       - if: steps.have.outputs.cache-hit != 'true'
         uses: ./.github/actions/kis-token
         with: { mode: open, secret: "${{ secrets.KIS_APP_SECRET }}" }
@@ -37,12 +48,12 @@ jobs:
         uses: actions/cache/save@v4
         with: { path: regular, key: "regular-bars-${{ steps.day.outputs.d }}" }
       - name: 일봉 캐시 복원
-        if: ${{ !cancelled() && steps.have.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.reach.outcome == 'success' }}
         uses: actions/cache/restore@v4
         with: { path: cache, key: "ohlcv-${{ github.run_id }}", restore-keys: ohlcv- }
       - name: 지난 날 일봉 새로 맞추기 (실패해도 저녁 스캔이 알아서 받음)
         id: past
-        if: ${{ !cancelled() && steps.have.outputs.cache-hit != 'true' }}   # 위 저장이 실패해도 일봉은 맞춰 둔다
+        if: ${{ !cancelled() && steps.reach.outcome == 'success' }}   # 위 저장이 실패해도 일봉은 맞춰 둔다
         continue-on-error: true
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
@@ -53,6 +64,6 @@ jobs:
       - if: ${{ !cancelled() && steps.past.outcome == 'success' && hashFiles('cache/ohlcv-krx.pkl.gz') != '' }}
         uses: actions/cache/save@v4
         with: { path: cache, key: "ohlcv-${{ github.run_id }}" }
-      - if: always() && steps.have.outputs.cache-hit != 'true'
+      - if: always() && steps.reach.outcome == 'success'
         uses: ./.github/actions/kis-token
         with: { mode: seal, secret: "${{ secrets.KIS_APP_SECRET }}" }
