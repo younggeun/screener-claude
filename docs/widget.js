@@ -1,10 +1,11 @@
 /* 아이폰 큰 위젯 (Scriptable). 폰에는 widget.html 의 짧은 코드만 붙여 넣고, 그 코드가 이 파일을 받아 돌린다: 여기를 고치면 폰에서 할 일 없이 바뀐다.
    BASE = 이 파일을 받은 사이트 주소. 공개 자료만 읽는다 (오늘 수급·스캔 결과·공모주 일정). MY 는 안 넣는다.
-   색: 빨강·파랑은 오름·내림(산 것·판 것)에만, 국면은 네 칸 눈금, 나머지는 먹색·회색. 밝게·어둡게는 아이폰 설정을 따른다. */
+   색: 빨강·파랑은 오름·내림(산 것·판 것)에만, 국면은 네 칸 눈금과 초록(공격)·주황(주의·방어), 나머지는 먹색·회색. 밝게·어둡게는 아이폰 설정을 따른다. */
 const REAL = 'https://screener-claude.pages.dev', TEST = BASE !== REAL;
 const MARKET = TEST ? BASE + '/live/flow.json' : 'https://screener-alert.screener-83c803.workers.dev/v1/market';
 const two = (a, b, x = 1, y = 1) => Color.dynamic(new Color(a, x), new Color(b, y));
-const BG = two('#FFFFFF', '#1C1D22'), INK = two('#191F28', '#F2F4F6'), MUTE = two('#4E5968', '#B0B8C1'), FAINT = two('#8B95A1', '#7E8794'), RULE = two('#191F28', '#FFFFFF', 0.11, 0.17), OFF = two('#191F28', '#FFFFFF', 0.13, 0.26);
+const BG = two('#FFFFFF', '#1C1D22'), INK = two('#191F28', '#F2F4F6'), MUTE = two('#4E5968', '#B0B8C1'), FAINT = two('#8B95A1', '#7E8794'), RULE = two('#191F28', '#FFFFFF', 0.11, 0.17);
+const STATE = { 공격: ['#1F7A43', '#5CC587'], 주의: ['#C26A00', '#F0A645'], 방어: ['#C26A00', '#F0A645'] };   // 사이트 첫 화면과 같은 색: 들어가도 됨 초록, 조심·쉬기 주황
 const UP = two('#F04452', '#F6626B'), DN = two('#3182F6', '#4D94FF'), PIC = { up: '#F04452', dn: '#3182F6' };   // 그림은 밝기에 따라 못 바꿔서 두 화면에 다 맞는 색 하나로
 const BIG = 22, MID = 13, SM = 11, bold = (n) => Font.semiboldSystemFont(n), med = (n) => Font.mediumSystemFont(n), reg = (n) => Font.systemFont(n);
 const tone = (x) => (x < 0 ? DN : x > 0 ? UP : INK), sg = (x) => (x < 0 ? '−' : x > 0 ? '+' : '');
@@ -64,7 +65,7 @@ else {
     if (n) top.addSpacer();
     const m = M && M.m[k], g = P && P.regime && P.regime[k], ix = m ? m.ix.at(-1) : g && g.close, b = top.addStack(); b.layoutVertically(); b.url = `${BASE}/#${k}`;
     const a = cell(b, COL, 16); say(a, name, bold(MID), INK); a.addSpacer();
-    if (g) { for (let i = 1; i <= 4; i++) { const u = a.addStack(); u.size = new Size(7, 4); u.cornerRadius = 2; u.backgroundColor = g.size * 4 >= i - 0.01 ? INK : OFF; a.addSpacer(i < 4 ? 2 : 5); } say(a, g.state, bold(SM), MUTE); }
+    if (g) { const z = STATE[g.state] || ['#4E5968', '#B0B8C1'], on = two(...z), off = two(...z, 0.26, 0.34); for (let i = 1; i <= 4; i++) { const u = a.addStack(); u.size = new Size(7, 4); u.cornerRadius = 2; u.backgroundColor = g.size * 4 >= i - 0.01 ? on : off; a.addSpacer(i < 4 ? 2 : 5); } say(a, g.state, bold(SM), on); }
     const c = cell(b, COL, 28); say(c, ix ? nf(ix, ix < 1000 ? 2 : 0) : '-', bold(BIG), INK); c.addSpacer(); if (m) { const r = (ix / m.pre - 1) * 100; say(c, pct(r), bold(MID), tone(r)); }
     if (m) { b.addSpacer(2); const s = b.addImage(spark(m)); s.imageSize = new Size(COL, SPH); }
   });
