@@ -20,7 +20,8 @@ px = data.load_cache(f); day = json.load(open(P / "dates.json")); day = sorted(d
 rp = P / f"reports/{day}.json"; rep = json.load(open(rp)); sn = json.load(open(P / f"snap/{day}.json"))["c"]
 gm = groups.load_map(pathlib.Path("cache/group_map.json")) or {"groups": {}, "stocks": {}}
 cap = {x["code"]: x for k in ("wide", "strong", "thin") for x in rep[k]}
-meta = {k: {"name": sn[k][0], "market": "", "mcap_eok": cap.get(k, {}).get("mcap_eok")} for k in sn}
+mp = json.load(open(P / "snap/map.json"))["c"]
+meta = {k: {"name": sn[k][0], "market": "", "mcap_eok": mp.get(k, [0, None])[1]} for k in sn}
 live = {k: d for k, d in px.items() if k in meta}
 rep["alive"], b = rebirth.build(live, meta, day, {k: gm["groups"].get(n, "") for k, n in gm["stocks"].items()})
 w = json.load(open(P / "snap/wide.json")); w["b"] = b | w["b"]; json.dump(w, open(P / "snap/wide.json", "w"), separators=(",", ":")); json.dump(rep, open(rp, "w"), ensure_ascii=False)
