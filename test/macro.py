@@ -12,13 +12,13 @@ import requests
 
 URL = "https://economic-calendar.tradingview.com/events"
 KST = dt.timezone(dt.timedelta(hours=9))
-PICK = {("US", "Interest Rate"): ("FOMC", "미국 금리 결정 (FOMC)"), ("US", "Inflation Rate YoY"): ("미 물가", "미국 소비자물가 (CPI)"),
-        ("US", "Non Farm Payrolls"): ("미 고용", "미국 새 일자리 (고용보고서)"), ("US", "Core PCE Price Index MoM"): ("미 PCE", "미국 근원 PCE 물가 (한 달 새)"),
-        ("US", "PPI MoM"): ("", "미국 생산자물가 (한 달 새)"), ("US", "Retail Sales MoM"): ("", "미국 소매판매 (한 달 새)"),
-        ("US", "GDP Growth Rate QoQ Adv"): ("", "미국 GDP 속보"), ("US", "ISM Manufacturing PMI"): ("", "미국 ISM 제조업"),
+PICK = {("US", "Interest Rate"): ("FOMC", "미국 금리 결정 (FOMC)"), ("US", "Inflation Rate YoY"): ("미 물가", "미국 소비자물가 CPI (전년 대비)"),
+        ("US", "Non Farm Payrolls"): ("미 고용", "미국 새 일자리 (고용보고서)"), ("US", "Core PCE Price Index MoM"): ("미 PCE", "미국 근원 PCE 물가 (전월 대비)"),
+        ("US", "PPI MoM"): ("", "미국 생산자물가 PPI (전월 대비)"), ("US", "Retail Sales MoM"): ("", "미국 소매판매 (전월 대비)"),
+        ("US", "GDP Growth Rate QoQ Adv"): ("", "미국 GDP 속보 (전분기 대비 연율)"), ("US", "ISM Manufacturing PMI"): ("", "미국 ISM 제조업"),
         ("US", "ISM Services PMI"): ("", "미국 ISM 서비스업"), ("KR", "Interest Rate Decision"): ("금통위", "한국 금리 결정 (금통위)"),
-        ("KR", "Inflation Rate YoY"): ("", "한국 소비자물가"), ("KR", "Exports YoY"): ("", "한국 수출 (한 달 치)"),
-        ("KR", "GDP Growth Rate QoQ Adv"): ("", "한국 GDP 속보")}
+        ("KR", "Inflation Rate YoY"): ("", "한국 소비자물가 (전년 대비)"), ("KR", "Exports YoY"): ("", "한국 수출 (전년 대비)"),
+        ("KR", "GDP Growth Rate QoQ Adv"): ("", "한국 GDP 속보 (전분기 대비)")}
 # 미리 발표된 금리 결정일 (한국 날짜. FOMC 는 회의 끝난 다음 날 새벽). 2027년 것은 연준·한국은행 누리집에서 확인. 해마다 새로 적는다
 FIXED = {("US", "Interest Rate"): "2027-01-28 2027-03-18 2027-04-29 2027-06-10 2027-07-29 2027-09-16 2027-10-28 2027-11-18",
          ("KR", "Interest Rate Decision"): "2027-01-14 2027-02-25 2027-04-09 2027-05-27 2027-07-15 2027-08-26 2027-10-15 2027-11-25"}
