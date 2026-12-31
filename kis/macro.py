@@ -98,7 +98,8 @@ def fetch_us() -> list[dict]:
 
 
 def us_earn(a: dt.date, b: dt.date, old=(), ask=fetch_us) -> list[list]:
-    """미국 주요 종목 실적. [한국 날짜, 때, 이름, 닿는 곳, 상태(0 날짜가 아직 예상 · 1 시각까지 나옴 · 2 발표함), 나온 EPS, 예상 EPS]
+    """미국 주요 종목 실적. [한국 날짜, 때, 이름, 닿는 곳, 상태(0 날짜가 아직 예상 · 1 시각까지 나옴 · 2 발표함), 나온 EPS, 예상 EPS, 티커]
+    어닝스위스퍼는 약관이 자동으로 긁기·다시 싣기를 막아서 화면에 링크만 건다.
     시각이 안 나온 것은 미국 날짜만 온다 → 지난번에 발표한 때로 본다 (장 마감 뒤에 내는 곳은 한국에서 다음 날 새벽)."""
     part = lambda t: "새벽" if t.hour < 12 else "낮" if t.hour < 18 else "밤"  # noqa: E731
     eps = lambda v: "" if v is None else f"{v:.2f}"  # noqa: E731
@@ -109,7 +110,7 @@ def us_earn(a: dt.date, b: dt.date, old=(), ask=fetch_us) -> list[list]:
         nx, known, last, e, f, fn = x["d"]
         last = last and dt.datetime.fromtimestamp(last, KST)
         if last:
-            out[(x["s"], last.date())] = [last.date().isoformat(), part(last), *US[x["s"]], 2, eps(e), eps(f)]
+            out[(x["s"], last.date())] = [last.date().isoformat(), part(last), *US[x["s"]], 2, eps(e), eps(f), x["s"].split(":")[1]]
         if nx:
             t = dt.datetime.fromtimestamp(nx, KST)
             d, p = t.date(), part(t)
@@ -117,7 +118,7 @@ def us_earn(a: dt.date, b: dt.date, old=(), ask=fetch_us) -> list[list]:
                 d, p = dt.datetime.fromtimestamp(nx, dt.timezone.utc).date(), part(last) if last else ""
                 d += dt.timedelta(p == "새벽")
             if not last or d > last.date():
-                out[(x["s"], d)] = [d.isoformat(), p, *US[x["s"]], 1 if known else 0, "", eps(fn)]
+                out[(x["s"], d)] = [d.isoformat(), p, *US[x["s"]], 1 if known else 0, "", eps(fn), x["s"].split(":")[1]]
     new = [r for r in out.values() if a.isoformat() <= r[0] <= b.isoformat()]
     have = {(r[0], r[2]) for r in new}
     return sorted(new + [r for r in old if r[4] == 2 and r[0] >= a.isoformat() and (r[0], r[2]) not in have],   # 지난 분기 것은 남겨 둠
