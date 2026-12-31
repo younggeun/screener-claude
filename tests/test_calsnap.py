@@ -7,14 +7,6 @@ import pytest
 from kis import calsnap as S
 
 DAY = dt.date(2026, 12, 28)
-
-
-@pytest.fixture(autouse=True)
-def no_net(monkeypatch):
-    monkeypatch.setattr(S, "macro", lambda *a: [["2027-01-14", "", "만기", "옵션 만기", "", "", ""]])
-    monkeypatch.setattr(S, "us_earn", lambda *a: [["2027-01-14", "낮", "TSMC", "반도체", 0, "", "5.07"]])
-
-
 D = dt.date.fromisoformat
 
 
@@ -107,7 +99,7 @@ def test_run_twice(tmp_path, capsys):
                        ["2027-01-28", "A", "유상증자", "권리락 · 1주당 1.07주", 106.89],
                        ["2027-01-28", "B", "보호예수 끝", "전체 주식의 12%", 12.5],
                        ["2027-03-09", "A", "유상증자", "청약 시작", 106.89]]
-    assert x["earn"] == {"A": ["2027-01-20", 1, ""], "B": ["2027-02-02", 0, "2026-02-02"]} and x["hol"] == ["2026-12-31", "2027-02-08"]
+    assert x["mac"][-1] == ["2027-04-02", "21:30", "미 고용", "미국 고용보고서"] and x["earn"] == {"A": ["2027-01-20", 1, ""], "B": ["2027-02-02", 0, "2026-02-02"]} and x["hol"] == ["2026-12-31", "2027-02-08"]
     assert x["n"] == {"A": "에이", "B": "비"} and "합병 RuntimeError" in capsys.readouterr().out and "확정 1 예상 1" in msg
 
 
@@ -211,17 +203,3 @@ def test_telegram_next_trading_day():
            "earn": {"B": ["2027-01-04", 1, ""], "A": ["2026-12-31", 2, "x"]}}
     assert brief.cal_lines(rep, cal) == ["", "<b>📅 1/4 일정 2</b>", "가&amp;나 · 보호예수 끝", "비 · 실적 발표"]     # 휴장·주말 지나 다음 거래일까지
     assert brief.cal_lines(rep, None) == [] == brief.cal_lines(rep, {**cal, "date": "2026-12-29"}) and "1/4 일정" in brief.telegram_text(rep, None, cal=cal)
-
-
-def test_macro_failure_keeps_old(tmp_path, monkeypatch):
-    site(tmp_path)
-    get = lambda k="mac": json.loads((tmp_path / "cal/latest.json").read_text())[k]  # noqa: E731
-    S.run(tmp_path, "2026-12-28", C(), Dart())
-    assert get()[0][2] == "만기"
-
-    def bad(*a):
-        raise ValueError("x")
-    monkeypatch.setattr(S, "macro", bad)
-    monkeypatch.setattr(S, "us_earn", bad)
-    msg = S.run(tmp_path, "2026-12-28", C(), Dart())
-    assert "매크로 ValueError" in msg and "미국 실적 ValueError" in msg and get()[0][2] == "만기" and get("us")[0][2] == "TSMC"
