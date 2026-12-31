@@ -700,6 +700,8 @@ details.gstk:first-child{border-top:0}
 .w-up{--wc:var(--s-bo)!important}.w-dn{--wc:var(--s-near)!important}.w-ok{--wc:var(--s-hold)!important}.wn.s-up,.hs.s-up{color:var(--s-bo)!important}.wn.s-dn,.hs.s-dn{color:var(--s-near)!important}.wn.s-ok,.hs.s-ok{color:var(--s-hold)!important}
 .wk .k2{background:color-mix(in srgb,var(--s-hold) 25%,transparent)}.sw[aria-checked=true] i,.gsw[aria-checked=true]::before{background:var(--s-hold)!important}
 .tag.t-tr{background:none!important;color:var(--s-hold)!important}
+.eve .nw{white-space:nowrap}.eve strong{font-weight:600}.eve{margin-top:4px}.eve>b{font-size:16px}.eve>p{margin:-4px 0 0}.sync.eve li small b{font-size:inherit;color:var(--ink)}.sync.eve li small{font-size:13px;margin-top:2px}.evk{flex:none;font-style:normal;font-size:12.5px;font-weight:700;border-radius:8px;padding:3px 9px;--e:var(--warn);color:var(--e);background:color-mix(in srgb,var(--e) 14%,transparent)}
+.evk.e-b{--e:var(--s-bo)}.evk.e-h{--e:var(--s-hold)}.evk.e-c{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}
 .cg u{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}.cg u.m,.cg [aria-pressed=true] u,.cg [aria-pressed=true] u.m,.clg i{background:var(--pick);color:#191F28}.cg s:not(.l):not(.g),.clg b:not(.l):not(.g),.er q.e{color:var(--s-bo)!important}.cg s.g,.clg b.g,.er q.g{background:var(--ink)!important;color:var(--surface)!important}.cg s.g.us,.clg b.g.us,.er q.g.us{background:var(--s-near)!important}.er q.gsm.us{background:color-mix(in srgb,var(--s-near) 14%,transparent);color:var(--s-near)}.cg s.g{width:fit-content;padding:0 4px;border-radius:5px;font-size:10.5px;line-height:1.5}.clg b.g{padding:1px 5px;border-radius:5px;font-size:11px}.clg b{white-space:nowrap}.er q.i{background:color-mix(in srgb,var(--s-bo) 14%,transparent);color:var(--s-bo)}.cfs{gap:5px}.cfs button{padding:7px 10px;font-size:13px}
 .lnk,.more>summary,.k1d>summary,details.more>summary{color:var(--ink)!important}.lnk{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint)}
 </style>
@@ -1273,9 +1275,16 @@ function puBind(q){const go=(id,f)=>{const b=q.querySelector(id);if(b)b.onclick=
   go('#puon',async()=>{await MYP.on()});go('#puoff',async()=>{await MYP.off()});
   q.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>waSet(b.dataset.grp));
   go('#putest',async()=>{await MYP.test(8);return'8초 뒤에 보내요. 지금 앱을 닫고 화면을 잠가 보세요.'})}
-function myPaint(){const o=$('#mybox');if(!o)return;o.outerHTML=myBox();myBind()}
+/* 오늘 MY에 생긴 일: 저녁 스캔 뒤 서버가 종가로 정리한 것 (cloudflare/alert/src/evening.js). 가장 최근 스캔 날 것만 보인다 */
+const EVK={깨짐:['지지 깨짐','w'],밀림:['넘었다 밀림','w'],돌파:['돌파','b'],버팀:['버팀','h'],일정:['일정','c']};
+function eveBox(){const e=myW&&myW.eve,g=myW&&myW.groups;if(!e||e.day!==DATES[0])return'';
+  const say=x=>x.k==='일정'?`${md(x.d)} ${esc(x.what)}`:`${esc(x.what)} <b>${f(x.price)}</b> ${{깨짐:'밑에서 마감',밀림:'밑에서 마감',돌파:'위에서 마감',버팀:'닿고 위에서 마감'}[x.k]} · <span class="nw">종가 ${f(x.close)}</span>`;
+  return `<section class="sync eve"><b>오늘 MY에 생긴 일</b><p>${md(e.day)} 종가 기준</p>${e.rows.length?`<ul>${e.rows.map(x=>`<li><span><strong>${esc(x.name)}</strong><small>${say(x)}</small></span><i class="evk e-${EVK[x.k][1]}">${x.k==='깨짐'&&x.what!=='지지'?'깨짐':EVK[x.k][0]}</i></li>`).join('')}</ul>`:'<p>자리에 닿거나 깨진 종목이 없어요. 사흘 안 일정도 없어요.</p>'}
+   ${g?`<ul><li><span>저녁 알림<small>바뀐 것이 있는 날만 저녁 스캔 뒤 한 번</small></span><button type="button" class="gsw" role="switch" aria-checked="${!!g.eve}" aria-label="MY 저녁 알림" data-eve><i></i></button></li></ul>`:''}</section>`}
+function evePaint(){const o=$('#eve');if(!o)return;o.innerHTML=eveBox();const b=o.querySelector('[data-eve]');if(b)b.onclick=()=>waSet('eve')}
+function myPaint(){const o=$('#mybox');if(!o)return;o.outerHTML=myBox();evePaint();myBind()}
 async function myDevs(){try{[myDev,myW]=await Promise.all([MYC.devices(),MYC.call('GET','/v1/watch').catch(()=>null)]);const me=myDev.find(d=>d.me);if(me&&!me.push&&MYP.where()==='on')MYP.keep().catch(()=>{})}catch(e){if(e.status===401)return MYC.sync();return}if(tab==='mine')myPaint()}
-function myBind(){const q=$('#mybox');if(!q)return;waPaint();
+function myBind(){const q=$('#mybox');if(!q)return;evePaint();waPaint();
   if(MYC.away)return;
   if(q.tagName!=='FORM'){puBind(q);if(!myDev&&MYC.state.msg!=='fail'){myDev=[];myDevs()}
     q.querySelectorAll('[data-cut]').forEach(b=>b.onclick=async()=>{if(!confirm(`'${b.dataset.nm}' 연동을 끊을까요? 그 기기에 있는 목록은 지워지지 않아요.`))return;b.disabled=true;myErr='';
@@ -1326,7 +1335,7 @@ function mineView(){const loading=snapLoad();histLoad();
   const rows=WL.map(w=>{const pts=mSeries(w),now=pts[pts.length-1],r=(now.c/w.px-1)*100;
     const hi=Math.max(...pts.map(p=>p.c)),lo=Math.min(...pts.map(p=>p.c));const cur=now.d===R.date||!!now.lv,x=cur?flowRow(w.code):null,sn=now.lv?[0,0,now.lv[1]]:snRow(now.d,w.code),mp=GMAP&&GMAP.c[w.code];
     return{w,pts,now,r,hi:(hi/w.px-1)*100,lo:(lo/w.px-1)*100,cur,x,chg:sn?sn[2]:x?x.change_pct:null,val:x?x.value_eok:DT&&DT.date===now.d?(dtRow(w.code)||{}).value_eok:null,cap:x&&x.mcap_eok||(mp?mp[1]:null)}});
-  return `<div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
+  return `<div id="eve"></div><div class="tool"><label class="sortsel"><span>정렬</span><select data-mord aria-label="MY 정렬">${Object.entries(MO).map(([k,v])=>`<option value="${k}"${k===mord?' selected':''}>${v}</option>`).join('')}</select></label></div>
   ${loading?'<p class="lead">담은 뒤 기록을 불러오는 중…</p>':''}
   <div class="list cards mine">${mSorted(rows).map(q=>{const {w,pts,now,r,hi,lo,cur,x}=q,sb=mSub(q),tr=mTrans(pts),a=now.tr||(cur?trOf(w.code):null),wd=cur?wide(w.code,w.added):'',cd=x&&WB&&WB.date===R.date&&WB.b[w.code]?wCandle(w.code):'';return `<div class="row big"><div><div class="name">${esc(w.name)}<button type="button" class="star on" data-star="${w.code}" data-nm="${esc(w.name)}" data-px="${w.px}" data-st="${w.st}" aria-label="${esc(w.name)} 빼기">★</button></div>
     <div class="tags">${liveOn()&&!now.lv?chip('종가 기준'):''}${cur?whereTags(w.code,now.st):`<span class="stp ${now.st}">${MST[now.st]??'-'}</span>`}${x?'':trChip(a)}${cur&&now.st==='L'&&hasFlow()&&!x?'<span class="mute">거래대금 부족</span>':''}</div></div>
@@ -2104,10 +2113,10 @@ async function load(d){
   [A,AP,T]=await Promise.all([j('arena.json').catch(()=>null),j('arena-picks.json').catch(()=>null),j('track.json').catch(()=>null)]);
   await load(DATES[0]);linkOpen();window.addEventListener('hashchange',linkOpen);
 })();
-/* 위젯에서 바로 여는 주소: #KOSPI · #KOSDAQ (오늘 수급) · #pick · #pick-종목코드 · #ipo (공모주 일정). 연 뒤에는 주소에서 지움 */
+/* 위젯에서 바로 여는 주소: #KOSPI · #KOSDAQ (오늘 수급) · #pick · #pick-종목코드 · #ipo (공모주 일정) · #my (저녁 알림). 연 뒤에는 주소에서 지움 */
 function linkOpen(){const h=location.hash.slice(1);if(!h||!R)return;history.replaceState(null,'',location.pathname+location.search);
   if(h==='KOSPI'||h==='KOSDAQ'){DOPEN='rg';rgt='flow';regimeSheet(h)}
-  else if(h==='pick')go('picks');
+  else if(h==='pick')go('picks');else if(h==='my')go('mine');
   else if(/^pick-[0-9A-Z]{6}$/.test(h)){go('picks');const c=h.slice(5),i=R.picks.findIndex(p=>p.code===c);if(i>=0)openPick(i)}
   else if(h==='ipo')calLoad().then(()=>{if(CL&&CL.ipo)cf='i';go('cal')})}
 </script>

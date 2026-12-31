@@ -60,7 +60,7 @@ test("어제 스캔도 빠졌으면 오늘 장이 열렸는지 보고 말한다"
 
 test("예약 앞 두 줄이 맞는 일을 부른다 (셋째 줄은 market.test.js)", async () => {
   const crons = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8").match(/^ {2}"([^"]+)",$/gm).map((x) => x.trim().slice(1, -2));
-  assert.deepEqual(crons, ["* 0-6 * * MON-FRI", "50 9-11 * * MON-FRI", "*/3 0-6 * * MON-FRI"]);
+  assert.deepEqual(crons, ["* 0-6 * * MON-FRI", "*/10 9-12 * * MON-FRI", "*/3 0-6 * * MON-FRI"]);
   const asked = [], real = globalThis.fetch;
   globalThis.fetch = async (u) => { asked.push(String(u)); return { ok: false }; };
   try {

@@ -1,8 +1,9 @@
 // 어떤 묶음을 울릴지 켜고 끄기. 모든 기기가 같은 값을 본다. 종목이 아니라 묶음을 고르는 것이라 새 스캔이 나오면 저절로 따라간다.
 import { Refuse } from "./refuse.js";
 
+// eve 는 묶음이 아니라 MY 저녁 알림 (src/evening.js)
 // 처음 상태. flow 의 이름은 가격 파일의 flow.state 와 짝이다 (sources/flow.js)
-const FIRST = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false };
+const FIRST = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false, eve: true };
 
 export async function groups(env) {
   const { results } = await env.DB.prepare("SELECT name, val FROM switches").all();
