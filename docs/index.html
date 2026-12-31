@@ -680,6 +680,28 @@ details.gstk:first-child{border-top:0}
 .iw.nb{margin:0 0 14px;padding:5px 16px}
 .nb+.wbox{margin-top:0}.nb+.wbox>h2:first-child{margin-top:0}
 .nl{grid-column:1/-1}
+
+/* 색 규칙 (12/31 사용자 확정): 색 하나에 뜻 하나.
+   빨강·파랑 = 오름·내림, 산 것·판 것 / 분홍·초록·주황 = 외국인·기관·개인 (점과 그래프만) / 주황 = 조심하라는 말에만 (방어는 꽉 채움, 주의는 글씨) / 초록 = 좋음·들어가도 됨·켜짐, 주황 = 조심. 누르는 것 = 먹색.
+   흐름 단계 = 돌파 보라 · 뚫기 직전 청록 · 지지 초록 / 픽 = 노랑 바탕 / 켜진 스위치 = 초록 */
+:root{--s-bo:#7A4BE0;--s-near:#07859B;--s-hold:#1F7A43;--pick:#FFD54A}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--s-bo:#B296FF;--s-near:#45C4D8;--s-hold:#5CC587}}:root[data-theme=dark]{--s-bo:#B296FF;--s-near:#45C4D8;--s-hold:#5CC587}
+:root,:root[data-theme=dark],:root:not([data-theme=light]){--accent:var(--ink);--r-atk:var(--s-hold);--r-atk-wash:color-mix(in srgb,var(--s-hold) 14%,transparent);--r-cau:var(--warn);--r-cau-wash:color-mix(in srgb,var(--warn) 14%,transparent);--r-def:var(--warn);--r-def-wash:color-mix(in srgb,var(--warn) 14%,transparent)}
+.rgb .s-공격{color:var(--s-hold)}.rgb .s-주의{color:var(--warn)}.rgb b.s-방어{justify-self:start;width:fit-content;background:var(--warn);color:var(--surface);border-radius:8px;padding:0 8px;margin-left:-1px}
+.gg.s-공격{--g:var(--s-hold)}.gg.s-주의,.gg.s-방어{--g:var(--warn)}.gg[class*=s-] u{background:color-mix(in srgb,var(--g,var(--faint)) 26%,transparent)}.gg[class*=s-] u.on{background:var(--g,var(--faint))}
+.st-공격{background:color-mix(in srgb,var(--s-hold) 14%,transparent)!important;color:var(--s-hold)!important}.st-주의{background:color-mix(in srgb,var(--warn) 14%,transparent)!important;color:var(--warn)!important}.st-방어{background:var(--warn)!important;color:var(--surface)!important}
+.b-약화{background:var(--warn);color:var(--surface)}.b-중립{background:var(--wash);color:var(--mute)}.h-중립,.rsn li.lv-c::before{background:color-mix(in srgb,var(--warn) 45%,transparent)}.mk.n{color:var(--faint)}
+.size.zero{color:var(--warn)}
+/* 상태 이름표: 색 대신 진하기. 제일 볼 것 = 먹색 바탕, 그다음 = 옅은 바탕 */
+.er .c-p,.wn.p{background:var(--pick)!important;color:#191F28!important}
+.kd.k-돌파{background:color-mix(in srgb,var(--s-bo) 14%,transparent)!important;color:var(--s-bo)!important}.kd.k-눌림{background:color-mix(in srgb,var(--s-hold) 14%,transparent)!important;color:var(--s-hold)!important}
+.tier.t-주도{background:var(--r-atk-wash)!important;color:var(--r-atk)!important}.er .c-f{background:color-mix(in srgb,var(--s-near) 14%,transparent)!important;color:var(--s-near)!important}.er .c-w{background:var(--r-atk-wash)!important;color:var(--r-atk)!important}
+.tier.t-약세,.dif.dng,.dif.upg,.er q.e{background:color-mix(in srgb,var(--ink) 9%,transparent)!important;color:var(--ink)!important}
+.w-up{--wc:var(--s-bo)!important}.w-dn{--wc:var(--s-near)!important}.w-ok{--wc:var(--s-hold)!important}.wn.s-up,.hs.s-up{color:var(--s-bo)!important}.wn.s-dn,.hs.s-dn{color:var(--s-near)!important}.wn.s-ok,.hs.s-ok{color:var(--s-hold)!important}
+.wk .k2{background:color-mix(in srgb,var(--s-hold) 25%,transparent)}.sw[aria-checked=true] i,.gsw[aria-checked=true]::before{background:var(--s-hold)!important}
+.tag.t-tr{background:none!important;color:var(--s-hold)!important}
+.cg u{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}.cg u.m,.cg [aria-pressed=true] u,.cg [aria-pressed=true] u.m,.clg i{background:var(--pick);color:#191F28}.cg s:not(.l),.clg b:not(.l),.er q.e{color:var(--s-bo)!important}
+.lnk,.more>summary,.k1d>summary,details.more>summary{color:var(--ink)!important}.lnk{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint)}
 </style>
 </head>
 <body>
@@ -825,7 +847,7 @@ function regimeSheet(m){const x=R.regime[m];if(!x)return;rgm=m;
   const pos=(a,b,lab,extra)=>{if(b==null)return'';const up=a>b;return `<div class="rl"><span>${lab}</span><b><em class="${up?'lv-g':'lv-r'}">${up?'위':'아래'} ${pct((a/b-1)*100,1)}</em><br><small>${f(b,2)}${extra||''}</small></b></div>`};
   const dn=x.distribution_days.length,dl=dn>=6?'r':dn>=3?'c':'g';
   const br=x.breadth_pct,bl=br==null?'c':br<25?'r':br<50?'c':'g';
-  const col={공격:'r-atk',주의:'r-cau',방어:'r-def'}[x.state]||'ink';
+  const col={공격:'s-hold',주의:'warn',방어:'warn'}[x.state]||'ink';
   sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${MK[m]} <span style="color:var(--${col})">${x.state}</span></div><div class="sub">${fl?`${md(LF.date)} ${LF.at} 기준`:`${md(R.date)} 장 마감 기준`}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
    ${lv?`<div class="lfs"><div class="seg small" role="tablist" aria-label="보기">${[['flow','오늘 수급'],['why','국면 이유']].map(([k,t])=>`<button type="button" role="tab" data-rgt="${k}" aria-selected="${k===rgt}">${t}</button>`).join('')}</div>${fl?lfView(m):''}</div>`:''}
    <div class="rgsh"${fl?' hidden':''}><p class="rsum rbox" style="--c:var(--${col})">${x.below200&&x.size>0?'하락장이라 현금 비중을 늘려요':STATE[x.state]||''} · 신규 비중 ${f(x.size*100)}%</p>
@@ -1004,7 +1026,7 @@ function wCandle(code,X,BX){const x=X||[...(R.wide||[]),...(R.strong||[]),...(R.
   const W=180,H=84,w=W/Math.max(B.length,X?20:0),hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--r-atk)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${B.length}거래일 일봉">${x.sup?`<rect x="0" width="${W}" y="${Y(x.sup*1.015)}" height="${Math.max(3,Y(x.sup*.985)-Y(x.sup*1.015)).toFixed(1)}" fill="var(--s-hold)" opacity=".22"/>`:''}<path d="M0 ${Y(x.top)}H${W}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3"/>${['up','dn'].map(k=>`<path d="${d[k][0]}" stroke="var(--${k})" stroke-width=".7" fill="none"/><path d="${d[k][1]}" fill="var(--${k})"/>`).join('')}</svg>`}
 /* 흐름 정렬: 상태 묶음은 그대로 두고 묶음 안에서만. 값이 없으면 맨 아래. 업종은 가나다순(순위 아님) */
 const WO={value:'거래대금 순',mcap:'시총 큰 순',chg:'많이 오른 순',top:'뚫을 자리 가까운 순',sup:'지지 가까운 순',group:'업종 가나다순',fx:'외인 상위순'};
 let wOrd=(()=>{try{return WO[localStorage.getItem('wOrd')]?localStorage.getItem('wOrd'):'value'}catch(e){return'value'}})();
