@@ -560,6 +560,23 @@ h1{font-size:21px}
 .rgsh .rl span{color:var(--mute);flex:none}.rgsh .rl b{font-weight:600;text-align:right}
 .rgsh ul{margin:0;padding:0 0 0 18px;color:var(--ink)}.rgsh li{margin:4px 0;font-size:14.5px}
 .rgsh .hlth{margin-top:14px}
+/* 코스피·코스닥 창의 오늘 수급 */
+.lfs .seg.small{margin:12px 0 0;max-width:none}.lfs{--w-p:#E9792B;--w-f:#2F6FE4;--w-o:#12A37F}
+.lfs h3{font-size:15px;margin:20px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}.lfs h3 small{font-weight:500;color:var(--faint);font-size:12.5px}
+.lfb{background:var(--wash);border-radius:14px;padding:12px 12px 10px}
+.lfg{display:grid;grid-template-columns:minmax(66px,1fr) repeat(3,minmax(0,1.15fr));gap:4px 6px;align-items:baseline;text-align:right;font-variant-numeric:tabular-nums}
+.lfg>:nth-child(4n+1){text-align:left;color:var(--mute);font-size:13px;font-weight:500;white-space:nowrap}
+.lfg i{font-style:normal;font-size:13px;color:var(--mute);font-weight:600}.lfg i::before{content:"";display:inline-block;width:10px;height:3px;border-radius:2px;background:var(--k);margin-right:5px;vertical-align:4px}
+.lfg b{white-space:nowrap;font-size:clamp(14px,4.6vw,18px);font-weight:700;letter-spacing:-.03em}.lfg b.s{font-size:14px;font-weight:600}
+.lfc{position:relative;margin:10px 0 0;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.lfc svg{display:block;width:100%;height:132px;overflow:visible}.lfc path{fill:none;vector-effect:non-scaling-stroke}
+.lfc .ix{fill:color-mix(in srgb,var(--ink) 7%,transparent);stroke:none}.lfc .il{stroke:var(--faint);stroke-width:1.2;opacity:.6}.lfc .z{stroke:var(--faint);stroke-dasharray:3 3;opacity:.6}.lfc .w{stroke:var(--k);stroke-width:2;stroke-linejoin:round}
+.lfc u{position:absolute;top:0;height:132px;width:1px;background:var(--ink);opacity:.45;pointer-events:none}
+.lfx{position:relative;height:18px;font-size:11.5px;color:var(--faint);margin-top:4px}.lfx span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.lfx span:first-child{transform:none}.lfx span:last-child{transform:translateX(-100%)}
+.lft{margin-top:8px;padding-top:10px;border-top:1px solid var(--rule);gap:9px 6px}.lft small{display:block;font-size:12px;font-weight:500;color:var(--faint)}
+.lfm{display:grid;grid-template-columns:auto 1fr auto;gap:10px 10px;align-items:center;font-size:14px}.lfm span:nth-child(3n){font-size:13px;color:var(--mute);text-align:right}.lfm em{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}.lfm em::after{content:"";position:absolute;left:50%;top:-3px;height:14px;width:1px;background:var(--faint)}.lfm em i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--k)}
+.lfh{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin:0 0 8px}
+.lfs .lead{margin:14px 2px 0;font-size:12.5px}
 .rgsh em{font-style:normal;font-weight:700}.rgsh small{font-weight:400;color:var(--faint);font-size:13px}
 .lv-g{color:var(--r-atk)}.lv-c{color:var(--r-cau)}.lv-r{color:var(--r-def)}
 .rgsh .rl .b{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:5px;vertical-align:1px}
@@ -759,13 +776,45 @@ function regimeHero(){const k=R.regime.KOSPI,q=R.regime.KOSDAQ;if(!k&&!q)return'
 const LV={g:['양호','b-양호'],c:['주의','b-중립'],r:['위험','b-약화']};
 const lvb=l=>`<span class="b ${LV[l][1]}">${LV[l][0]}</span>`;
 const rsnLv=s=>/아래|하락|분포일|×0|약화|이탈/.test(s)?'r':/회복|위로|돌파|상승|팔로스루|위 종목/.test(s)?'g':'c';
-function regimeSheet(m){const x=R.regime[m];if(!x)return;
+/* 코스피·코스닥 창의 오늘 수급: live/flow.json (장중 5분마다 모은 '지금까지 순매수' 억원, 덮어씀). 보여 주기만 하고 고르는 데는 안 씀
+   {date, at, t:[시각], m:{KOSPI:{ix:[지수], pre:어제 종가, spot:{p,f,o}, fut:[[이름,{p,f,o}]]}}}  p 개인 · f 외국인 · o 기관. 자료가 없으면 예전처럼 국면만 */
+let LF,rgm='',rgt='flow',lff=0;
+const LFW=[['p','개인'],['f','외국인'],['o','기관']],lfV=v=>v==null?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v));
+const lfLoad=()=>LF!==undefined?Promise.resolve():(LF=null,j('live/flow.json').then(x=>{LF=x&&x.m&&x.t.length>1?x:false}).catch(()=>{LF=false}));
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
+/* 가로는 시각 그대로 9:00~끝, 지수는 자기 폭으로, 세 주체는 0을 낀 같은 폭으로 */
+function lfChart(W,ix,end){const T=LF.t.map(mins),a=540,X=i=>((T[i]-a)/(end-a)*100).toFixed(2),A=LFW.flatMap(([k])=>W[k]).concat(0),lo=Math.min(...A),hi=Math.max(...A),Y=v=>(96-(v-lo)/((hi-lo)||1)*92).toFixed(2),l1=Math.min(...ix),h1=Math.max(...ix),Z=v=>(92-(v-l1)/((h1-l1)||1)*80).toFixed(2),P=(v,y)=>v.map((q,i)=>`${i?'L':'M'}${X(i)} ${y(q)}`).join('');
+  return `<div class="lfc" data-end="${end}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ix" d="${P(ix,Z)}L${X(T.length-1)} 100L${X(0)} 100Z"/><path class="il" d="${P(ix,Z)}"/><path class="z" d="M0 ${Y(0)}H100"/>${LFW.map(([k])=>`<path class="w" style="--k:var(--w-${k})" d="${P(W[k],Y)}"/>`).join('')}</svg><u hidden></u></div>
+  <div class="lfx" aria-hidden="true">${[540,630,720,810,end].map(m=>`<span style="left:${(m-a)/(end-a)*100}%">${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</span>`).join('')}</div>`}
+const lfHead=(W,id)=>`<div class="lfg" data-lf="${id}"><span>억원</span>${LFW.map(([k,n])=>`<i style="--k:var(--w-${k})">${n}</i>`).join('')}<span class="lfn">순매수</span>${LFW.map(([k])=>{const v=W[k].at(-1);return `<b class="${updn(v)}">${lfV(v)}</b>`}).join('')}`;
+/* 15분마다 지수와 같은 쪽으로 움직였나: 15분 변화끼리의 상관 (-1~1). 여덟 번은 있어야 말함 */
+function lfCor(v,ix){const a=[],b=[];for(let i=3;i<v.length;i+=3){a.push(v[i]-v[i-3]);b.push(ix[i]-ix[i-3])}const n=a.length;if(n<8)return null;const m=q=>q.reduce((x,y)=>x+y,0)/n,p=m(a),q=m(b);let s=0,x=0,y=0;a.forEach((z,i)=>{s+=(z-p)*(b[i]-q);x+=(z-p)**2;y+=(b[i]-q)**2});return x&&y?s/Math.sqrt(x*y):null}
+const lfWord=r=>{const a=Math.abs(r);return a<.2?'무관':(a<.5?'약한 ':'')+(r>0?'정비례':'반비례')};
+function lfView(m){const D=LF.m[m],W=D.spot,n=LF.t.length-1,at=t=>LF.t.findLastIndex(x=>x<=t);lff=Math.min(lff,D.fut.length-1);
+  const mk=[['10시까지','10:00'],['12시까지','12:00'],['15:30까지','15:30']].filter(x=>LF.t[n]>=x[1]).map(x=>[x[0],at(x[1])]);if(!mk.length||mk.at(-1)[1]<n)mk.push(['지금까지',n]);
+  const r30=LFW.map(([k])=>W[k][n]-W[k][Math.max(0,n-6)]),F=D.fut[lff];
+  const C=[...LFW.map(([k,t])=>[k,t,W[k]]),...D.fut.map(([t,w])=>['f','외국인 '+t.replace(' 전체',''),w.f])].map(([k,t,v])=>[k,t,lfCor(v,D.ix)]).filter(x=>x[2]!=null);
+  return `<h3>투자자별 순매수 <small>회색은 지수 ${f(D.ix[n],2)} <span class="${updn(D.ix[n]-D.pre)}">${pct((D.ix[n]/D.pre-1)*100,1)}</span></small></h3><div class="lfb">${lfHead(W,'s')}<span>최근 30분</span>${r30.map(v=>`<b class="s ${updn(v)}">${lfV(v)}</b>`).join('')}</div>${lfChart(W,D.ix,930)}
+  <div class="lfg lft">${mk.map(([t,i],q)=>`<span>${t}</span>${LFW.map(([k])=>{const v=W[k][i],d=q?v-W[k][mk[q-1][1]]:null;return `<b class="s ${updn(v)}">${lfV(v)}${d==null?'':`<small>${d>0?'▲':d<0?'▼':''}${f(Math.abs(d))}</small>`}</b>`}).join('')}`).join('')}</div></div>
+  ${F?`<h3>선물 수급</h3>${D.fut.length>1?`<div class="seg small" style="margin:0 0 8px" role="tablist" aria-label="선물">${D.fut.map((x,i)=>`<button type="button" role="tab" data-lff="${i}" aria-selected="${i===lff}">${x[0]}</button>`).join('')}</div>`:''}<div class="lfb">${lfHead(F[1],'u')}</div>${lfChart(F[1],D.ix,930)}</div>`:''}
+  ${C.length?`<h3>오늘 ${MK[m]}와 같이 움직였나 <small>15분마다 비교</small></h3><div class="lfb"><div class="lfh"><span>← 반대로</span><span>같이 →</span></div><div class="lfm">${C.map(([k,t,r])=>`<span>${t}</span><em><i style="--k:var(--w-${k});${r>0?'left':'right'}:50%;width:${(Math.abs(r)*50).toFixed(1)}%"></i></em><span>${lfWord(r)}</span>`).join('')}</div></div>`:''}
+  <p class="lead">한국거래소 기준 장중 잠정치라 저녁 확정치와 조금 달라요. 그래프를 누르고 움직이면 그 시각 값이 보여요. 참고용이고 오늘 픽·흐름에는 쓰지 않아요.</p>`}
+/* 그래프를 누르고 움직이면 위 숫자가 그 시각 값으로 바뀜 */
+function lfBind(m){document.querySelectorAll('#dsh [data-lff]').forEach(b=>b.onclick=()=>{const y=$('#dsh').scrollTop;lff=+b.dataset.lff;regimeSheet(m);$('#dsh').scrollTop=y});
+  document.querySelectorAll('#dsh .lfc').forEach(c=>{const h=c.parentElement.querySelector('[data-lf]'),W=h.dataset.lf==='s'?LF.m[m].spot:LF.m[m].fut[lff][1],u=c.querySelector('u'),B=[...h.querySelectorAll('b')].slice(0,3),L=h.querySelector('.lfn'),T=LF.t.map(mins),n=T.length-1;
+  const put=i=>{B.forEach((b,q)=>{const v=W[LFW[q][0]][i];b.textContent=lfV(v);b.className=updn(v)})};
+  const mv=e=>{const r=c.getBoundingClientRect(),t=540+(e.clientX-r.left)/r.width*(c.dataset.end-540);let i=T.findLastIndex(x=>x<=t+2.5);i=Math.max(0,Math.min(n,i));put(i);L.textContent=LF.t[i];u.hidden=false;u.style.left=(T[i]-540)/(c.dataset.end-540)*100+'%'};
+  const off=()=>{put(n);L.textContent='순매수';u.hidden=true};c.onpointerdown=mv;c.onpointermove=mv;c.onpointerup=c.onpointerleave=c.onpointercancel=off})}
+function regimeSheet(m){const x=R.regime[m];if(!x)return;rgm=m;
+  if(LF===undefined)lfLoad().then(()=>{if(LF&&DOPEN==='rg'&&rgm===m&&!$('#dsh').hidden)regimeSheet(m)});
+  const lv=LF&&LF.m[m]&&CUR===DATES[0],fl=lv&&rgt==='flow';
   const pos=(a,b,lab,extra)=>{if(b==null)return'';const up=a>b;return `<div class="rl"><span>${lab}</span><b><em class="${up?'lv-g':'lv-r'}">${up?'위':'아래'} ${pct((a/b-1)*100,1)}</em><br><small>${f(b,2)}${extra||''}</small></b></div>`};
   const dn=x.distribution_days.length,dl=dn>=6?'r':dn>=3?'c':'g';
   const br=x.breadth_pct,bl=br==null?'c':br<25?'r':br<50?'c':'g';
   const col={공격:'r-atk',주의:'r-cau',방어:'r-def'}[x.state]||'ink';
-  sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${MK[m]} <span style="color:var(--${col})">${x.state}</span></div><div class="sub">${md(R.date)} 장 마감 기준</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
-   <div class="rgsh"><p class="rsum rbox" style="--c:var(--${col})">${x.below200&&x.size>0?'하락장이라 현금 비중을 늘려요':STATE[x.state]||''} · 신규 비중 ${f(x.size*100)}%</p>
+  sheetOpen(`<div class="dh"><div><div class="name" id="dsht">${MK[m]} <span style="color:var(--${col})">${x.state}</span></div><div class="sub">${fl?`${md(LF.date)} ${LF.at} 기준`:`${md(R.date)} 장 마감 기준`}</div></div><div></div><button type="button" class="x" data-x aria-label="닫기">×</button></div>
+   ${lv?`<div class="lfs"><div class="seg small" role="tablist" aria-label="보기">${[['flow','오늘 수급'],['why','국면 이유']].map(([k,t])=>`<button type="button" role="tab" data-rgt="${k}" aria-selected="${k===rgt}">${t}</button>`).join('')}</div>${fl?lfView(m):''}</div>`:''}
+   <div class="rgsh"${fl?' hidden':''}><p class="rsum rbox" style="--c:var(--${col})">${x.below200&&x.size>0?'하락장이라 현금 비중을 늘려요':STATE[x.state]||''} · 신규 비중 ${f(x.size*100)}%</p>
    <h3>이렇게 판정한 이유</h3><ul class="rsn">${(x.reasons||[]).map(r=>`<li class="lv-${rsnLv(r)}">${esc(r)}</li>`).join('')}</ul>
    <h3>지수 위치 <span class="h3s">지수 ${f(x.close,2)}</span></h3>
    ${pos(x.close,x.ma20,'20일선')}
@@ -775,7 +824,8 @@ function regimeSheet(m){const x=R.regime[m];if(!x)return;
    <div class="rl"><span>분포일 ${lvb(dl)}</span><b><em class="lv-${dl}">${dn}일</em> <small>/ 25일 · 6일 이상 위험</small>${dn?`<br><small>${x.distribution_days.map(md).join(', ')}</small>`:''}</b></div>
    <div class="rl"><span>팔로스루데이 ${lvb(x.ftd?'g':'c')}</span><b>${x.ftd?`<em class="lv-g">${md(x.ftd)}</em>`:'<em class="lv-c">없음</em>'}</b></div>
    <div class="rl"><span>50일선 위 종목 ${lvb(bl)}</span><b><em class="lv-${bl}">${f(br,1)}%</em><br><small>50% 이상 양호 · 25% 미만 위험</small></b></div>
-   ${health((R.health||{})[m]).replace('<details class="hlth">','<details class="hlth" open>')}</div>`)}
+   ${health((R.health||{})[m]).replace('<details class="hlth">','<details class="hlth" open>')}</div>`);
+  document.querySelectorAll('#dsh [data-rgt]').forEach(b=>b.onclick=()=>{rgt=b.dataset.rgt;regimeSheet(m)});if(fl)lfBind(m)}
 
 /* ---------- 근거에서 핵심만 뽑기 ---------- */
 const sec=(p,prefix)=>(p.evidence?.sections||[]).find(s=>s.title.startsWith(prefix));
