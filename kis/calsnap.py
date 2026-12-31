@@ -5,6 +5,7 @@ python -m kis.calsnap --out site
     {date, hol:[휴장일], n:{코드:이름}, ev:[[날짜, 코드, 종류, 설명, 비율]], earn:{코드:[날짜, 상태, 지난 발표일]}, done:{코드:[날짜, 접수번호]}}
     ipo:[[청약 시작, 끝, 이름, 코드, 공모가(정해지기 전엔 희망가 아래), 희망가 위, 확정이면 1, 증권사, 상장일, DART 접수번호]]
     상태: 1 회사가 알린 날 · 0 작년 발표일로 본 예상 · 2 예상일이 지났는데 아직
+    mac:[[날짜, 시각, 짧은 이름, 이름, 나온 값, 예상, 지난번]] 지난 여섯 달부터 석 달 뒤까지 (kis/macro.py)
   cal/past.json    지난 여섯 달. {from, hol, n, ev:[위와 같음], rel:[[실적이 나온 날, 코드, 접수번호]]}
   cal/state.json   쌓아 두는 것 (앞으로 끝날 보호예수, 종목별 지난 발표일, 예고). 처음엔 kis/cal_seed.json 에서 시작
 공모주는 앞날은 DART 증권신고서, 지난 것은 한투 (한투는 청약이 닥쳐야 올라온다).
@@ -28,6 +29,7 @@ from pathlib import Path
 import requests
 
 from .client import KisClient, KisError
+from .macro import macro
 
 SEED = Path(__file__).with_name("cal_seed.json")
 AHEAD = 100            # 앞으로 며칠까지 달력에
@@ -514,6 +516,12 @@ def run(out: Path, day: str, c, dart) -> str:
         except Exception as e:  # noqa: BLE001
             note.append(f"공모주(DART) {type(e).__name__}")
     offer = ipo_all(offer, st, t)
+    m = t.year * 12 + t.month - 1 - BACK
+    try:
+        mac = macro(dt.date(m // 12, m % 12 + 1, 1), t + dt.timedelta(100), hol)
+    except Exception as e:  # noqa: BLE001
+        note.append(f"매크로 {type(e).__name__}")
+        mac = old.get("mac", [])
     ev = sorted(ev + dep_events(st, t, names))
     earn, done = {}, {}
     for code in names:
@@ -526,9 +534,9 @@ def run(out: Path, day: str, c, dart) -> str:
     J = lambda p, x: p.write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")))  # noqa: E731
     J(d / "state.json", st)
     J(d / "past.json", past(st, t, names, load(d / "past.json", {}), old, hol))
-    J(d / "latest.json", {"date": day, "hol": hol, "n": {x: names[x] for x in sorted({e[1] for e in ev} | earn.keys() | done.keys())}, "ev": ev, "earn": earn, "done": done, "ipo": offer})
+    J(d / "latest.json", {"date": day, "hol": hol, "n": {x: names[x] for x in sorted({e[1] for e in ev} | earn.keys() | done.keys())}, "ev": ev, "earn": earn, "done": done, "ipo": offer, "mac": mac})
     return (f"[calsnap] {day} 일정 {len(ev)}건 {dict(Counter(e[2] for e in ev))} · 실적 확정 {sum(v[1] == 1 for v in earn.values())} 예상 {sum(v[1] == 0 for v in earn.values())}"
-            f" 최근 발표 {len(done)} · 공모주 {len(offer)} (앞으로 {sum(x[1] >= day for x in offer)}) · 우리 종목 일정 {sum(e[1] in mine for e in ev)} · 조회 {getattr(c, 'calls', '-')}" + (" · 못 받음: " + ", ".join(note) if note else ""))
+            f" 최근 발표 {len(done)} · 공모주 {len(offer)} (앞으로 {sum(x[1] >= day for x in offer)}) · 매크로 {len(mac)} · 우리 종목 일정 {sum(e[1] in mine for e in ev)} · 조회 {getattr(c, 'calls', '-')}" + (" · 못 받음: " + ", ".join(note) if note else ""))
 
 
 def main(argv=None) -> int:

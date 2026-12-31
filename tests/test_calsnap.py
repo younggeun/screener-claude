@@ -7,6 +7,13 @@ import pytest
 from kis import calsnap as S
 
 DAY = dt.date(2026, 12, 28)
+
+
+@pytest.fixture(autouse=True)
+def no_net(monkeypatch):
+    monkeypatch.setattr(S, "macro", lambda *a: [["2027-01-14", "", "만기", "옵션 만기", "", "", ""]])
+
+
 D = dt.date.fromisoformat
 
 
@@ -203,3 +210,15 @@ def test_telegram_next_trading_day():
            "earn": {"B": ["2027-01-04", 1, ""], "A": ["2026-12-31", 2, "x"]}}
     assert brief.cal_lines(rep, cal) == ["", "<b>📅 1/4 일정 2</b>", "가&amp;나 · 보호예수 끝", "비 · 실적 발표"]     # 휴장·주말 지나 다음 거래일까지
     assert brief.cal_lines(rep, None) == [] == brief.cal_lines(rep, {**cal, "date": "2026-12-29"}) and "1/4 일정" in brief.telegram_text(rep, None, cal=cal)
+
+
+def test_macro_failure_keeps_old(tmp_path, monkeypatch):
+    site(tmp_path)
+    get = lambda: json.loads((tmp_path / "cal/latest.json").read_text())["mac"]  # noqa: E731
+    S.run(tmp_path, "2026-12-28", C(), Dart())
+    assert get()[0][2] == "만기"
+
+    def bad(*a):
+        raise ValueError("x")
+    monkeypatch.setattr(S, "macro", bad)
+    assert "매크로 ValueError" in S.run(tmp_path, "2026-12-28", C(), Dart()) and get()[0][2] == "만기"
