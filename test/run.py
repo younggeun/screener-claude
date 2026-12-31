@@ -13,3 +13,7 @@ cal["mac"] = macro(dt.date(2026, 6, 1), dt.date(2027, 4, 9), cal["hol"])
 print("## mac", len(cal["mac"]), json.dumps([x for x in cal["mac"] if x[0] > "2026-12-20"], ensure_ascii=False))
 json.dump(cal, open(P / "cal/latest.json", "w"), ensure_ascii=False)
 print("## 준비", len(glob.glob("site/**", recursive=True)), json.load(open("site/live/flow.json"))["at"])
+import urllib.request                                   # 실제 사이트에 배포한 것이 먹었는지 한 번
+for p in ("/", "/vendor/pretendard/pretendardvariable-dynamic-subset.css", "/vendor/d3-7.9.0.min.js", "/dates.json"):
+    r = urllib.request.urlopen(urllib.request.Request("https://screener-claude.pages.dev" + p, headers={"User-Agent": "Mozilla/5.0"}), timeout=20)
+    b = r.read().decode("utf-8", "ignore"); print("## 실제", p, r.status, r.headers.get("cache-control"), "NumberFormat" in b if p == "/" else "")
