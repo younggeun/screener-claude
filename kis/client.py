@@ -40,6 +40,8 @@ ALLOWED_GET = {
     "/uapi/domestic-stock/v1/quotations/investor-trade-by-stock-daily": "FHPTJ04160001",
     "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice": "FHKUP03500100",
     "/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market": "FHPTJ04040000",
+    "/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market": "FHPTJ04030000",
+    "/uapi/domestic-stock/v1/quotations/inquire-time-indexchartprice": "FHKUP03500200",
     "/uapi/domestic-stock/v1/quotations/mktfunds": "FHKST649100C0",
     "/uapi/domestic-stock/v1/quotations/program-trade-by-stock-daily": "FHPPG04650200",
     "/uapi/domestic-stock/v1/quotations/foreign-institution-total": "FHPTJ04400000",
@@ -368,6 +370,19 @@ class KisClient:
         return _frame(j.get("output") or [], "stck_bsop_date", {
             f"{k}_amt": f"{v}_ntby_tr_pbmn" for k, v in {"foreign": "frgn", "inst": "orgn", "pension": "fund", "invtrust": "ivtr",
                                                          "securities": "scrt", "indiv": "prsn"}.items()}, drop_zero_volume=False)
+
+    def market_investor_now(self, market: str, part: str) -> dict:
+        """시장 전체의 지금까지 투자자별 매매 (한 줄, 지난 시각은 안 줌). 현물 KSP/0001 · KSQ/1001, 선물 K2I/F001 · 999/S001 · KQI/F002. 금액은 백만원."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-investor-time-by-market", {"FID_INPUT_ISCD": market, "FID_INPUT_ISCD_2": part})
+        return (j.get("output") or [{}])[0]
+
+    def index_now(self, index: str = "KOSPI") -> dict:
+        """지수 현재값과 전일 종가. day 는 마지막 분봉의 날짜 (쉬는 날이면 앞 장날)."""
+        j, _ = self.get("/uapi/domestic-stock/v1/quotations/inquire-time-indexchartprice", {
+            "FID_COND_MRKT_DIV_CODE": "U", "FID_ETC_CLS_CODE": "0", "FID_INPUT_ISCD": INDEX_CODE[index],
+            "FID_INPUT_HOUR_1": "60", "FID_PW_DATA_INCU_YN": "Y"})
+        o, d = j["output1"], max(b["stck_bsop_date"] for b in j["output2"])
+        return {"day": f"{d[:4]}-{d[4:6]}-{d[6:]}", "close": float(o["bstp_nmix_prpr"]), "prev_close": float(o["prdy_nmix"])}
 
     def market_funds(self, day: dt.date) -> dict:
         """고객 예탁금·신용 잔고 최근 100일 {이름: {날짜: 조원}}. 하루쯤 늦게 나온다."""

@@ -22,6 +22,7 @@ must("등록 표시", (await call("GET", "/v1/devices", null, a)).body.devices.s
 must("가격 감시 기록", (await call("GET", "/v1/watch", null, a)).body.day === null);
 must("묶음 켜기", (await call("PUT", "/v1/groups", { hold: true }, a)).body.groups.hold === true);
 must("알림 끄기", (await call("DELETE", "/v1/push", null, a)).status === 200 && (await call("POST", "/v1/push/test", { wait: 0 }, a)).status === 409);
+must("시장 수급은 연동 없이, 아직 비어 있음", (await call("GET", "/v1/market")).body.date === null);
 const devs = (await call("GET", "/v1/devices", null, a)).body.devices;
 must("기기 목록", devs.length === 2);
 must("끊기", (await call("DELETE", "/v1/devices/" + b.split(".")[0], null, a)).status === 200 && (await call("GET", "/v1/devices", null, b)).status === 401);

@@ -9,7 +9,9 @@ python -m kis_mcp.server  → http://0.0.0.0:$PORT/mcp/<MCP_TOKEN>
 from __future__ import annotations
 
 import hmac
+import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import os
 import re
 import threading
@@ -23,6 +25,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 import kis
+from kis import marketnow
 from kis.client import KST, KisError
 
 from . import discord as dc
@@ -853,9 +856,36 @@ async def _upload(scope, receive, send):
     return await _plain(send, status, text)
 
 
+# ---------- 지금까지의 시장 수급 (GET /market) ----------
+# 알림 Worker 가 장중 3분마다 부른다. 사이트에 그대로 보이는 시장 합계뿐이라 비밀값 없이 열어 두고,
+# 대신 평일 9:00~15:59 에만, 아무리 불러도 1분에 한 번만 한투에 묻는다. 실패도 1분 기억한다.
+MARKET_GAP = 60.0
+_market: list = [0.0, None]
+_market_lock = threading.Lock()
+
+
+def _market_now() -> bytes | None:
+    n = datetime.now(KST)
+    if n.weekday() > 4 or not 9 <= n.hour < 16:
+        return None
+    if not _market_lock.acquire(timeout=20):       # 앞 요청이 한투를 오래 기다리는 중
+        return None
+    try:
+        if time.time() - _market[0] >= MARKET_GAP:
+            try:
+                val = json.dumps(marketnow.snap(_client()), ensure_ascii=False).encode()
+            except Exception as e:  # noqa: BLE001
+                print("[시장 수급] 못 받음", type(e).__name__, getattr(e, "msg_cd", ""), flush=True)
+                val = None
+            _market[:] = [time.time(), val]
+        return _market[1]
+    finally:
+        _market_lock.release()
+
+
 # ---------- 접속 비밀값 확인 ----------
 class TokenGate:
-    """/mcp/<token> 또는 Authorization: Bearer <token> 만 통과. 그 밖은 404. /healthz 는 열어 둠."""
+    """/mcp/<token> 또는 Authorization: Bearer <token> 만 통과. 그 밖은 404. /healthz 와 /market 은 열어 둠."""
 
     def __init__(self, app, token: str):
         self.app, self.token = app, token.encode()
@@ -867,6 +897,9 @@ class TokenGate:
         path = scope.get("path", "")
         if path == "/healthz":
             return await _plain(send, 200, b"ok")
+        if path == "/market" and scope.get("method") == "GET":
+            body = await anyio.to_thread.run_sync(_market_now)
+            return await _plain(send, 200 if body else 503, body or b"no data")
         if path.startswith(UPLOAD_PREFIX):   # 1회용 칸 id가 곧 비밀값 (10분, 한 번)
             return await _upload(scope, receive, send)
         ok = False

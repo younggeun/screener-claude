@@ -8,15 +8,18 @@ preview_urls = false
 [triggers]
 # 한국 시각 평일 9:00~15:59 1분마다 (9시~15시 30분만 일한다). 요일은 이름으로: Cloudflare 는 1 이 일요일이다
 # 둘째 줄은 18:50·19:50·20:50: 저녁 스캔이 늦었는지 (src/late.js)
+# 셋째 줄은 장중 3분마다: 시장 수급 모으기 (src/market.js). 무료 크론은 계정에 5개, 이것까지 4개
 crons = [
   "* 0-6 * * MON-FRI",
   "50 9-11 * * MON-FRI",
+  "*/3 0-6 * * MON-FRI",
 ]
 
 [vars]
 # 이 Worker 를 부를 수 있는 사이트. 쉼표로 더한다
 SITES = "https://screener-claude.pages.dev"
 LEVELS = "https://screener-claude.pages.dev/levels/latest.json"
+MARKET = "https://screener-kis-mcp.onrender.com/market"   # 지금까지의 시장 수급 (kis/marketnow.py)
 # 비밀값 ALERT_KEY (새 기기를 연동할 때만 쓰는 열쇠, 20자 이상) 와
 # VAPID_JWK (알림 서명 열쇠, 배포 작업이 처음 한 번 만듦) 는 wrangler secret 으로만
 
