@@ -1,4 +1,4 @@
-"""미리보기(위젯 시안 widget.html, 사이트 전체 색 규칙): 지금 사이트 자료 + 작업 중인 화면 + 가상 수급. 주소는 claude-test.screener-claude.pages.dev (실제 주소 아님)."""
+"""미리보기(위젯 시안 widget.html, 사이트 전체 색 규칙 2): 지금 사이트 자료 + 작업 중인 화면 + 가상 수급. 주소는 claude-test.screener-claude.pages.dev (실제 주소 아님)."""
 import glob, json, pathlib, shutil, subprocess
 subprocess.run("git fetch -q --depth 1 origin gh-pages && mkdir -p site && git archive FETCH_HEAD | tar -x -C site", shell=True, check=True)
 P = pathlib.Path("site"); (P / "live").mkdir(exist_ok=True)
