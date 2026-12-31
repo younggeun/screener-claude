@@ -1,6 +1,10 @@
 """시험: 코스피·코스닥·선물의 '지금까지 투자자별 순매수'와 지수 분봉을 한투가 주는지. 조회만."""
 import datetime as dt, json, pathlib
+import socket, sys
 from kis import client as k
+try: socket.create_connection(("openapi.koreainvestment.com", 9443), 8).close()
+except OSError as e: print("## 한투 접속 안 됨", type(e).__name__); sys.exit(1)
+print("## 한투 접속 됨", flush=True)
 Q = "/uapi/domestic-stock/v1/quotations/"
 k.ALLOWED_GET[Q + "inquire-investor-time-by-market"] = "FHPTJ04030000"
 k.ALLOWED_GET[Q + "inquire-time-indexchartprice"] = "FHKUP03500200"
