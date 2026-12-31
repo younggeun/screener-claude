@@ -700,7 +700,7 @@ details.gstk:first-child{border-top:0}
 .w-up{--wc:var(--s-bo)!important}.w-dn{--wc:var(--s-near)!important}.w-ok{--wc:var(--s-hold)!important}.wn.s-up,.hs.s-up{color:var(--s-bo)!important}.wn.s-dn,.hs.s-dn{color:var(--s-near)!important}.wn.s-ok,.hs.s-ok{color:var(--s-hold)!important}
 .wk .k2{background:color-mix(in srgb,var(--s-hold) 25%,transparent)}.sw[aria-checked=true] i,.gsw[aria-checked=true]::before{background:var(--s-hold)!important}
 .tag.t-tr{background:none!important;color:var(--s-hold)!important}
-.cg u{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}.cg u.m,.cg [aria-pressed=true] u,.cg [aria-pressed=true] u.m,.clg i{background:var(--pick);color:#191F28}.cg s:not(.l),.clg b:not(.l),.er q.e{color:var(--s-bo)!important}
+.cg u{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}.cg u.m,.cg [aria-pressed=true] u,.cg [aria-pressed=true] u.m,.clg i{background:var(--pick);color:#191F28}.cg s:not(.l):not(.g),.clg b:not(.l):not(.g),.er q.e{color:var(--s-bo)!important}.cg s.g,.clg b.g,.er q.g{background:var(--ink)!important;color:var(--surface)!important}.cg s.g.us,.clg b.g.us,.er q.g.us{background:var(--s-near)!important}.er q.gsm.us{background:color-mix(in srgb,var(--s-near) 14%,transparent);color:var(--s-near)}.cg s.g{width:fit-content;padding:0 4px;border-radius:5px;font-size:10.5px;line-height:1.5}.clg b.g{padding:1px 5px;border-radius:5px;font-size:11px}.clg b{white-space:nowrap}.er q.i{background:color-mix(in srgb,var(--s-bo) 14%,transparent);color:var(--s-bo)}.cfs{gap:5px}.cfs button{padding:7px 10px;font-size:13px}
 .lnk,.more>summary,.k1d>summary,details.more>summary{color:var(--ink)!important}.lnk{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint)}
 </style>
 </head>
@@ -1536,7 +1536,7 @@ let CL,CP,cf='all',cday='',cmo=null,cmn=0,cmx=0,cdir=0,cmore={};
 const calLoad=()=>CL!==undefined?Promise.resolve():(CL=null,j('cal/latest.json').then(x=>{CL=x}).catch(()=>{CL=false}));
 /* 지난 여섯 달 (cal/past.json). 달력 탭에서만 받음 */
 const cpLoad=()=>{if(CP===undefined){CP=null;j('cal/past.json').then(x=>{CP=x}).catch(()=>{CP=false}).then(()=>{if(tab==='cal')render()})}};
-const CFK={all:'전체',m:'★ MY',p:'픽',w:'관심',f:'흐름',i:'공모주'},CTG=[['m','★'],['p','픽'],['w','관심'],['f','흐름'],['o','지난 픽']];
+const CFK={all:'전체',m:'★ MY',p:'픽',w:'관심',f:'흐름',g:'매크로',i:'공모주'},CTG=[['m','★'],['p','픽'],['w','관심'],['f','흐름'],['o','지난 픽']];
 /* 그 종목이 어느 목록에 있는지: m MY, p 오늘 픽, w 관심, f 흐름, o 지난 픽 */
 function calIn(){const M={},on=(L,k)=>(L||[]).forEach(x=>{(M[x.code]=M[x.code]||{})[k]=1});on(WL,'m');on(R.picks,'p');on(R.watch,'w');on(R.wide,'f');on((R.past||[]).filter(x=>x.state!=='깨짐'),'o');return M}
 const cIso=t=>new Date(t).toISOString().slice(0,10),cWd=d=>'일월화수목금토'[new Date(d).getUTCDay()];
@@ -1546,34 +1546,40 @@ function calRow(e,I,when){const t=I[e.c]||{};return `<div class="er"><div><b cla
 /* 공모주 한 줄. x: [청약 시작, 끝, 이름, 코드, 공모가(희망가 아래), 희망가 위, 확정 1, 증권사, 상장일, 신고서 번호] */
 const ipP=x=>x[6]?`공모가 ${f(x[4])}원`:x[5]?`희망가 ${f(x[4])}~${f(x[5])}원`:`희망가 ${f(x[4])}원`,ipD=x=>md(x[0])+'~'+(x[0].slice(0,7)===x[1].slice(0,7)?+x[1].slice(8)+'일':md(x[1]));
 function ipRow(e){const x=e.i,l=e.k==='상장';return `<div class="er"><div><b class="name"${x[3]&&x[8]&&x[8]<=CL.date?` data-code="${x[3]}" data-nm="${esc(x[2])}"`:''}>${esc(x[2])}</b><span>${l?md(x[8])+' 상장':ipD(x)+' 청약'}</span><span>${dots(ipP(x),x[9]?`<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${x[9]}" target="_blank" rel="noopener">신고서</a>`:'')}</span><span>${esc(x[7])}</span></div><q class="${l?'':'i'}">${e.k}</q></div>`}
-const calMore=(L,k,I,when)=>{const n=cmore[k]?L.length:8;return `<div class="panel ebx">${L.slice(0,n).map(e=>e.i?ipRow(e):calRow(e,I,when)).join('')}${L.length>n?`<button type="button" class="emo" data-cm="${k}">${L.length-n}건 더 보기</button>`:''}</div>`};
+/* 매크로 한 줄. x: [날짜, 시각, 짧은 이름, 이름] (kis/macro.py). 미국 것도 한국 시각 */
+const gHm=t=>{const h=+t.slice(0,2),m=+t.slice(3);return !h&&!m?'0시 (자정)':`${h<6?'새벽':h<12?'아침':h<18?'낮':'밤'} ${h%12||12}시${m?` ${m}분`:''}`};
+const gUS=x=>x[3].startsWith('미국')?' us':'';   /* 미국은 청록, 한국은 먹색 */
+const gRow=(x,when)=>`<div class="er"><div><b class="name">${esc(x[3])}</b><span>${dots(when?`${md(x[0])} (${cWd(x[0])})`:'',x[1]?gHm(x[1]):'')}</span></div><q class="${x[2]?'g':'gsm'}${gUS(x)}">${x[2]||(gUS(x)?'미국':'한국')}</q></div>`;
+const calMore=(L,k,I,when)=>{const n=cmore[k]?L.length:8;return `<div class="panel ebx">${L.slice(0,n).map(e=>e.g?gRow(e.g,when):e.i?ipRow(e):calRow(e,I,when)).join('')}${L.length>n?`<button type="button" class="emo" data-cm="${k}">${L.length-n}건 더 보기</button>`:''}</div>`};
 function calView(){if(CL===undefined){calLoad().then(()=>{if(tab==='cal')render()})}cpLoad();
   if(!CL)return CL===null?'<div class="skel"></div>':empty('일정 자료가 없어요','평일 저녁 스캔 때 함께 저장해요.');
-  const I=calIn(),mine=c=>!!I[c],hit=c=>cf==='all'||cf!=='i'&&(I[c]||{})[cf],rk=e=>{const t=I[e.c]||{};return t.p?0:t.w?1:t.m?2:t.f?3:t.o?4:5};
+  const I=calIn(),mine=c=>!!I[c],hit=c=>cf==='all'||(I[c]||{})[cf],rk=e=>{const t=I[e.c]||{};return t.p?0:t.w?1:t.m?2:t.f?3:t.o?4:5};
   const P=CP||{ev:[],rel:[],hol:[],n:{}},nm=c=>CL.n[c]||P.n[c]||c,E=[...P.ev.filter(x=>x[0]<CL.date),...CL.ev].filter(x=>hit(x[1])).map(([d,c,k,x,p])=>({d,c,k,x,p,n:nm(c)}));
   const Q=Object.entries(CL.earn).filter(([c,x])=>x[1]<2&&mine(c)&&hit(c)).map(([c,x])=>({d:x[0],c,k:calEarn(x),x:x[1]===1?'회사가 알린 날':cLast(x[2]),p:0,e:1,n:nm(c)}));
   P.rel.forEach(([d,c,no])=>{if(mine(c)&&hit(c))Q.push({d,c,k:'실적 나옴',x:`<a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${no}" target="_blank" rel="noopener">공시 보기</a>`,p:0,e:1,n:nm(c)})});
   const Z=cf==='all'||cf==='i'?(CL.ipo||[]).flatMap(x=>[...new Set([x[0],x[1]])].map(d=>({d,k:'청약',i:x,c:x[3]})).concat(x[8]?[{d:x[8],k:'상장',i:x,c:x[3]}]:[])):[];
   const by={};[...Q,...E].forEach(e=>(by[e.d]=by[e.d]||[]).push(e));Object.values(by).forEach(L=>L.sort((a,b)=>rk(a)-rk(b)||b.p-a.p));Z.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
+  const G=cf==='all'||cf==='g'?(CL.mac||[]).map(g=>({d:g[0],k:'매크로',i:1,g})):[];[...G].reverse().forEach(e=>(by[e.d]=by[e.d]||[]).unshift(e));
   /* 달마다 한 장. 자료가 끝까지 있는 달(앞으로 100일 안)까지만 넘김 */
   const T=Date.parse(CL.date),hol=new Set([...CL.hol,...P.hol]),y0=+CL.date.slice(0,4),m0=+CL.date.slice(5,7)-1,mo=(k,d)=>Date.UTC(y0,m0+k,d);
   let nx=1;while(hol.has(cIso(T+nx*864e5))||'토일'.includes(cWd(cIso(T+nx*864e5))))nx++;nx=cIso(T+nx*864e5);   /* 다음 거래일 */
   const lo=+nx.slice(5,7)-1===m0?0:1;cmx=lo;while(mo(cmx+2,0)<=T+100*864e5)cmx++;
   cmn=CP?(+CP.from.slice(0,4)-y0)*12+ +CP.from.slice(5,7)-1-m0:lo;if(cmo===null||cmo<cmn||cmo>cmx)cmo=lo;
   const M1=mo(cmo,1),ym=cIso(M1).slice(0,7),days=[...Array(new Date(M1).getUTCDay()).fill(''),...Array.from({length:new Date(mo(cmo+1,0)).getUTCDate()},(_,i)=>cIso(M1+i*864e5))];
-  const sel=cday.startsWith(ym)?cday:cmo===lo?cf==='i'?days.find(d=>d>=nx&&by[d])||nx:nx:(cf==='i'?0:days.find(d=>(by[d]||[]).some(e=>!e.i&&mine(e.c))))||days.find(d=>by[d])||ym+'-01';
-  const cell=d=>{if(!d)return '<span></span>';const A=by[d]||[],L=A.filter(e=>!e.i),ev=L.filter(e=>!e.e),q=L.length-ev.length,s=A.filter(e=>e.k==='청약').length,z=A.length-L.length-s,dd=+d.slice(8);return `<button type="button" data-cd="${d}" aria-pressed="${d===sel}" class="${d<CL.date?'o ':''}${hol.has(d)||cWd(d)==='일'?'h':''}" aria-label="${md(d)} 일정 ${ev.length}건, 실적 ${q}건${s?`, 공모주 청약 ${s}건`:''}${z?`, 상장 ${z}건`:''}"><b>${dd}</b>${hol.has(d)?'<i>휴장</i>':''}${ev.length?`<u class="${ev.some(e=>mine(e.c))?'m':''}">${ev.length}</u>`:''}${q?`<s>실적 ${q}</s>`:''}${s?`<s class="i">청약 ${s}</s>`:''}${z?`<s class="l">상장 ${z}</s>`:''}</button>`};
+  const sel=cday.startsWith(ym)?cday:cmo===lo?cf==='i'||cf==='g'?days.find(d=>d>=nx&&by[d])||nx:nx:(cf==='i'||cf==='g'?0:days.find(d=>(by[d]||[]).some(e=>!e.i&&mine(e.c))))||days.find(d=>by[d])||ym+'-01';
+  const cell=d=>{if(!d)return '<span></span>';const A=by[d]||[],L=A.filter(e=>!e.i),ev=L.filter(e=>!e.e),q=L.length-ev.length,s=A.filter(e=>e.k==='청약').length,z=A.filter(e=>e.k==='상장').length,g=A.filter(e=>e.g&&e.g[2]).map(e=>e.g),dd=+d.slice(8);return `<button type="button" data-cd="${d}" aria-pressed="${d===sel}" class="${d<CL.date?'o ':''}${hol.has(d)||cWd(d)==='일'?'h':''}" aria-label="${md(d)} 일정 ${ev.length}건, 실적 ${q}건${s?`, 공모주 청약 ${s}건`:''}${z?`, 상장 ${z}건`:''}${g.length?', '+g.map(x=>x[2]).join(', '):''}"><b>${dd}</b>${hol.has(d)?'<i>휴장</i>':''}${g.map(x=>`<s class="g${gUS(x)}">${x[2]}</s>`).join('')}${ev.length?`<u class="${ev.some(e=>mine(e.c))?'m':''}">${ev.length}</u>`:''}${q?`<s>실적 ${q}</s>`:''}${s?`<s class="i">청약 ${s}</s>`:''}${z?`<s class="l">상장 ${z}</s>`:''}</button>`};
   const ipo=(CL.ipo||[]).filter(x=>x[1]>CL.date||x[8]>CL.date).map(x=>({k:x[1]>CL.date?'청약':'상장',i:x}));
   const L=by[sel]||[],own=E.filter(e=>mine(e.c)&&e.d>CL.date).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:rk(a)-rk(b)),ern=Q.filter(e=>e.d>CL.date).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:rk(a)-rk(b));
-  return `<div class="cfs" role="tablist" aria-label="어느 목록 종목을 볼지">${Object.entries(CFK).filter(([k])=>k!=='i'||CL.ipo).map(([k,t])=>`<button type="button" role="tab" data-cq="${k}" aria-selected="${k===cf}">${t}</button>`).join('')}</div>
+  return `<div class="cfs" role="tablist" aria-label="어느 목록 종목을 볼지">${Object.entries(CFK).filter(([k])=>k==='i'?CL.ipo:k==='g'?CL.mac:1).map(([k,t])=>`<button type="button" role="tab" data-cq="${k}" aria-selected="${k===cf}">${t}</button>`).join('')}</div>
   <div class="cgb"><div class="cmh"><button type="button" data-cn="-1" aria-label="이전 달"${cmo<=cmn?' disabled':''}>‹</button><b>${+ym.slice(0,4)}년 ${+ym.slice(5)}월</b><button type="button" data-cn="1" aria-label="다음 달"${cmo>=cmx?' disabled':''}>›</button></div>
   <div class="cg${cdir?cdir>0?' go-n':' go-p':''}">${[...'일월화수목금토'].map(x=>`<div>${x}</div>`).join('')}${days.map(cell).join('')}</div></div>
-  <p class="clg">${cf==='i'?'<b class="i" style="margin:0">청약</b> 공모주 청약일 <b class="l">상장</b> 처음 거래하는 날':'<i></i>내 목록 종목이 있는 날 <b>실적</b> 내 목록 실적'+(CL.ipo?' <b class="i">청약</b> 공모주':'')}</p>
+  <p class="clg">${cf==='g'?'<b class="g us" style="margin:0">미국</b> <b class="g" style="margin:0 4px 0 2px">한국</b> 크게 흔드는 날. 나머지는 날짜를 눌러요':cf==='i'?'<b class="i" style="margin:0">청약</b> 공모주 청약일 <b class="l">상장</b> 처음 거래하는 날':'<i></i>내 목록 <b>실적</b> 내 목록'+(CL.ipo?' <b class="i">청약</b> 공모주':'')+(CL.mac?' <b class="g us">미국</b> <b class="g" style="margin-left:2px">한국</b> 매크로':'')}</p>
   <h3 class="mt">${md(sel)} (${cWd(sel)}) <small>${L.length}건</small></h3>${L.length?calMore(L,sel,I):`<p class="lead">${hol.has(sel)?'휴장일이에요.':'일정이 없어요.'}</p>`}
+  ${cf==='g'?`<h3 class="mt">앞으로 매크로 <small>${G.filter(e=>e.d>CL.date).length}건</small></h3>${calMore(G.filter(e=>e.d>CL.date),'mac',I,1)}`:''}
   ${cf==='i'&&ipo.length?`<h3 class="mt">앞으로 공모주 <small>${ipo.length}건</small></h3>${calMore(ipo,'ipo',I)}`:''}
   ${own.length?`<h3 class="mt">앞으로 ${cf==='all'?'내 목록':CFK[cf]} 일정 <small>${own.length}건</small></h3>${calMore(own,'own',I,1)}`:''}
   ${ern.length?`<h3 class="mt">앞으로 ${cf==='all'?'내 목록':CFK[cf]} 실적 <small>${ern.length}종목</small></h3>${calMore(ern,'ern',I,1)}`:''}
-  <p class="lead" style="margin-top:14px">${cf==='i'?`증권신고서에 적힌 날짜예요. 심사나 정정으로 미뤄질 수 있어요. 공모가는 청약 며칠 전에 정해져요. ${md(CL.date)} 저녁 기준.</p>`:`내 목록은 MY·픽·관심·흐름·지난 픽이에요. 실적 예상은 1년 전 발표일로 짐작한 날이라, 열에 여덟이 앞뒤 일주일 안이에요. 보호예수 끝은 묶였던 주식을 팔 수 있게 되는 날이에요. ${md(CL.date)} 저녁 기준.</p>`}`}
+  <p class="lead" style="margin-top:14px">${cf==='g'?`미국 발표도 한국 시각이에요. 밤에 나온 것은 다음 날 우리 장에 닿아요. 연준·미국 노동통계국·경제분석국·통계국, 한국은행이 미리 발표한 날짜라 바뀔 수 있어요. ${md(CL.date)} 저녁 기준.</p>`:cf==='i'?`증권신고서에 적힌 날짜예요. 심사나 정정으로 미뤄질 수 있어요. 공모가는 청약 며칠 전에 정해져요. ${md(CL.date)} 저녁 기준.</p>`:`내 목록은 MY·픽·관심·흐름·지난 픽이에요. 실적 예상은 1년 전 발표일로 짐작한 날이라, 열에 여덟이 앞뒤 일주일 안이에요. 보호예수 끝은 묶였던 주식을 팔 수 있게 되는 날이에요. ${md(CL.date)} 저녁 기준.</p>`}`}
 /* 달 넘기기. 끝이면 그대로 */
 function cTurn(n){const k=cmo+n;if(k<cmn||k>cmx)return false;cmo=k;cday='';cdir=n;setTimeout(()=>{cdir=0});return true}
 /* 종목 창: 앞으로의 일정과 실적 */
