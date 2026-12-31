@@ -12,6 +12,7 @@ DAY = dt.date(2026, 12, 28)
 @pytest.fixture(autouse=True)
 def no_net(monkeypatch):
     monkeypatch.setattr(S, "macro", lambda *a: [["2027-01-14", "", "만기", "옵션 만기", "", "", ""]])
+    monkeypatch.setattr(S, "us_earn", lambda *a: [["2027-01-14", "낮", "TSMC", "반도체", 0, "", "5.07"]])
 
 
 D = dt.date.fromisoformat
@@ -214,11 +215,13 @@ def test_telegram_next_trading_day():
 
 def test_macro_failure_keeps_old(tmp_path, monkeypatch):
     site(tmp_path)
-    get = lambda: json.loads((tmp_path / "cal/latest.json").read_text())["mac"]  # noqa: E731
+    get = lambda k="mac": json.loads((tmp_path / "cal/latest.json").read_text())[k]  # noqa: E731
     S.run(tmp_path, "2026-12-28", C(), Dart())
     assert get()[0][2] == "만기"
 
     def bad(*a):
         raise ValueError("x")
     monkeypatch.setattr(S, "macro", bad)
-    assert "매크로 ValueError" in S.run(tmp_path, "2026-12-28", C(), Dart()) and get()[0][2] == "만기"
+    monkeypatch.setattr(S, "us_earn", bad)
+    msg = S.run(tmp_path, "2026-12-28", C(), Dart())
+    assert "매크로 ValueError" in msg and "미국 실적 ValueError" in msg and get()[0][2] == "만기" and get("us")[0][2] == "TSMC"

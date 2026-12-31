@@ -76,3 +76,49 @@ def macro(a: dt.date, b: dt.date, hol, ask=fetch) -> list[list]:
                 got[(d, k)] = [d, "", *PICK[k], "", "", ""]
     rows = [x for x in got.values() if a.isoformat() <= x[0] <= b.isoformat()] + expiry(a, b, set(hol))
     return sorted(rows, key=lambda x: (x[0], x[1], x[3]))
+
+
+# 우리 장의 업종을 흔드는 미국 상장 종목: 이름과 닿는 곳
+US = {"NASDAQ:NVDA": ("엔비디아", "반도체"), "NASDAQ:MU": ("마이크론", "반도체"), "NYSE:TSM": ("TSMC", "반도체"), "NASDAQ:AVGO": ("브로드컴", "반도체"),
+      "NASDAQ:AMD": ("AMD", "반도체"), "NASDAQ:ASML": ("ASML", "반도체 장비"), "NASDAQ:INTC": ("인텔", "반도체"), "NASDAQ:SNDK": ("샌디스크", "반도체"),
+      "NASDAQ:AAPL": ("애플", "스마트폰 부품"), "NASDAQ:MSFT": ("마이크로소프트", "AI 투자"), "NASDAQ:GOOGL": ("구글", "AI 투자"), "NASDAQ:AMZN": ("아마존", "AI 투자"),
+      "NASDAQ:META": ("메타", "AI 투자"), "NYSE:ORCL": ("오라클", "AI 투자"), "NASDAQ:PLTR": ("팔란티어", "AI 소프트웨어"), "NASDAQ:TSLA": ("테슬라", "2차전지·로봇"),
+      "NYSE:LLY": ("일라이릴리", "바이오"), "NYSE:GEV": ("GE버노바", "전력기기")}
+COLS = ["earnings_release_next_date", "earnings_release_next_time", "earnings_release_date", "earnings_per_share_fq", "earnings_per_share_forecast_fq", "earnings_per_share_forecast_next_fq"]
+
+
+def fetch_us() -> list[dict]:
+    r = requests.post("https://scanner.tradingview.com/america/scan", json={"symbols": {"tickers": list(US)}, "columns": COLS},
+                      headers={"User-Agent": "Mozilla/5.0", "Origin": "https://www.tradingview.com"}, timeout=15)
+    r.raise_for_status()
+    x = r.json().get("data") or []
+    if not x:
+        raise RuntimeError("빈 응답")
+    return x
+
+
+def us_earn(a: dt.date, b: dt.date, old=(), ask=fetch_us) -> list[list]:
+    """미국 주요 종목 실적. [한국 날짜, 때, 이름, 닿는 곳, 상태(0 날짜가 아직 예상 · 1 시각까지 나옴 · 2 발표함), 나온 EPS, 예상 EPS]
+    시각이 안 나온 것은 미국 날짜만 온다 → 지난번에 발표한 때로 본다 (장 마감 뒤에 내는 곳은 한국에서 다음 날 새벽)."""
+    part = lambda t: "새벽" if t.hour < 12 else "낮" if t.hour < 18 else "밤"  # noqa: E731
+    eps = lambda v: "" if v is None else f"{v:.2f}"  # noqa: E731
+    out = {}
+    for x in ask():
+        if x["s"] not in US:
+            continue
+        nx, known, last, e, f, fn = x["d"]
+        last = last and dt.datetime.fromtimestamp(last, KST)
+        if last:
+            out[(x["s"], last.date())] = [last.date().isoformat(), part(last), *US[x["s"]], 2, eps(e), eps(f)]
+        if nx:
+            t = dt.datetime.fromtimestamp(nx, KST)
+            d, p = t.date(), part(t)
+            if not known:
+                d, p = dt.datetime.fromtimestamp(nx, dt.timezone.utc).date(), part(last) if last else ""
+                d += dt.timedelta(p == "새벽")
+            if not last or d > last.date():
+                out[(x["s"], d)] = [d.isoformat(), p, *US[x["s"]], 1 if known else 0, "", eps(fn)]
+    new = [r for r in out.values() if a.isoformat() <= r[0] <= b.isoformat()]
+    have = {(r[0], r[2]) for r in new}
+    return sorted(new + [r for r in old if r[4] == 2 and r[0] >= a.isoformat() and (r[0], r[2]) not in have],   # 지난 분기 것은 남겨 둠
+                  key=lambda r: (r[0], ["새벽", "낮", "밤", ""].index(r[1]), r[2]))
