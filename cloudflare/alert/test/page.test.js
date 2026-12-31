@@ -107,3 +107,12 @@ test("기기 이름", () => {
   assert.equal(page().ctx.MYNAME, "아이폰 사파리");
   assert.equal(page({ ua: "Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537" }).ctx.MYNAME, "PC 크롬");
 });
+
+test("저녁에 생긴 일: 가장 최근 스캔 날 것만, 급한 것부터, 스위치와 함께", () => {
+  const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } }), rows = [{ code: "1", name: "<i>나쁜</i>", k: "깨짐", what: "지지", price: 41200, close: 40350 }, { code: "2", name: "나", k: "일정", what: "실적 발표", d: "2026-12-30" }];
+  p.ctx.watch({ day: null, groups: { eve: true }, eve: { day: "2026-12-28", rows } });
+  const h = vm.runInContext("eveBox()", p.ctx);
+  assert.match(h, /&lt;i&gt;나쁜.*지지 <b>41,200<\/b> 밑에서 마감 · <span class="nw">종가 40,350<\/span>.*지지 깨짐.*2026-12-30 실적 발표.*aria-checked="true"/s); assert.ok(!h.includes("<i>나쁜"));
+  p.ctx.watch({ day: null, groups: { eve: false }, eve: { day: "2026-12-28", rows: [] } }); assert.match(vm.runInContext("eveBox()", p.ctx), /없어요.*aria-checked="false"/s);
+  p.ctx.watch({ day: null, groups: {}, eve: { day: "2026-12-24", rows } }); assert.equal(vm.runInContext("eveBox()", p.ctx), "");
+});

@@ -138,7 +138,7 @@ test("1분마다 도는 것은 장중에만, 켠 기기가 있을 때만 바깥�
 });
 
 test("묶음은 연동한 기기만 바꾸고, 다른 기기에서도 같다", async () => {
-  const s = setup(), a = await s.link("폰"), b = await s.link("PC"), off = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false };
+  const s = setup(), a = await s.link("폰"), b = await s.link("PC"), off = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false, eve: true };
   assert.equal((await s.call("PUT", "/v1/groups", { hold: true })).status, 401);
   assert.deepEqual((await s.call("GET", "/v1/watch", null, b.auth)).body.groups, off);
   assert.deepEqual((await s.call("PUT", "/v1/groups", { hold: true, pick: false }, a.auth)).body.groups, { ...off, hold: true, pick: false });

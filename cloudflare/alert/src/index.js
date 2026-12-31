@@ -7,17 +7,18 @@
 //   PUT    /v1/push         {endpoint, keys}                      이 기기에 알림 켜기. 409 면 만료된 주소
 //   DELETE /v1/push                                               이 기기에 알림 끄기
 //   POST   /v1/push/test    {wait: 초}                            이 기기에 시험 알림
-//   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록, 켠 묶음
+//   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록, 켠 묶음, 마지막 MY 저녁 알림(eve)
 //   GET    /v1/look                                 → {open, day, ago}   장중 화면을 지금 새로 받을 수 있나, 마지막으로 누른 지 몇 ms
 //   POST   /v1/look                                 → 위와 같음   새로 받기 (src/look.js)
 //   GET    /v1/market                               → 가장 최근 장날의 시장 수급 (src/market.js). 사이트에 다 보이는 값이라 연동 없이 읽는다
 //   PUT    /v1/groups       {pick: true, …}          → {groups}    묶음 켜고 끄기
-// 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다, 저녁 스캔이 늦었는지는 18:50·19:50·20:50 에, 시장 수급 모으기는 장중 3분마다 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
+// 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다, MY 저녁 알림은 18:00~21:50 에 10분마다, 저녁 스캔이 늦었는지는 18:50·19:50·20:50 에, 시장 수급 모으기는 장중 3분마다 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
 // 연동과 시장 수급 말고는 모두 "Authorization: Bearer 기기id.기기열쇠". 열쇠·종목은 로그에 남기지 않는다.
 import { Refuse } from "./refuse.js";
 import { dropDevice, linkDevice, listDevices, whoIs } from "./auth.js";
 import { dropPush, listening, pushKey, putPush, sendAll, testPush } from "./push.js";
 import { groups, putGroups } from "./groups.js";
+import { evening, lastEve } from "./evening.js";
 import { checkScan } from "./late.js";
 import { look, pressLook } from "./look.js";
 import { quote } from "./quotes/naver.js";
@@ -34,12 +35,20 @@ const parts = (env) => ({
   quote,
   send: (notes) => sendAll(env, notes),
   listening: () => listening(env),
+  page: async (path) => { const r = await fetch(new URL("/" + path, env.LEVELS), { signal: AbortSignal.timeout(15000) }); return r.ok ? r.json() : null; },
   market: async () => { const r = await fetch(env.MARKET, { signal: AbortSignal.timeout(25000) }); return r.ok ? r.json() : null; },
   file: async () => {
     const r = await fetch(env.LEVELS, { signal: AbortSignal.timeout(8000) }), doc = r.ok ? await r.json() : null;
     return doc && doc.version === 1 && doc.stocks ? doc : null;
   },
 });
+
+// 저녁 10분마다: MY 저녁 알림. 50분에는 스캔이 늦었는지도 (하나가 실패해도 다른 하나는 돈다)
+async function night(env, now, p) {
+  const min = Math.floor(now / 60000) % 1440 + 540, late = min % 60 >= 50 && min < 21 * 60;
+  const got = await Promise.allSettled([evening(env, now, p), ...(late ? [checkScan(env, now, p)] : [])]), bad = got.find((r) => r.status === "rejected");
+  if (bad) throw bad.reason;
+}
 
 const MAX_BODY = 600000;
 
@@ -65,7 +74,7 @@ async function route(req, env, ctx) {
   if (at === "PUT /v1/push") { await putPush(env, me, await read(req)); return [200, { ok: true }]; }
   if (at === "DELETE /v1/push") { await dropPush(env, me); return [200, { ok: true }]; }
   if (at === "POST /v1/push/test") { await testPush(env, me, await read(req), ctx); return [200, { ok: true }]; }
-  if (at === "GET /v1/watch") return [200, { ...(await today(env)), groups: await groups(env) }];
+  if (at === "GET /v1/watch") return [200, { ...(await today(env)), groups: await groups(env), eve: await lastEve(env) }];
   if (at === "GET /v1/look") return [200, await look(env, now, parts(env).file)];
   if (at === "POST /v1/look") return [200, await pressLook(env, now, parts(env).file)];
   if (at === "PUT /v1/groups") return [200, { groups: await putGroups(env, await read(req)) }];
@@ -76,7 +85,7 @@ async function route(req, env, ctx) {
 
 export default {
   async scheduled(event, env) {
-    const [name, job] = event.cron?.startsWith("50 ") ? ["저녁 스캔 확인", checkScan] : event.cron?.startsWith("*/3 ") ? ["시장 수급", collect] : ["감시", run];
+    const [name, job] = event.cron?.startsWith("*/10 ") ? ["저녁", night] : event.cron?.startsWith("*/3 ") ? ["시장 수급", collect] : ["감시", run];
     try { await job(env, Date.now(), parts(env)); }
     catch (e) { console.error(`${name}: ${e.message}`); throw e; }
   },
