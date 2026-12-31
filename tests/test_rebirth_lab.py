@@ -4,8 +4,8 @@ from tools.rebirth_lab import events
 
 
 def make(tail, vol):
-    down, flat = np.linspace(20000, 8000, 200), np.full(150, 8000.)
-    c = np.r_[np.full(60, 20000.), down, flat, tail]
+    down, flat = np.linspace(20000, 8000, 100), np.full(100, 8000.)
+    c = np.r_[np.full(210, 20000.), down, flat, tail]
     v = np.r_[np.full(410, 1e5), vol]
     return c * 1.01, c * .99, c, v
 
