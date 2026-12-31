@@ -16,60 +16,15 @@ import numpy as np
 import pandas as pd
 
 from screener import data, wide
+from screener.rebirth import AVG, FLOOR, STAGE, YEAR, events
 
 from . import frozen
 from .vcp_prob_lab import touch
 
-YEAR, SKIP, DROP, FLOOR, WORSE = 250, 20, .50, 60, .15      # 1년 고점(최근 20일 뺌) · 반토막 · 최근 60일에 그 전 저점보다 15% 넘게 더 안 빠짐
-JUMP, VOLX, AVG, DAY = .05, 2., 5e8, 50e8                   # 터진 날: +5%, 거래량 2배, 앞 20일 평균 거래대금 5억, 그날 50억
-LIFE, HELD, REST = 60, 10, 5                                # 한 번 터진 것을 60일까지 봄 · 버팀 = 10일째 · 다시 감 = 5일 넘게 쉰 뒤
 RISE, FALL = (.2, .4, .7, 1., 1.5), (.5, .6)               # 폭은 '이상' 이라 60% 칸은 50% 칸에 들어 있음
-STAGE = ("터짐", "버팀", "다시 감")
 CUT, START = "2022-11-01", "2016-01-01"
 SEEN = {"053030": "바이넥스", "100790": "미래에셋벤처투자", "027360": "아주IB투자", "004020": "현대제철"}   # 계획을 짜는 데 쓴 종목: 채점에서 뺌
 HOLD, COST, BIG, LIMIT = 60, .20, .20, 1.29
-
-
-def fell(h, lo, i: int) -> tuple[float, float] | None:
-    """i 날까지 본 (1년 고점, 그 뒤 저점)."""
-    s = i - YEAR + 1
-    if s < 0:
-        return None
-    p = s + int(h[s:i + 1 - SKIP].argmax())
-    return float(h[p]), float(lo[p:i + 1].min())
-
-
-def events(h, lo, c, v, on) -> list[tuple[int, str, float, float, float]]:
-    """(신호 날, 단계, 빠졌던 폭, 저점에서 오른 폭). 그날까지의 값만 쓴다. on: 흐름 규칙에 맞은 날."""
-    n, out, tv = len(c), [], c * v
-    av, at = (pd.Series(x).rolling(20).mean().shift(1).to_numpy() for x in (v, tv))
-    burst = np.r_[False, c[1:] >= c[:-1] * (1 + JUMP)] & (v >= VOLX * av) & (at >= AVG) & (tv >= DAY)
-    t = None
-    for i in range(YEAR + FLOOR, n):
-        if t is not None and (c[i] < lo[t] or i - t > LIFE):
-            t = None
-        w = fell(h, lo, i)
-        rec = lambda g: out.append((i, g, 1 - w[1] / w[0], c[i] / w[1] - 1, w[0]))  # noqa: E731, B023
-        if t is None:
-            if not burst[i] or 1 - w[1] / w[0] < DROP:
-                continue
-            old = lo[i - YEAR + 1:i - FLOOR + 1].min()
-            if lo[i - FLOOR + 1:i + 1].min() < old * (1 - WORSE):
-                continue
-            t, top, at_, again, flow = i, c[i], i, False, False
-            rec(STAGE[0])
-        else:
-            if i - t == HELD:
-                rec(STAGE[1])
-            if c[i] > top:
-                if i - at_ >= REST and not again:
-                    again = True
-                    rec(STAGE[2])
-                top, at_ = c[i], i
-        if on[i] and not flow:
-            flow = True
-            rec("흐름")
-    return out
 
 
 def one(a) -> list[dict]:

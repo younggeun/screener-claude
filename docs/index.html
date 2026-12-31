@@ -700,7 +700,7 @@ details.gstk:first-child{border-top:0}
 .w-up{--wc:var(--s-bo)!important}.w-dn{--wc:var(--s-near)!important}.w-ok{--wc:var(--s-hold)!important}.wn.s-up,.hs.s-up{color:var(--s-bo)!important}.wn.s-dn,.hs.s-dn{color:var(--s-near)!important}.wn.s-ok,.hs.s-ok{color:var(--s-hold)!important}
 .wk .k2{background:color-mix(in srgb,var(--s-hold) 25%,transparent)}.sw[aria-checked=true] i,.gsw[aria-checked=true]::before{background:var(--s-hold)!important}
 .tag.t-tr{background:none!important;color:var(--s-hold)!important}
-.cau{color:var(--warn)}.eve .nw{white-space:nowrap}.eve strong{font-weight:600}.eve{margin-top:4px}.eve>b{font-size:16px}.eve>p{margin:-4px 0 0}.sync.eve li small b{font-size:inherit;color:var(--ink)}.sync.eve li small{font-size:13px;margin-top:2px}.evk{flex:none;font-style:normal;font-size:12.5px;font-weight:700;border-radius:8px;padding:3px 9px;--e:var(--warn);color:var(--e);background:color-mix(in srgb,var(--e) 14%,transparent)}
+.cau{color:var(--warn)}.ref{margin-left:4px;padding:2px 7px;border-radius:7px;font-size:12px;font-weight:600;background:var(--wash);color:var(--mute)}.eve .nw{white-space:nowrap}.eve strong{font-weight:600}.eve{margin-top:4px}.eve>b{font-size:16px}.eve>p{margin:-4px 0 0}.sync.eve li small b{font-size:inherit;color:var(--ink)}.sync.eve li small{font-size:13px;margin-top:2px}.evk{flex:none;font-style:normal;font-size:12.5px;font-weight:700;border-radius:8px;padding:3px 9px;--e:var(--warn);color:var(--e);background:color-mix(in srgb,var(--e) 14%,transparent)}
 .evk.e-b{--e:var(--s-bo)}.evk.e-h{--e:var(--s-hold)}.evk.e-c{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}
 .cg u{background:color-mix(in srgb,var(--pick) 34%,transparent);color:var(--ink)}.cg u.m,.cg [aria-pressed=true] u,.cg [aria-pressed=true] u.m,.clg i{background:var(--pick);color:#191F28}.cg s:not(.l):not(.g),.clg b:not(.l):not(.g),.er q.e{color:var(--s-bo)!important}.cg s.g,.clg b.g,.er q.g{background:var(--ink)!important;color:var(--surface)!important}.cg s.g.us,.clg b.g.us,.er q.g.us{background:var(--s-near)!important}.er q.gsm.us{background:color-mix(in srgb,var(--s-near) 14%,transparent);color:var(--s-near)}.cg s.g{width:fit-content;padding:0 4px;border-radius:5px;font-size:10.5px;line-height:1.5}.clg b.g{padding:1px 5px;border-radius:5px;font-size:11px}.clg b{white-space:nowrap}.er q.i{background:color-mix(in srgb,var(--s-bo) 14%,transparent);color:var(--s-bo)}.cfs{gap:5px}.cfs button{padding:7px 10px;font-size:13px}
 .lnk,.more>summary,.k1d>summary,details.more>summary{color:var(--ink)!important}.lnk{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--faint)}
@@ -1023,8 +1023,8 @@ function picks(){return picksToday()+(hasFlow()&&R.watch.length?`<section class=
 /* 흐름: 한번 크게 오르고 버티는 종목 전부 (screener/wide.py). 픽과 무관, 업종은 이름표로만 */
 const WS=[['오늘 돌파','up'],['뚫기 직전','dn'],['지지 중','ok'],['뚫었다 밀림','cau']];
 let WB,wNew=false;const wdOpen={'오늘 돌파':true,'뚫기 직전':true};
-function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc)});if(tab==='mine'||nowPx&&tab==='cand')render()})}
-function wCandle(code,X,BX){const x=X||[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(p=>p.code===code),B=BX||WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
+function wbLoad(){if(WB!==undefined)return;WB=null;j('snap/wide.json').then(x=>{WB=x}).catch(()=>{WB=false}).then(()=>{document.querySelectorAll('.wc[data-wc]').forEach(a=>{a.innerHTML=wCandle(a.dataset.wc,a.dataset.al!=null?aliveX(a.dataset.wc):null)});if(tab==='mine'||nowPx&&tab==='cand')render()})}
+function wCandle(code,X,BX){const x=X||[...(R.wide||[]),...(R.strong||[]),...(R.thin||[]),...(R.alive||[])].find(p=>p.code===code),B=BX||WB&&WB.date===R.date&&WB.b[code];if(!x||!B)return WB===null?'':mini(code);
   const W=180,H=84,w=W/Math.max(B.length,X?20:0),hi=Math.max(x.top,...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2])),Y=v=>(3+(hi-v)/(hi-lo||1)*(H-6)).toFixed(1);
   const d={up:['',''],dn:['','']};
   B.forEach(([o,h,l,c],i)=>{const k=c>=o?'up':'dn',m=((i+.5)*w).toFixed(1),y=+Y(Math.max(o,c)),e=Math.max(+Y(Math.min(o,c)),y+.8);d[k][0]+=`M${m} ${Y(h)}V${Y(l)}`;d[k][1]+=`M${((i+.12)*w).toFixed(1)} ${y}h${(w*.76).toFixed(1)}V${e.toFixed(1)}h-${(w*.76).toFixed(1)}z`});
@@ -1045,6 +1045,19 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
     <div class="ws">${x.st==='오늘 돌파'?'':x.sup?`지지 <b>${f(x.sup)}</b> ${esc(x.why)}`:'가까운 지지 없음'}</div>
     ${ownTx(x.code)?`<div class="ws own">${ownTx(x.code)}</div>`:''}
     <div class="ws">${dots(x.group?esc(hn(x.group)):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`}
+/* 살아나는 종목 (참고용, 시험 36 에서 떨어짐): 반토막 났다가 거래가 터지고, 버티다 다시 넘은 것 (screener/rebirth.py) */
+const aliveX=c=>{const x=(R.alive||[]).find(p=>p.code===c);return x&&{...x,sup:x.cut}};
+function aLi(x){const st=flowSt(x.code),bad=x.close<x.cut,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="name">${esc(x.name)}${star(x.pc?{...x,close:x.pc}:x,q?q.st:'')}${x.again===R.date?chip('오늘 다시 넘음','n'):''}${x.noP?chip('종가 기준'):''}${st?chip(st):''}${bad?chip('지금 깨짐','s-cau'):''}</div><div class="wl">
+    <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
+    <div class="ws">${md(x.burst)} 터짐 → <b>${md(x.again)}</b> 다시 넘음</div>
+    <div class="ws">저점 ${f(x.low)}에서 <b>${pct((x.close/x.low-1)*100,0)}</b></div>
+    <div class="ws">1년 고점 ${f(x.peak)}에서 <b>${pct((x.close/x.peak-1)*100,0)}</b></div>
+    <div class="ws">깨지는 자리 <b>${f(x.cut)}</b> (${pct((x.cut/x.close-1)*100,0)})</div>
+    <div class="ws">${dots(x.group?esc(hn(x.group)):'',big(x.value_eok))}</div>${x.mates?`<div class="ws"><b>같은 업종 ${x.mates}종목도 터짐</b></div>`:''}</div><div class="wc" data-al data-wc="${x.code}">${wCandle(x.code,aliveX(x.code))}</div></li>`}
+let aMate=false;const MATE=3;
+function aliveBox(ok){const A=(R.alive||[]).filter(ok),m=A.filter(x=>x.mates>=MATE).length,L=aMate?A.filter(x=>x.mates>=MATE):A,t='살아나는 종목',n=L.filter(x=>x.again===R.date).length;return !A.length?'':`<details class="wg w-st" id="alive" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${A.length} <span class="ref">참고용</span></b></summary>
+   <p>1년 고점에서 반토막 났다가, 거래가 터지며 오른 뒤 <b>안 무너지고 다시 넘은</b> 종목이에요. 최근 20거래일 것만, 새것부터 보여요${n?` (오늘 ${n})`:''}.</p>
+   <p><b class="cau">좋은 신호가 아니에요.</b> 과거(2016~2022년)에 재 보니 두 달 반 뒤 평균이 지수보다 4.8%p 낮았고, 100개 중 47개는 그 사이 20% 넘게 빠졌어요. 테마를 보고 직접 고르세요.</p>${m?`<div class="wk"><button type="button" class="sw" role="switch" aria-checked="${aMate}" data-amate><i></i>업종이 함께 터진 ${m}개만</button></div><p>같은 업종에서 5거래일 안에 ${MATE}종목 이상 더 터진 것이에요. 과거에는 이쪽이 덜 나빴지만, 그래도 지수를 이기지는 못했어요.</p>`:''}<ul>${L.map(aLi).join('')}</ul></details>`}
 /* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
 /* 외인 상위: mood/날짜.json 의 fx {코드: [외국인 20일 순매수 ÷ 거래대금 %, 상위면 1]}. 같은 시장 흐름 종목의 위 20% (시험 34) */
 const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1],hasFx=()=>{const M=MD[R&&R.date];return !!(M&&Object.keys(M.fx||{}).length)};
@@ -1092,11 +1105,13 @@ function wideBox(){const L=R.wide||[];if(!L.length)return'';wbLoad();
    <div class="wk"><button type="button" class="sw" role="switch" aria-checked="${wNew}" data-wnew><i></i>새로 들어온 ${nn}개만</button><span><i class="k1"></i>뚫을 자리<i class="k2"></i>지지</span></div>
    ${ob}
    <div class="wk"><label class="sortsel"><span>정렬</span><select data-word aria-label="흐름 정렬">${Object.entries(WO).map(([k,v])=>`<option value="${k}"${k===wOrd?' selected':''}>${v}</option>`).join('')}</select></label></div>
+   ${wNew?'':aliveBox(ok)}
    ${WS.map(([s,c])=>{const z=V.filter(x=>x.st===s);return z.length?`<details class="wg w-${c}" data-wst="${s}"${wdOpen[s]?' open':''}><summary><b>${s} ${z.length}</b></summary><ul>${wRows(z,row)}</ul></details>`:''}).join('')}${wNew?'':[...(R.gone&&R.gone.length?[['지금은 빠진 종목',R.gone,'종가로는 흐름이었는데, 지금 가격으로는 조건을 벗어났어요. 마감까지 바뀔 수 있어요.']]:[]),['강한 종목',R.strong,'시장보다 강하고 추세가 살아 있는데, 흐름에는 안 걸린 종목이에요. 고점에서 많이 쉬었거나 아직 크게 오르기 전이에요.'],['거래 적은 종목',R.thin,'흐름 모양은 맞는데 거래대금이 기준(코스피 100억, 코스닥 30억)보다 적어요. 사고팔 때 가격이 밀릴 수 있어요.']].map(([t,l,d])=>[t,(l||[]).filter(ok),d]).map(([t,l,d])=>(l||[]).length?`<details class="wg w-st" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${l.length}</b></summary><p>${d}</p><ul>${wRows(l,row)}</ul></details>`:'').join('')}</section>`}
 document.addEventListener('toggle',e=>{const s=e.target.dataset&&e.target.dataset.wst;if(s)wdOpen[s]=e.target.open},true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-nowpx]')){nowPx=!nowPx;const y=scrollY;render();scrollTo(0,y);return}const g=e.target.closest('[data-wgo]');
   if(g){const d=document.querySelector(`[data-wst="${g.dataset.wgo}"]`);if(d){d.open=true;d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}return}
   const ow=e.target.closest('[data-own]');if(ow){own=own===ow.dataset.own?'':ow.dataset.own;const y=scrollY;render();scrollTo(0,y);return}
+  if(e.target.closest('[data-amate]')){aMate=!aMate;const y=scrollY;render();scrollTo(0,y);return}
   if(e.target.closest('[data-wnew]')){wNew=!wNew;const y=scrollY;render();scrollTo(0,y)}});
 function picksToday(){if(!R.picks.length)return empty('오늘은 조건을 통과한 종목이 없어요','시장 국면이 약하거나, 셋업이 있어도 전략 1.3 기준(52주 고점 −15% 안·손절폭 3~8% 등)에 못 미쳤어요. '+(hasFlow()?' 직접 골라 보려면 흐름 탭을 보세요.':''));
   return `${since()}${bcheck()}${sizer()}<div class="tool">${sortBar()}${kleg()}</div>${sortNote()}<div class="list cards plist" role="list">${sorted(R.picks).map(({p,i})=>pRow(p,i)).join('')}</div>`}
@@ -1449,7 +1464,7 @@ function nowData(){if(NLV&&NLV.r===R&&NLV.w===WB)return NLV;const P=FN.px,in_=ne
   const old=x=>({...x,pc:(P[x.code]||[])[5]||x.close,was:was[x.code]&&was[x.code]!==x.st?was[x.code]:''});
   const pk=x=>{const p=P[x.code];return p?{...x,now:p,change_pct:p[1]}:{...x,noP:1}};           // 진입·손절은 그대로, 현재가만 붙임
   const pa=x=>{const p=P[x.code];return p&&x.state!=='깨짐'?{...x,close:p[0],ret:(p[0]/x.pick_close-1)*100,close_date:R.date,now:p}:x};
-  return NLV={r:R,w:WB,R:{...R,live:1,picks:(R.picks||[]).map(pk),watch:(R.watch||[]).map(pk),past:(R.past||[]).map(pa),wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
+  return NLV={r:R,w:WB,R:{...R,live:1,picks:(R.picks||[]).map(pk),watch:(R.watch||[]).map(pk),past:(R.past||[]).map(pa),wide:[...FN.wide.map(old),...stay(R.wide)],thin:[...FN.thin.map(old),...stay(R.thin)],strong:(R.strong||[]).filter(x=>!in_.has(x.code)).map(put),gone:(R.wide||[]).filter(x=>P[x.code]&&!in_.has(x.code)).map(put),alive:(R.alive||[]).map(put)},WB:WB&&WB.date===R.date?{...WB,b}:WB}}
 function withLive(draw){if(!liveOn())return draw();wbLoad();const r=R,w=WB,l=nowData();R=l.R;WB=l.WB;try{return draw()}finally{R=r;WB=w}}
 function nowBar(){inGet();lkGet();if(!inOn())return lkOn()?lkHead():'';if(nowPx)fnGet();const s=lkOn()?lkState():'';
   return `<div class="iw nb"><p><b>현재가로 보기</b><span${nowPx&&(FN===false||s==='fail')?' class="up"':''}>${!nowPx?`꺼짐 · ${md(CUR)} 종가예요`:FN===false?'현재가를 못 받았어요':!FN||FN.date!==IN.date?'불러오는 중…':s==='wait'||s==='fail'?lkSay():`오늘 ${FN.at} 가격 · 종가 아님`}</span></p>${nowPx?lkBtn():''}<button type="button" class="sw" role="switch" aria-checked="${nowPx}" aria-label="현재가로 보기" data-nowpx><i></i></button></div>`}
