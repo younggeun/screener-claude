@@ -561,22 +561,25 @@ h1{font-size:21px}
 .rgsh ul{margin:0;padding:0 0 0 18px;color:var(--ink)}.rgsh li{margin:4px 0;font-size:14.5px}
 .rgsh .hlth{margin-top:14px}
 /* 코스피·코스닥 창의 오늘 수급 */
-.lfs .seg.small{margin:12px 0 0;max-width:none}.lfs{--w-p:#E9792B;--w-f:#2F6FE4;--w-o:#12A37F}
-.lfs h3{font-size:15px;margin:20px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}.lfs h3 small{font-weight:500;color:var(--faint);font-size:12.5px}
-.lfb{background:var(--wash);border-radius:14px;padding:12px 12px 10px}
-.lfg{display:grid;grid-template-columns:minmax(66px,1fr) repeat(3,minmax(0,1.15fr));gap:4px 6px;align-items:baseline;text-align:right;font-variant-numeric:tabular-nums}
-.lfg>:nth-child(4n+1){text-align:left;color:var(--mute);font-size:13px;font-weight:500;white-space:nowrap}
-.lfg i{font-style:normal;font-size:13px;color:var(--mute);font-weight:600}.lfg i::before{content:"";display:inline-block;width:10px;height:3px;border-radius:2px;background:var(--k);margin-right:5px;vertical-align:4px}
-.lfg b{white-space:nowrap;font-size:15px;font-weight:700}.lfg b.s{font-size:13px;font-weight:500}
-.lfc{position:relative;margin:10px 0 0;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
-.lfc svg{display:block;width:100%;height:132px;overflow:visible}.lfc path{fill:none;vector-effect:non-scaling-stroke}
-.lfc .ix{fill:color-mix(in srgb,var(--ink) 7%,transparent);stroke:none}.lfc .il{stroke:var(--faint);stroke-width:1.2;opacity:.6}.lfc .z{stroke:var(--faint);stroke-dasharray:3 3;opacity:.6}.lfc .w{stroke:var(--k);stroke-width:2;stroke-linejoin:round}
-.lfc u{position:absolute;top:0;height:132px;width:1px;background:var(--ink);opacity:.45;pointer-events:none}
-.lfx{position:relative;height:18px;font-size:11.5px;color:var(--faint);margin-top:4px}.lfx span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.lfx span:first-child{transform:none}.lfx span:last-child{transform:translateX(-100%)}
-.lft{margin-top:8px;padding-top:10px;border-top:1px solid var(--rule);gap:7px 6px}.lft small{display:block;font-size:11px;font-weight:500;color:var(--faint)}
-.lfm{display:grid;grid-template-columns:auto 1fr auto;gap:10px 10px;align-items:center;font-size:14px}.lfm span:nth-child(3n){font-size:13px;color:var(--mute);text-align:right}.lfm em{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}.lfm em::after{content:"";position:absolute;left:50%;top:-3px;height:14px;width:1px;background:var(--faint)}.lfm em i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--k)}
-.lfh{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);margin:0 0 8px}
-.lfs .lead{margin:14px 2px 0;font-size:12.5px}
+.lfs .seg.small{margin:12px 0 0;max-width:none}
+.lfq{font-size:21px;line-height:1.36;font-weight:700;letter-spacing:-.03em;margin:20px 0 0}.lfq+p{margin:4px 0 0;font-size:13.5px;color:var(--mute)}
+.lfr{margin:14px 0 0;display:grid;gap:2px}
+.lfr button{display:grid;grid-template-columns:48px 1fr 84px;gap:10px;align-items:center;width:100%;border:0;background:none;border-radius:12px;padding:9px 10px;text-align:left;cursor:pointer;min-height:48px}
+.lfr button[aria-pressed=true]{background:var(--wash)}.lfr button>span{font-size:14px;font-weight:600;color:var(--mute)}.lfr button[aria-pressed=true]>span{color:var(--ink);font-weight:700}
+.lfr em{position:relative;height:10px}.lfr em::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--rule)}.lfr button[aria-pressed=true] em::before{background:var(--faint)}
+.lfr em i{position:absolute;top:0;bottom:0;transition:width .15s}.lfr em .up{left:50%;background:var(--up);border-radius:0 5px 5px 0}.lfr em .dn{right:50%;background:var(--dn);border-radius:5px 0 0 5px}
+.lfr div{text-align:right;line-height:1.3}.lfr b{display:block;font-size:15px;font-weight:700}.lfr small{font-size:11.5px;color:var(--faint)}
+.lfb{background:var(--wash);border-radius:16px;padding:14px 14px 12px;margin-top:8px}
+.lfb .hd{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}.lfb .hd b{font-size:14px;color:var(--ink)}.lfb .hd i{display:inline-block;width:12px;height:2px;border-radius:2px;background:var(--mute);margin-right:5px;vertical-align:4px}
+.lfc{position:relative;margin:12px 0 0;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.lfc svg{display:block;width:100%;height:128px;overflow:visible}.lfc path{fill:none;vector-effect:non-scaling-stroke}.lfc .z{stroke:var(--faint);stroke-width:1;opacity:.5}
+.lfc .a.up{fill:color-mix(in srgb,var(--up) 20%,transparent)}.lfc .a.dn{fill:color-mix(in srgb,var(--dn) 20%,transparent)}.lfc .w{stroke-width:2.2;stroke-linejoin:round}.lfc .w.up{stroke:var(--up)}.lfc .w.dn{stroke:var(--dn)}.lfc .il{stroke:var(--mute);stroke-width:1.3;opacity:.75}
+.lfc u{position:absolute;top:0;height:128px;width:1px;background:var(--ink);opacity:.5;pointer-events:none}
+.lfx{position:relative;height:16px;font-size:11.5px;color:var(--faint);margin-top:4px}.lfx span{position:absolute;white-space:nowrap;transform:translateX(-50%)}.lfx span:first-child{transform:none}.lfx span:last-child{transform:translateX(-100%)}
+.lfw{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}.lfw div{text-align:center;font-size:11.5px;color:var(--faint);min-width:0}.lfw b{display:block;font-size:11.5px;font-weight:600;white-space:nowrap;letter-spacing:-.03em}
+.lfw em{position:relative;display:block;height:64px;margin:4px 0}.lfw em::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--faint);opacity:.5}.lfw em i{position:absolute;left:14%;right:14%;border-radius:3px}.lfw .up i{bottom:50%;background:var(--up)}.lfw .dn i{top:50%;background:var(--dn)}
+.lfy{margin:8px 0 0;padding:12px 14px;border-radius:16px;background:var(--wash);font-size:14px;color:var(--mute)}.lfy b{color:var(--ink)}
+.lfs .lead{margin:12px 2px 0;font-size:12.5px}
 .rgsh em{font-style:normal;font-weight:700}.rgsh small{font-weight:400;color:var(--faint);font-size:13px}
 .lv-g{color:var(--r-atk)}.lv-c{color:var(--r-cau)}.lv-r{color:var(--r-def)}
 .rgsh .rl .b{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:5px;vertical-align:1px}
@@ -778,33 +781,40 @@ const lvb=l=>`<span class="b ${LV[l][1]}">${LV[l][0]}</span>`;
 const rsnLv=s=>/아래|하락|분포일|×0|약화|이탈/.test(s)?'r':/회복|위로|돌파|상승|팔로스루|위 종목/.test(s)?'g':'c';
 /* 코스피·코스닥 창의 오늘 수급: live/flow.json (장중 5분마다 모은 '지금까지 순매수' 억원, 덮어씀). 보여 주기만 하고 고르는 데는 안 씀
    {date, at, t:[시각], m:{KOSPI:{ix:[지수], pre:어제 종가, spot:{p,f,o}, fut:[[이름,{p,f,o}]]}}}  p 개인 · f 외국인 · o 기관. 자료가 없으면 예전처럼 국면만 */
-let LF,rgm='',rgt='flow',lff=0;
-const LFW=[['p','개인'],['f','외국인'],['o','기관']],lfV=v=>v==null?'-':(v>0?'+':v<0?'−':'')+f(Math.abs(v));
+let LF,rgm='',rgt='flow',lff=0,lfk='f';
+const LFW=[['f','외국인'],['o','기관'],['p','개인']],lfE=v=>v>=1e4?f(v/1e4,2)+'조':f(v)+'억',lfV=v=>v==null?'-':v?(v>0?'+':'−')+lfE(Math.abs(v)):'0억';
 const lfLoad=()=>LF!==undefined?Promise.resolve():(LF=null,j('live/flow.json').then(x=>{LF=x&&x.m&&x.t.length>1?x:false}).catch(()=>{LF=false}));
-const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
-/* 가로는 시각 그대로 9:00~끝, 지수는 자기 폭으로, 세 주체는 0을 낀 같은 폭으로 */
-function lfChart(W,ix,end){const T=LF.t.map(mins),a=540,X=i=>((T[i]-a)/(end-a)*100).toFixed(2),A=LFW.flatMap(([k])=>W[k]).concat(0),lo=Math.min(...A),hi=Math.max(...A),Y=v=>(96-(v-lo)/((hi-lo)||1)*92).toFixed(2),l1=Math.min(...ix),h1=Math.max(...ix),Z=v=>(92-(v-l1)/((h1-l1)||1)*80).toFixed(2),P=(v,y)=>v.map((q,i)=>`${i?'L':'M'}${X(i)} ${y(q)}`).join('');
-  return `<div class="lfc" data-end="${end}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ix" d="${P(ix,Z)}L${X(T.length-1)} 100L${X(0)} 100Z"/><path class="il" d="${P(ix,Z)}"/><path class="z" d="M0 ${Y(0)}H100"/>${LFW.map(([k])=>`<path class="w" style="--k:var(--w-${k})" d="${P(W[k],Y)}"/>`).join('')}</svg><u hidden></u></div>
-  <div class="lfx" aria-hidden="true">${[540,630,720,810,end].map(m=>`<span style="left:${(m-a)/(end-a)*100}%">${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</span>`).join('')}</div>`}
-const lfHead=(W,id)=>`<div class="lfg" data-lf="${id}"><span>억원</span>${LFW.map(([k,n])=>`<i style="--k:var(--w-${k})">${n}</i>`).join('')}<span class="lfn">순매수</span>${LFW.map(([k])=>{const v=W[k].at(-1);return `<b class="${updn(v)}">${lfV(v)}</b>`}).join('')}`;
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3),LFA=540,LFZ=930;
+/* 한 줄 결론: 고른 것(현물·선물)에서 가장 많이 판 쪽과 산 쪽. 100억이 안 되면 말하지 않음 */
+function lfSay(W){const L=LFW.map(([k,n])=>[n,W[k].at(-1)]).sort((a,b)=>a[1]-b[1]),a=L[0],b=L[2],s=a[1]<=-100,t=b[1]>=100,x=v=>lfE(Math.abs(v));
+  return s&&t?`${a[0]}이 ${x(a[1])} 팔고<br>${b[0]}이 ${x(b[1])} 샀어요`:s?`${a[0]}이 ${x(a[1])} 팔았어요`:t?`${b[0]}이 ${x(b[1])} 샀어요`:'크게 사거나 판 쪽이 없어요'}
+/* 고른 한 쪽의 지금까지 순매수: 0 위는 빨강, 아래는 파랑. 지수는 자기 폭으로 얇은 선 */
+function lfChart(v,ix){const T=LF.t.map(mins),n=T.length-1,X=i=>((T[i]-LFA)/(LFZ-LFA)*100).toFixed(2),lo=Math.min(0,...v),hi=Math.max(0,...v),Y=q=>(96-(q-lo)/((hi-lo)||1)*92).toFixed(2),l1=Math.min(...ix),h1=Math.max(...ix),Z=q=>(92-(q-l1)/((h1-l1)||1)*84).toFixed(2),P=(v,y)=>v.map((q,i)=>`${i?'L':'M'}${X(i)} ${y(q)}`).join(''),z=Y(0),d=P(v,Y);
+  return `<div class="lfc"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><clipPath id="lfu"><rect x="-1" y="-5" width="102" height="${+z+5}"/></clipPath><clipPath id="lfd"><rect x="-1" y="${z}" width="102" height="110"/></clipPath>
+  ${[['up','lfu'],['dn','lfd']].map(([c,id])=>`<g clip-path="url(#${id})"><path class="a ${c}" d="${d}L${X(n)} ${z}L${X(0)} ${z}Z"/><path class="w ${c}" d="${d}"/></g>`).join('')}<path class="z" d="M0 ${z}H100"/><path class="il" d="${P(ix,Z)}"/></svg><u hidden></u></div>
+  <div class="lfx" aria-hidden="true">${[540,630,720,810,930].map(m=>`<span style="left:${(m-LFA)/(LFZ-LFA)*100}%">${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</span>`).join('')}</div>`}
+/* 시간대별로 새로 산 금액 (9시대 ~ 15시대). 아직 안 온 시간은 빈칸 */
+function lfHours(v){const T=LF.t.map(mins),n=T.length-1,at=m=>v[T.findLastIndex(t=>t<=m)]??0,H=[9,10,11,12,13,14,15].map(h=>T[n]>h*60?[h,at(Math.min(h*60+60,T[n]))-(h===9?0:at(h*60))]:[h,null]),mx=Math.max(1,...H.map(x=>Math.abs(x[1]||0)));
+  return `<div class="lfw">${H.map(([h,q])=>`<div><b class="${updn(q)}">${q==null?'&nbsp;':(q>0?'+':q<0?'−':'')+f(Math.abs(q))}</b><em class="${updn(q)}">${q?`<i style="height:${(Math.abs(q)/mx*50).toFixed(1)}%"></i>`:''}</em>${h}시</div>`).join('')}</div>`}
 /* 15분마다 지수와 같은 쪽으로 움직였나: 15분 변화끼리의 상관 (-1~1). 여덟 번은 있어야 말함 */
 function lfCor(v,ix){const a=[],b=[];for(let i=3;i<v.length;i+=3){a.push(v[i]-v[i-3]);b.push(ix[i]-ix[i-3])}const n=a.length;if(n<8)return null;const m=q=>q.reduce((x,y)=>x+y,0)/n,p=m(a),q=m(b);let s=0,x=0,y=0;a.forEach((z,i)=>{s+=(z-p)*(b[i]-q);x+=(z-p)**2;y+=(b[i]-q)**2});return x&&y?s/Math.sqrt(x*y):null}
-const lfWord=r=>{const a=Math.abs(r);return a<.2?'무관':(a<.5?'약한 ':'')+(r>0?'정비례':'반비례')};
-function lfView(m){const D=LF.m[m],W=D.spot,n=LF.t.length-1,at=t=>LF.t.findLastIndex(x=>x<=t);lff=Math.min(lff,D.fut.length-1);
-  const mk=[['10시까지','10:00'],['12시까지','12:00'],['15:30까지','15:30']].filter(x=>LF.t[n]>=x[1]).map(x=>[x[0],at(x[1])]);if(!mk.length||mk.at(-1)[1]<n)mk.push(['지금까지',n]);
-  const r30=LFW.map(([k])=>W[k][n]-W[k][Math.max(0,n-6)]),F=D.fut[lff];
-  const C=[...LFW.map(([k,t])=>[k,t,W[k]]),...D.fut.map(([t,w])=>['f','외국인 '+t.replace(' 전체',''),w.f])].map(([k,t,v])=>[k,t,lfCor(v,D.ix)]).filter(x=>x[2]!=null);
-  return `<h3>투자자별 순매수 <small>회색은 지수 ${f(D.ix[n],2)} <span class="${updn(D.ix[n]-D.pre)}">${pct((D.ix[n]/D.pre-1)*100,1)}</span></small></h3><div class="lfb">${lfHead(W,'s')}<span>최근 30분</span>${r30.map(v=>`<b class="s ${updn(v)}">${lfV(v)}</b>`).join('')}</div>${lfChart(W,D.ix,930)}
-  <div class="lfg lft">${mk.map(([t,i],q)=>`<span>${t}</span>${LFW.map(([k])=>{const v=W[k][i],d=q?v-W[k][mk[q-1][1]]:null;return `<b class="s ${updn(v)}">${lfV(v)}${d==null?'':`<small>${d>0?'▲':d<0?'▼':''}${f(Math.abs(d))}</small>`}</b>`}).join('')}`).join('')}</div></div>
-  ${F?`<h3>선물 수급</h3>${D.fut.length>1?`<div class="seg small" style="margin:0 0 8px" role="tablist" aria-label="선물">${D.fut.map((x,i)=>`<button type="button" role="tab" data-lff="${i}" aria-selected="${i===lff}">${x[0]}</button>`).join('')}</div>`:''}<div class="lfb">${lfHead(F[1],'u')}</div>${lfChart(F[1],D.ix,930)}</div>`:''}
-  ${C.length?`<h3>오늘 ${MK[m]}와 같이 움직였나 <small>15분마다 비교</small></h3><div class="lfb"><div class="lfh"><span>← 반대로</span><span>같이 →</span></div><div class="lfm">${C.map(([k,t,r])=>`<span>${t}</span><em><i style="--k:var(--w-${k});${r>0?'left':'right'}:50%;width:${(Math.abs(r)*50).toFixed(1)}%"></i></em><span>${lfWord(r)}</span>`).join('')}</div></div>`:''}
-  <p class="lead">한국거래소 기준 장중 잠정치라 저녁 확정치와 조금 달라요. 그래프를 누르고 움직이면 그 시각 값이 보여요. 참고용이고 오늘 픽·흐름에는 쓰지 않아요.</p>`}
-/* 그래프를 누르고 움직이면 위 숫자가 그 시각 값으로 바뀜 */
-function lfBind(m){document.querySelectorAll('#dsh [data-lff]').forEach(b=>b.onclick=()=>{const y=$('#dsh').scrollTop;lff=+b.dataset.lff;regimeSheet(m);$('#dsh').scrollTop=y});
-  document.querySelectorAll('#dsh .lfc').forEach(c=>{const h=c.parentElement.querySelector('[data-lf]'),W=h.dataset.lf==='s'?LF.m[m].spot:LF.m[m].fut[lff][1],u=c.querySelector('u'),B=[...h.querySelectorAll('b')].slice(0,3),L=h.querySelector('.lfn'),T=LF.t.map(mins),n=T.length-1;
-  const put=i=>{B.forEach((b,q)=>{const v=W[LFW[q][0]][i];b.textContent=lfV(v);b.className=updn(v)})};
-  const mv=e=>{const r=c.getBoundingClientRect(),t=540+(e.clientX-r.left)/r.width*(c.dataset.end-540);let i=T.findLastIndex(x=>x<=t+2.5);i=Math.max(0,Math.min(n,i));put(i);L.textContent=LF.t[i];u.hidden=false;u.style.left=(T[i]-540)/(c.dataset.end-540)*100+'%'};
-  const off=()=>{put(n);L.textContent='순매수';u.hidden=true};c.onpointerdown=mv;c.onpointermove=mv;c.onpointerup=c.onpointerleave=c.onpointercancel=off})}
+function lfWith(m,D){const C=[['외국인 현물',D.spot.f],['기관 현물',D.spot.o],['개인 현물',D.spot.p],...D.fut.map(([t,w])=>['외국인 '+t.replace(' 전체',''),w.f])].map(([t,v])=>[t,lfCor(v,D.ix)]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);if(!C.length)return'';
+  const a=C[0],b=C.at(-1),A=a[1]>=.3,B=b[1]<=-.3;return `<p class="lfy">${A?`오늘 ${MK[m]}는 <b>${a[0]}</b>${B?`과 가장 같이, <b>${b[0]}</b>과는 반대로 움직였어요.`:'과 가장 같이 움직였어요.'}`:B?`오늘 ${MK[m]}는 <b>${b[0]}</b>과 반대로 움직였어요.`:`오늘 ${MK[m]}와 뚜렷하게 같이 움직인 쪽은 없어요.`}</p>`}
+function lfView(m){const D=LF.m[m],S=[['현물',D.spot],...D.fut];lff=Math.min(lff,S.length-1);const W=S[lff][1],n=LF.t.length-1,mx=Math.max(1,...LFW.map(([k])=>Math.max(...W[k].map(Math.abs)))),nm=LFW.find(x=>x[0]===lfk)[1],c=(D.ix[n]/D.pre-1)*100;
+  return `<p class="lfq">${lfSay(W)}</p><p>${MK[m]} ${f(D.ix[n],2)} <b class="${updn(c)}">${pct(c,1)}</b></p>
+  <div class="seg small" style="margin-top:16px" role="tablist" aria-label="현물·선물">${S.map((x,i)=>`<button type="button" role="tab" data-lff="${i}" aria-selected="${i===lff}">${x[0].replace(' 전체','')}</button>`).join('')}</div>
+  <div class="lfr" data-mx="${mx}">${LFW.map(([k,t])=>{const v=W[k][n],r=v-W[k][Math.max(0,n-6)];return `<button type="button" data-lfk="${k}" aria-pressed="${k===lfk}"><span>${t}</span><em><i class="${updn(v)}" style="width:${(Math.abs(v)/mx*50).toFixed(1)}%"></i></em><div><b class="${updn(v)}">${lfV(v)}</b><small>30분 ${lfV(r)}</small></div></button>`}).join('')}</div>
+  <div class="lfb"><div class="hd"><b class="lfn">${nm} 흐름</b><span><i></i>${MK[m]} 지수</span></div>${lfChart(W[lfk],D.ix)}</div>
+  <div class="lfb"><div class="hd"><b>${nm}, 언제 사고팔았나</b><span>시간대별 · 억원</span></div>${lfHours(W[lfk])}</div>
+  ${lfWith(m,D)}
+  <p class="lead">한국거래소 기준 장중 잠정치라 저녁 확정치와 조금 달라요. 참고용이고 오늘 픽·흐름에는 쓰지 않아요.</p>`}
+/* 이름을 누르면 아래 그림이 그 쪽으로, 그림을 누르고 움직이면 위 막대와 금액이 그 시각 값으로 */
+function lfBind(m){const D=LF.m[m],W=[D.spot,...D.fut.map(x=>x[1])][lff],q=(a,g)=>document.querySelectorAll('#dsh ['+a+']').forEach(b=>b.onclick=()=>{const y=$('#dsh').scrollTop;g(b);regimeSheet(m);$('#dsh').scrollTop=y});
+  q('data-lff',b=>{lff=+b.dataset.lff});q('data-lfk',b=>{lfk=b.dataset.lfk});
+  const c=$('#dsh .lfc'),u=c.querySelector('u'),L=$('#dsh .lfn'),R0=$('#dsh .lfr'),old=R0.innerHTML,nm=L.textContent,T=LF.t.map(mins),n=T.length-1;let on=0;
+  const mv=e=>{const r=c.getBoundingClientRect(),t=LFA+(e.clientX-r.left)/r.width*(LFZ-LFA),i=Math.max(0,Math.min(n,T.findLastIndex(x=>x<=t+2.5)));on=1;L.textContent=LF.t[i]+'까지';u.hidden=false;u.style.left=(T[i]-LFA)/(LFZ-LFA)*100+'%';
+    R0.querySelectorAll('button').forEach(b=>{const v=W[b.dataset.lfk][i],w=b.querySelector('em i'),x=b.querySelector('b');w.className=x.className=updn(v);w.style.width=Math.abs(v)/R0.dataset.mx*50+'%';x.textContent=lfV(v);b.querySelector('small').textContent=LF.t[i]})};
+  const off=()=>{if(!on)return;on=0;L.textContent=nm;u.hidden=true;R0.innerHTML=old;q('data-lfk',b=>{lfk=b.dataset.lfk})};c.onpointerdown=c.onpointermove=mv;c.onpointerup=c.onpointerleave=c.onpointercancel=off}
 function regimeSheet(m){const x=R.regime[m];if(!x)return;rgm=m;
   if(LF===undefined)lfLoad().then(()=>{if(LF&&DOPEN==='rg'&&rgm===m&&!$('#dsh').hidden)regimeSheet(m)});
   const lv=LF&&LF.m[m]&&CUR===DATES[0],fl=lv&&rgt==='flow';
