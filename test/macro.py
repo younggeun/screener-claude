@@ -19,8 +19,9 @@ PICK = {("US", "Interest Rate"): ("FOMC", "미국 금리 결정 (FOMC)"), ("US",
         ("US", "ISM Services PMI"): ("", "미국 ISM 서비스업"), ("KR", "Interest Rate Decision"): ("금통위", "한국 금리 결정 (금통위)"),
         ("KR", "Inflation Rate YoY"): ("", "한국 소비자물가"), ("KR", "Exports YoY"): ("", "한국 수출 (한 달 치)"),
         ("KR", "GDP Growth Rate QoQ Adv"): ("", "한국 GDP 속보")}
-# 연준이 발표한 2027년 FOMC (한국 날짜 = 회의 끝난 다음 날 새벽). 해마다 새로 적는다
-FIXED = {"2027-01-28": "FOMC", "2027-03-18": "FOMC", "2027-04-29": "FOMC", "2027-06-10": "FOMC", "2027-07-29": "FOMC", "2027-09-16": "FOMC", "2027-10-28": "FOMC"}
+# 미리 발표된 금리 결정일 (한국 날짜. FOMC 는 회의 끝난 다음 날 새벽). 2027년 것은 연준·한국은행 누리집에서 확인. 해마다 새로 적는다
+FIXED = {("US", "Interest Rate"): "2027-01-28 2027-03-18 2027-04-29 2027-06-10 2027-07-29 2027-09-16 2027-10-28 2027-11-18",
+         ("KR", "Interest Rate Decision"): "2027-01-14 2027-02-25 2027-04-09 2027-05-27 2027-07-15 2027-08-26 2027-10-15 2027-11-25"}
 
 
 def value(e: dict, k: str) -> str:
@@ -68,9 +69,10 @@ def macro(a: dt.date, b: dt.date, hol, ask=fetch) -> list[list]:
             continue
         t = dt.datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone(KST)
         got[(t.date().isoformat(), p[1])] = [t.date().isoformat(), f"{t:%H:%M}", *p, value(e, "actual"), value(e, "forecast"), value(e, "previous")]
-    have = {x[0][:7] for x in got.values() if x[2] == "FOMC"}
-    for d in FIXED:
-        if d[:7] not in have:
-            got[(d, "f")] = [d, "", *PICK[("US", "Interest Rate")], "", "", ""]
+    for k, days in FIXED.items():
+        have = {x[0][:7] for x in got.values() if x[2] == PICK[k][0]}
+        for d in days.split():
+            if d[:7] not in have:
+                got[(d, k)] = [d, "", *PICK[k], "", "", ""]
     rows = [x for x in got.values() if a.isoformat() <= x[0] <= b.isoformat()] + expiry(a, b, set(hol))
-    return sorted(rows, key=lambda x: (x[0], not x[2], x[1], x[3]))
+    return sorted(rows, key=lambda x: (x[0], x[1], x[3]))
