@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>아이폰 위젯 넣기</title>
+<link href="vendor/pretendard/pretendardvariable-dynamic-subset.css" rel="stylesheet">
+<style>:root{color-scheme:light dark;--bg:#F2F4F6;--s:#fff;--ink:#191F28;--mute:#4E5968;--wash:#F2F4F6}@media(prefers-color-scheme:dark){:root{--bg:#101114;--s:#1C1D22;--ink:#F2F4F6;--mute:#B0B8C1;--wash:#26282E}}
+*{box-sizing:border-box;margin:0}body{font:15px/1.55 "Pretendard Variable",-apple-system,sans-serif;background:var(--bg);color:var(--ink);padding:24px 16px calc(40px + env(safe-area-inset-bottom));max-width:520px;margin:auto;word-break:keep-all}
+h1{font-size:22px;line-height:1.35;margin-bottom:16px}section{background:var(--s);border-radius:18px;padding:16px;margin-bottom:12px}h2{font-size:15px;margin-bottom:4px}p{color:var(--mute);font-size:14px}
+button,.b{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:700 15px/1.2 inherit;font-family:inherit;background:var(--ink);color:var(--s);margin-top:12px;text-align:center;text-decoration:none}pre{background:var(--wash);border-radius:12px;padding:12px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;margin-top:12px;color:var(--mute);-webkit-user-select:all;user-select:all}</style>
+<h1>아이폰 홈 화면에<br>위젯 넣기</h1>
+<section><h2>1. Scriptable 앱 받기</h2><p>App Store에서 무료예요.</p><a class="b" href="https://apps.apple.com/app/scriptable/id1405459188">App Store 열기</a></section>
+<section><h2>2. 코드 복사</h2><p>아래 버튼을 누르세요.</p><button id="cp" type="button">코드 복사</button><pre id="code"></pre></section>
+<section><h2>3. 앱에 붙여 넣기</h2><p>Scriptable 오른쪽 위 + 를 누르고 빈 화면에 붙여 넣은 뒤, 아래 ▶ 를 누르면 미리보기가 떠요. 맨 위 이름을 "국장"으로 바꾸고 닫으면 저장돼요.</p></section>
+<section><h2>4. 홈 화면에 놓기</h2><p>홈 화면 빈 곳을 길게 눌러 위젯 추가 → Scriptable → 큰 크기(세 번째). 놓은 위젯을 길게 눌러 위젯 편집 → Script 에서 "국장"을 고르면 끝이에요.</p></section>
+<script>
+const code=`// 국장 스캔 위젯. 내용은 사이트에서 받아 와서, 고쳐져도 다시 붙여 넣지 않아도 됩니다.
+const BASE = '${location.origin}';
+const fm = FileManager.local(), f = fm.joinPath(fm.documentsDirectory(), 'gukjang-' + BASE.replace(/\\W/g, '') + '.js');
+let js = '';
+try { const r = new Request(BASE + '/widget.js'); r.timeoutInterval = 12; js = await r.loadString(); if (r.response.statusCode !== 200 || !js.includes('ListWidget')) throw 0; fm.writeString(f, js); }
+catch (e) { js = fm.readString(f); }
+await new (async () => {}).constructor('BASE', js)(BASE);
+Script.complete();`;
+document.getElementById('code').textContent=code;
+document.getElementById('cp').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(code);b.textContent='복사했어요'}catch(x){getSelection().selectAllChildren(document.getElementById('code'));b.textContent='아래 글을 길게 눌러 복사하세요'}setTimeout(()=>{b.textContent='코드 복사'},2500)};
+</script></html>
