@@ -10,9 +10,10 @@
 //   GET    /v1/watch                                → 오늘 보는 가격과 닿은 기록, 켠 묶음
 //   GET    /v1/look                                 → {open, day, ago}   장중 화면을 지금 새로 받을 수 있나, 마지막으로 누른 지 몇 ms
 //   POST   /v1/look                                 → 위와 같음   새로 받기 (src/look.js)
+//   GET    /v1/market                               → 가장 최근 장날의 시장 수급 (src/market.js). 사이트에 다 보이는 값이라 연동 없이 읽는다
 //   PUT    /v1/groups       {pick: true, …}          → {groups}    묶음 켜고 끄기
-// 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다, 저녁 스캔이 늦었는지는 18:50·19:50·20:50 에 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
-// 연동 말고는 모두 "Authorization: Bearer 기기id.기기열쇠". 열쇠·종목은 로그에 남기지 않는다.
+// 가격 감시는 평일 9:00~15:30 (한국 시각) 1분마다, 저녁 스캔이 늦었는지는 18:50·19:50·20:50 에, 시장 수급 모으기는 장중 3분마다 scheduled 로 돈다. 아래 PARTS 에 무엇을 끼우는지만 여기서 정한다.
+// 연동과 시장 수급 말고는 모두 "Authorization: Bearer 기기id.기기열쇠". 열쇠·종목은 로그에 남기지 않는다.
 import { Refuse } from "./refuse.js";
 import { dropDevice, linkDevice, listDevices, whoIs } from "./auth.js";
 import { dropPush, listening, pushKey, putPush, sendAll, testPush } from "./push.js";
@@ -23,6 +24,7 @@ import { quote } from "./quotes/naver.js";
 import * as flow from "./sources/flow.js";
 import * as my from "./sources/my.js";
 import * as pick from "./sources/pick.js";
+import { collect, dayFlow } from "./market.js";
 import { syncStars } from "./stars.js";
 import { run, today } from "./watcher.js";
 
@@ -32,6 +34,7 @@ const parts = (env) => ({
   quote,
   send: (notes) => sendAll(env, notes),
   listening: () => listening(env),
+  market: async () => { const r = await fetch(env.MARKET, { signal: AbortSignal.timeout(25000) }); return r.ok ? r.json() : null; },
   file: async () => {
     const r = await fetch(env.LEVELS, { signal: AbortSignal.timeout(8000) }), doc = r.ok ? await r.json() : null;
     return doc && doc.version === 1 && doc.stocks ? doc : null;
@@ -53,6 +56,7 @@ async function read(req) {
 async function route(req, env, ctx) {
   const path = new URL(req.url).pathname, at = `${req.method} ${path}`, now = Date.now();
   if (at === "POST /v1/devices") return [201, await linkDevice(env, await read(req), req.headers.get("cf-connecting-ip") || "", now)];
+  if (at === "GET /v1/market") return [200, await dayFlow(env)];
   if (!path.startsWith("/v1/")) throw new Refuse(404, "없는 주소");
   const me = await whoIs(env, req.headers.get("authorization"), now);
   if (at === "POST /v1/stars") return [200, await syncStars(env, await read(req), now)];
@@ -72,9 +76,9 @@ async function route(req, env, ctx) {
 
 export default {
   async scheduled(event, env) {
-    const late = event.cron?.startsWith("50 ");
-    try { await (late ? checkScan : run)(env, Date.now(), parts(env)); }
-    catch (e) { console.error((late ? "저녁 스캔 확인: " : "감시: ") + e.message); throw e; }
+    const [name, job] = event.cron?.startsWith("50 ") ? ["저녁 스캔 확인", checkScan] : event.cron?.startsWith("*/3 ") ? ["시장 수급", collect] : ["감시", run];
+    try { await job(env, Date.now(), parts(env)); }
+    catch (e) { console.error(`${name}: ${e.message}`); throw e; }
   },
   async fetch(req, env, ctx) {
     const from = req.headers.get("origin"), ok = !!from && env.SITES.split(",").some((s) => s.trim() === from);

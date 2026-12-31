@@ -781,11 +781,13 @@ function regimeHero(){const k=R.regime.KOSPI,q=R.regime.KOSDAQ;if(!k&&!q)return'
 const LV={g:['양호','b-양호'],c:['주의','b-중립'],r:['위험','b-약화']};
 const lvb=l=>`<span class="b ${LV[l][1]}">${LV[l][0]}</span>`;
 const rsnLv=s=>/아래|하락|분포일|×0|약화|이탈/.test(s)?'r':/회복|위로|돌파|상승|팔로스루|위 종목/.test(s)?'g':'c';
-/* 코스피·코스닥 창의 오늘 수급: live/flow.json (장중 5분마다 모은 '지금까지 순매수' 억원, 덮어씀). 보여 주기만 하고 고르는 데는 안 씀
+/* 코스피·코스닥 창의 오늘 수급: 알림 서버가 장중 3분마다 모은 '지금까지 순매수' 억원 (cloudflare/alert/src/market.js). 보여 주기만 하고 고르는 데는 안 씀
    {date, at, t:[시각], m:{KOSPI:{ix:[지수], pre:어제 종가, spot:{p,f,o}, fut:[[이름,{p,f,o}]]}}}  p 개인 · f 외국인 · o 기관. 자료가 없으면 예전처럼 국면만 */
 let LF,rgm='',rgt='flow',lff=0,lfk='';   /* lfk: 하나만 볼 때 f·o·p, 빈칸이면 셋 다 */
 const LFW=[['f','외국인'],['o','기관'],['p','개인']],lfE=v=>v>=1e4?f(v/1e4,2)+'조':f(v)+'억',lfV=v=>v==null?'-':v?(v>0?'+':'−')+lfE(Math.abs(v)):'0억';
-const lfLoad=()=>LF!==undefined?Promise.resolve():(LF=null,j('live/flow.json').then(x=>{LF=x&&x.m&&x.t.length>1?x:false}).catch(()=>{LF=false}));
+/* 열 때 1분 넘게 지났으면 새로 받음. 새로 그릴 것이 있으면 true, 못 받으면 있던 것을 그대로 */
+let LFt=0;const lfLoad=()=>{if(Date.now()-LFt<6e4)return Promise.resolve(false);LFt=Date.now();const was=LF&&LF.date+LF.at;
+  return fetch(MYURL+'/v1/market',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(x=>{if(!(x.m&&x.t.length>1))return false;LF=x;return LF.date+LF.at!==was}).catch(()=>{if(!LF)LFt=0;return false})};
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3),LFA=540,LFZ=930;
 /* 한 줄 결론: 고른 것(현물·선물)에서 가장 많이 판 쪽과 산 쪽. 100억이 안 되면 말하지 않음 */
 function lfSay(W){const L=LFW.map(([k,n])=>[n,W[k].at(-1)]).sort((a,b)=>a[1]-b[1]),a=L[0],b=L[2],s=a[1]<=-100,t=b[1]>=100,x=v=>lfE(Math.abs(v));
@@ -799,13 +801,13 @@ function lfChart(W,ix){const T=LF.t.map(mins),n=T.length-1,V=lfk?[W[lfk]]:LFW.ma
 function lfHours(W){const T=LF.t.map(mins),n=T.length-1,K=lfk?[lfk]:LFW.map(x=>x[0]),at=(v,m)=>v[T.findLastIndex(t=>t<=m)]??0,H=[9,10,11,12,13,14,15].map(h=>[h,T[n]>h*60?K.map(k=>at(W[k],Math.min(h*60+60,T[n]))-(h===9?0:at(W[k],h*60))):null]),mx=Math.max(1,...H.flatMap(x=>(x[1]||[]).map(Math.abs))),one=q=>(q>0?'+':q<0?'−':'')+f(Math.abs(q));
   return `<div class="lfw${lfk?'':' all'}">${H.map(([h,q])=>`<div>${lfk?`<b class="${q?updn(q[0]):''}">${q?one(q[0]):'&nbsp;'}</b>`:''}<em>${(q||[]).map((v,i)=>v?`<span class="${updn(v)}"><i style="height:${(Math.abs(v)/mx*50).toFixed(1)}%;${lfk?'':`--k:var(--w-${K[i]});left:${10+i*28}%`}"></i></span>`:'').join('')}</em>${h}시</div>`).join('')}</div>`}
 /* 15분마다 지수와 같은 쪽으로 움직였나: 15분 변화끼리의 상관 (-1~1). 여덟 번은 있어야 말함 */
-function lfCor(v,ix){const a=[],b=[];for(let i=3;i<v.length;i+=3){a.push(v[i]-v[i-3]);b.push(ix[i]-ix[i-3])}const n=a.length;if(n<8)return null;const m=q=>q.reduce((x,y)=>x+y,0)/n,p=m(a),q=m(b);let s=0,x=0,y=0;a.forEach((z,i)=>{s+=(z-p)*(b[i]-q);x+=(z-p)**2;y+=(b[i]-q)**2});return x&&y?s/Math.sqrt(x*y):null}
+function lfCor(v,ix){const T=LF.t.map(mins),a=[],b=[];let p0=0;for(let t=T[0]+15;t<=T.at(-1);t+=15){const i=T.findLastIndex(x=>x<=t);if(i===p0)continue;a.push(v[i]-v[p0]);b.push(ix[i]-ix[p0]);p0=i}const n=a.length;if(n<8)return null;const m=q=>q.reduce((x,y)=>x+y,0)/n,p=m(a),q=m(b);let s=0,x=0,y=0;a.forEach((z,i)=>{s+=(z-p)*(b[i]-q);x+=(z-p)**2;y+=(b[i]-q)**2});return x&&y?s/Math.sqrt(x*y):null}
 function lfWith(m,D){const C=[['외국인 현물',D.spot.f],['기관 현물',D.spot.o],['개인 현물',D.spot.p],...D.fut.map(([t,w])=>['외국인 '+t.replace(' 전체',''),w.f])].map(([t,v])=>[t,lfCor(v,D.ix)]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);if(!C.length)return'';
   const a=C[0],b=C.at(-1),A=a[1]>=.3,B=b[1]<=-.3;return `<p class="lfy">${A?`오늘 ${MK[m]}는 <b>${a[0]}</b>${B?`과 가장 같이, <b>${b[0]}</b>과는 반대로 움직였어요.`:'과 가장 같이 움직였어요.'}`:B?`오늘 ${MK[m]}는 <b>${b[0]}</b>과 반대로 움직였어요.`:`오늘 ${MK[m]}와 뚜렷하게 같이 움직인 쪽은 없어요.`}</p>`}
-function lfView(m){const D=LF.m[m],S=[['현물',D.spot],...D.fut];lff=Math.min(lff,S.length-1);const W=S[lff][1],n=LF.t.length-1,mx=Math.max(1,...LFW.map(([k])=>Math.max(...W[k].map(Math.abs)))),nm=lfk?LFW.find(x=>x[0]===lfk)[1]:'셋 다',c=(D.ix[n]/D.pre-1)*100;
+function lfView(m){const D=LF.m[m],S=[['현물',D.spot],...D.fut];lff=Math.min(lff,S.length-1);const W=S[lff][1],n=LF.t.length-1,ago=Math.max(0,LF.t.findLastIndex(x=>mins(x)<=mins(LF.t[n])-30)),mx=Math.max(1,...LFW.map(([k])=>Math.max(...W[k].map(Math.abs)))),nm=lfk?LFW.find(x=>x[0]===lfk)[1]:'셋 다',c=(D.ix[n]/D.pre-1)*100;
   return `<p class="lfq">${lfSay(W)}</p><p>${MK[m]} ${f(D.ix[n],2)} <b class="${updn(c)}">${pct(c,1)}</b></p>
   <div class="seg small" style="margin-top:16px" role="tablist" aria-label="현물·선물">${S.map((x,i)=>`<button type="button" role="tab" data-lff="${i}" aria-selected="${i===lff}">${x[0].replace(' 전체','')}</button>`).join('')}</div>
-  <div class="lfr${lfk?'':' all'}" data-mx="${mx}">${LFW.map(([k,t])=>{const v=W[k][n],r=v-W[k][Math.max(0,n-6)];return `<button type="button" data-lfk="${k}" style="--k:var(--w-${k})" aria-pressed="${k===lfk}"><span>${t}</span><em><i class="${updn(v)}" style="width:${(Math.abs(v)/mx*50).toFixed(1)}%"></i></em><div><b class="${updn(v)}">${lfV(v)}</b><small>30분 ${lfV(r)}</small></div></button>`}).join('')}</div>
+  <div class="lfr${lfk?'':' all'}" data-mx="${mx}">${LFW.map(([k,t])=>{const v=W[k][n],r=v-W[k][ago];return `<button type="button" data-lfk="${k}" style="--k:var(--w-${k})" aria-pressed="${k===lfk}"><span>${t}</span><em><i class="${updn(v)}" style="width:${(Math.abs(v)/mx*50).toFixed(1)}%"></i></em><div><b class="${updn(v)}">${lfV(v)}</b><small>30분 ${lfV(r)}</small></div></button>`}).join('')}</div>
   <div class="lfb"><div class="hd"><b class="lfn">${lfk?nm+' 흐름':'오늘 흐름'}</b><span><i></i>${MK[m]} 지수</span></div>${lfChart(W,D.ix)}</div>
   <div class="lfb"><div class="hd"><b>${lfk?nm+', 언제':'언제'} 사고팔았나</b>${lfk?'<button type="button" data-lfk="">셋 다 보기</button>':'<span>시간대별 · 위가 산 것</span>'}</div>${lfHours(W)}</div>
   ${lfWith(m,D)}
@@ -814,11 +816,11 @@ function lfView(m){const D=LF.m[m],S=[['현물',D.spot],...D.fut];lff=Math.min(l
 function lfBind(m){const D=LF.m[m],W=[D.spot,...D.fut.map(x=>x[1])][lff],q=(a,g)=>document.querySelectorAll('#dsh ['+a+']').forEach(b=>b.onclick=()=>{const y=$('#dsh').scrollTop;g(b);regimeSheet(m);$('#dsh').scrollTop=y});
   q('data-lff',b=>{lff=+b.dataset.lff});q('data-lfk',b=>{lfk=lfk===b.dataset.lfk?'':b.dataset.lfk});
   const c=$('#dsh .lfc'),u=c.querySelector('u'),L=$('#dsh .lfn'),R0=$('#dsh .lfr'),old=R0.innerHTML,nm=L.textContent,T=LF.t.map(mins),n=T.length-1;let on=0;
-  const mv=e=>{const r=c.getBoundingClientRect(),t=LFA+(e.clientX-r.left)/r.width*(LFZ-LFA),i=Math.max(0,Math.min(n,T.findLastIndex(x=>x<=t+2.5)));on=1;L.textContent=LF.t[i]+'까지';u.hidden=false;u.style.left=(T[i]-LFA)/(LFZ-LFA)*100+'%';
+  const mv=e=>{const r=c.getBoundingClientRect(),t=LFA+(e.clientX-r.left)/r.width*(LFZ-LFA),i=Math.max(0,Math.min(n,T.findLastIndex(x=>x<=t+1.5)));on=1;L.textContent=LF.t[i]+'까지';u.hidden=false;u.style.left=(T[i]-LFA)/(LFZ-LFA)*100+'%';
     R0.querySelectorAll('button').forEach(b=>{const v=W[b.dataset.lfk][i],w=b.querySelector('em i'),x=b.querySelector('b');w.className=x.className=updn(v);w.style.width=Math.abs(v)/R0.dataset.mx*50+'%';x.textContent=lfV(v);b.querySelector('small').textContent=LF.t[i]})};
   const off=()=>{if(!on)return;on=0;L.textContent=nm;u.hidden=true;R0.innerHTML=old;q('data-lfk',b=>{lfk=lfk===b.dataset.lfk?'':b.dataset.lfk})};c.onpointerdown=c.onpointermove=mv;c.onpointerup=c.onpointerleave=c.onpointercancel=off}
 function regimeSheet(m){const x=R.regime[m];if(!x)return;rgm=m;
-  if(LF===undefined)lfLoad().then(()=>{if(LF&&DOPEN==='rg'&&rgm===m&&!$('#dsh').hidden)regimeSheet(m)});
+  lfLoad().then(ok=>{if(ok&&DOPEN==='rg'&&rgm===m&&!$('#dsh').hidden)regimeSheet(m)});
   const lv=LF&&LF.m[m]&&CUR===DATES[0],fl=lv&&rgt==='flow';
   const pos=(a,b,lab,extra)=>{if(b==null)return'';const up=a>b;return `<div class="rl"><span>${lab}</span><b><em class="${up?'lv-g':'lv-r'}">${up?'위':'아래'} ${pct((a/b-1)*100,1)}</em><br><small>${f(b,2)}${extra||''}</small></b></div>`};
   const dn=x.distribution_days.length,dl=dn>=6?'r':dn>=3?'c':'g';
@@ -1187,7 +1189,8 @@ const MYNAME=(()=>{const u=navigator.userAgent,app=navigator.standalone===true||
   const os=/iPhone/.test(u)?'아이폰':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'아이패드':/Android/.test(u)?'안드로이드':'PC';
   return os+' '+(app?'홈 화면 앱':/Edg/.test(u)?'엣지':/SamsungBrowser/.test(u)?'삼성 인터넷':/CriOS|Chrome/.test(u)?'크롬':/FxiOS|Firefox/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'브라우저')})();
 const MYSITE='https://screener-claude.pages.dev';
-const MYC=MySync.client({url:'https://screener-alert.screener-83c803.workers.dev',site:MYSITE,here:location.origin,name:MYNAME,fetch:(u,o)=>fetch(u,o),changed:myChanged,
+const MYURL='https://screener-alert.screener-83c803.workers.dev';
+const MYC=MySync.client({url:MYURL,site:MYSITE,here:location.origin,name:MYNAME,fetch:(u,o)=>fetch(u,o),changed:myChanged,
   store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}});
 const MYP=MyPush.client({nav:navigator,Notification:window.Notification,PushManager:window.PushManager,linked:()=>MYC.linked(),call:MYC.call,
   home:navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)}});
