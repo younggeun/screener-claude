@@ -23,6 +23,7 @@ import { checkScan } from "./late.js";
 import { look, pressLook } from "./look.js";
 import { quote } from "./quotes/naver.js";
 import * as flow from "./sources/flow.js";
+import * as ipo from "./sources/ipo.js";
 import * as my from "./sources/my.js";
 import * as pick from "./sources/pick.js";
 import { collect, dayFlow } from "./market.js";
@@ -30,7 +31,7 @@ import { syncStars } from "./stars.js";
 import { run, today } from "./watcher.js";
 
 const parts = (env) => ({
-  sources: [pick, my, flow],   // 앞이 먼저
+  sources: [pick, my, ipo, flow],   // 앞이 먼저
   groups: () => groups(env),
   quote,
   send: (notes) => sendAll(env, notes),

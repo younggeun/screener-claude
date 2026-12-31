@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { d1 } from "./d1.js";
 import { run, today } from "../src/watcher.js";
 import * as flow from "../src/sources/flow.js";
+import * as ipo from "../src/sources/ipo.js";
 import { groups, putGroups } from "../src/groups.js";
 import * as my from "../src/sources/my.js";
 import * as pick from "../src/sources/pick.js";
@@ -334,4 +335,27 @@ test("흐름으로 보던 종목을 장중에 MY 에 담으면 그때부터는 �
   s.quotes = { "000021": hit, "000022": q(8000) }; await s.go("09:00"); s.star("000022"); await s.go("09:10");
   s.quotes["000022"] = hit; await s.go("09:11");
   assert.deepEqual(s.sent.map((n) => n.body.split(" · ").at(-1)), ["흐름", "MY"]);
+});
+
+test("신규상장: 켰을 때만, 첫날 고가 밑에 있고 하루에 닿을 수 있는 종목만, 넘으면 바로", async () => {
+  const s = setup(doc({})), r = (code, h1, close, days = 10) => ({ code, name: "새" + code, h1, close, days });
+  let bad = false; const asked = [];
+  s.parts.sources = [pick, my, ipo, flow];
+  s.parts.page = async (p) => { asked.push(p); if (bad) throw new Error("x"); return { rows: [r("000001", 10000, 9000), r("000002", 10000, 7000), r("000003", 10000, 10500), r("000004", 10000, 9000, 60), r("000005", 10000, 10000)] }; };
+  s.quotes = { "000001": q(9500, { prev: 9000 }), "000005": q(10000) };
+  await s.go("09:00"); assert.deepEqual(asked, []);                                // 처음에는 꺼짐
+  await putGroups(s.env, { ipo: true }); await s.go("09:01");
+  assert.deepEqual(asked, ["ipo/2026-12-24.json"]);
+  assert.deepEqual((await today(s.env)).watch.map((w) => [w.code, w.say]), [["000001", "첫날 고가 10,000 넘음"], ["000005", "첫날 고가 10,000 넘음"]]);
+  bad = true; s.star("777777"); await s.go("09:02");                                // 다시 맞추다 못 받아도 보던 것은 그대로
+  assert.equal((await today(s.env)).watch.length, 2);
+  s.quotes["000001"] = q(10100, { prev: 9000, o: 9500, l: 9500 }); await s.go("09:03"); await s.go("09:04");
+  assert.deepEqual(s.sent.map((n) => [n.title, n.body]), [["새000001 첫날 고가 10,000 넘음", "지금 10,100 (+12.2%) · 신규상장 참고"]]);
+});
+
+test("신규상장 파일을 아침에 못 받아도 다른 알림은 온다", async () => {
+  const s = setup(doc(PICKS)); s.parts.sources = [pick, my, ipo, flow]; s.parts.page = async () => { throw new Error("x"); };
+  await putGroups(s.env, { ipo: true });
+  s.quotes = { "192820": q(361500, { prev: 344000, o: 350000, l: 350000 }) }; await s.go("09:00");
+  assert.deepEqual(s.titles(), ["코스맥스 피벗 361,000 넘음"]);
 });

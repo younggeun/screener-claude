@@ -3,7 +3,7 @@ import { Refuse } from "./refuse.js";
 
 // eve 는 묶음이 아니라 MY 저녁 알림 (src/evening.js)
 // 처음 상태. flow 의 이름은 가격 파일의 flow.state 와 짝이다 (sources/flow.js)
-const FIRST = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false, eve: true };
+const FIRST = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false, ipo: false, eve: true };
 
 export async function groups(env) {
   const { results } = await env.DB.prepare("SELECT name, val FROM switches").all();

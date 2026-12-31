@@ -1,5 +1,5 @@
 // 가격 감시: 오늘 볼 가격(watch)과 현재가를 비교해 닿은 것을 알린다. 픽인지 MY 인지, 네이버인지, 웹 푸시인지는 모른다.
-//   run(env, now, {file(), sources, groups(), quote(코드들, 차례, 급한 수), send(알림들), listening()})
+//   run(env, now, {file(), sources, groups(), quote(코드들, 차례, 급한 수), send(알림들), listening(), page(사이트 파일)})
 // 규칙은 docs/specs/alerts.md 6번.
 import { won } from "./won.js";
 
@@ -31,10 +31,10 @@ export async function notice(env, day, now, kind, send, [title, body] = NOTE[kin
 }
 
 // 오늘 볼 가격을 새로 맞춘다. 앞 출처가 이긴다. 이미 있던 줄은 그대로 두고, 더해진 것과 빠진 것만 고친다.
-async function plan(env, day, doc, sources, on, fresh) {
+async function plan(env, day, doc, sources, on, fresh, page) {
   const seen = new Set(), codes = new Set(), over = new Set(), none = new Set(), rows = [];
   for (const s of sources) {
-    const got = await s.rows(doc, env, on);
+    const got = await s.rows(doc, env, on, page);
     for (const c of got.none || []) none.add(c);
     for (const r of got.rows) {
       const key = `${r.code}|${r.price}|${r.dir}`;
@@ -55,7 +55,7 @@ async function plan(env, day, doc, sources, on, fresh) {
   return { over: [...over], none: [...none] };
 }
 
-export async function run(env, now, { file, sources, groups, quote, send, listening }) {
+export async function run(env, now, { file, sources, groups, quote, send, listening, page }) {
   const { day, week, min } = clock(now);
   if (week === 0 || week === 6 || min < OPEN || min > CLOSE) return "쉼";
   if (!(await listening())) return "받을 기기 없음";
@@ -69,7 +69,7 @@ export async function run(env, now, { file, sources, groups, quote, send, listen
     const state = !doc ? "fail" : ok ? "ok" : doc.next_open ? "old" : "none";
     if (!ok && d && d.state === "ok") {}                                      // 잘 보던 중에 못 받았으면 하던 대로, 다음 1분에 다시
     else {
-      const more = ok ? await plan(env, day, doc, sources, on, min > OPEN + 5) : {};
+      const more = ok ? await plan(env, day, doc, sources, on, min > OPEN + 5, page) : {};
       await env.DB.prepare(`INSERT INTO days (day, state, file, sig, made, tried, more) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
         ON CONFLICT (day) DO UPDATE SET state = excluded.state, file = excluded.file, sig = excluded.sig, tried = excluded.tried, more = excluded.more`)
         .bind(day, state, doc ? doc.date : null, sig, made, now, JSON.stringify(more)).run();

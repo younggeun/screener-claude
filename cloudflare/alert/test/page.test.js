@@ -116,3 +116,10 @@ test("저녁에 생긴 일: 가장 최근 스캔 날 것만, 급한 것부터, �
   p.ctx.watch({ day: null, groups: { eve: false }, eve: { day: "2026-12-28", rows: [] } }); assert.match(vm.runInContext("eveBox()", p.ctx), /없어요.*aria-checked="false"/s);
   p.ctx.watch({ day: null, groups: {}, eve: { day: "2026-12-24", rows } }); assert.equal(vm.runInContext("eveBox()", p.ctx), "");
 });
+
+test("신규상장 스위치는 서버가 알 때만, 참고용이라는 말과 함께 보인다", () => {
+  const p = page({ store: { mylink: '{"id":"a1","key":"k"}' } }), g = { pick: true, my: true, break: false, near: false, hold: false, slip: false, strong: false };
+  vm.runInContext("R.picks=[];R.wide=[];R.strong=[]", p.ctx);
+  p.ctx.watch({ day: null, groups: g }); assert.ok(!p.ctx.myBox().includes("첫날 고가"));
+  p.ctx.watch({ day: null, groups: { ...g, ipo: false } }); assert.match(p.ctx.myBox(), /참고용이에요.*aria-checked="false"[^>]*data-grp="ipo"/s);
+});
