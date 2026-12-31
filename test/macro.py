@@ -120,4 +120,5 @@ def us_earn(a: dt.date, b: dt.date, old=(), ask=fetch_us) -> list[list]:
                 out[(x["s"], d)] = [d.isoformat(), p, *US[x["s"]], 1 if known else 0, "", eps(fn)]
     new = [r for r in out.values() if a.isoformat() <= r[0] <= b.isoformat()]
     have = {(r[0], r[2]) for r in new}
-    return sorted(new + [r for r in old if r[4] == 2 and r[0] >= a.isoformat() and (r[0], r[2]) not in have])   # 지난 분기 것은 남겨 둠
+    return sorted(new + [r for r in old if r[4] == 2 and r[0] >= a.isoformat() and (r[0], r[2]) not in have],   # 지난 분기 것은 남겨 둠
+                  key=lambda r: (r[0], ["새벽", "낮", "밤", ""].index(r[1]), r[2]))

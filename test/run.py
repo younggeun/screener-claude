@@ -1,4 +1,4 @@
-"""미리보기(위젯 시안 widget.html, 사이트 전체 색 규칙, 일정 달력의 매크로 6, 미국 실적): 지금 사이트 자료 + 작업 중인 화면 + 가상 수급. 주소는 claude-test.screener-claude.pages.dev (실제 주소 아님)."""
+"""미리보기(위젯 시안 widget.html, 사이트 전체 색 규칙, 일정 달력의 매크로 7, 미국 실적): 지금 사이트 자료 + 작업 중인 화면 + 가상 수급. 주소는 claude-test.screener-claude.pages.dev (실제 주소 아님)."""
 import datetime as dt, glob, json, pathlib, re, shutil, subprocess, sys
 sys.path.insert(0, "test")
 import requests
