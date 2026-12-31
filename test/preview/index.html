@@ -2074,8 +2074,14 @@ async function load(d){
   try{DATES=await j('dates.json')}catch(e){$('#title').textContent='아직 결과가 없어요';$('#view').innerHTML=empty('아직 스캔 결과가 없어요','평일 16:45에 첫 스캔이 돌면 여기에 나와요.');return}
   initDates();inGet();
   [A,AP,T]=await Promise.all([j('arena.json').catch(()=>null),j('arena-picks.json').catch(()=>null),j('track.json').catch(()=>null)]);
-  await load(DATES[0]);
+  await load(DATES[0]);linkOpen();window.addEventListener('hashchange',linkOpen);
 })();
+/* 위젯에서 바로 여는 주소: #KOSPI · #KOSDAQ (오늘 수급) · #pick · #pick-종목코드 · #ipo (공모주 일정). 연 뒤에는 주소에서 지움 */
+function linkOpen(){const h=location.hash.slice(1);if(!h||!R)return;history.replaceState(null,'',location.pathname+location.search);
+  if(h==='KOSPI'||h==='KOSDAQ'){DOPEN='rg';rgt='flow';regimeSheet(h)}
+  else if(h==='pick')go('picks');
+  else if(/^pick-[0-9A-Z]{6}$/.test(h)){go('picks');const c=h.slice(5),i=R.picks.findIndex(p=>p.code===c);if(i>=0)openPick(i)}
+  else if(h==='ipo')calLoad().then(()=>{if(CL&&CL.ipo)cf='i';go('cal')})}
 </script>
 </body>
 </html>
