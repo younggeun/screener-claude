@@ -1047,17 +1047,17 @@ function wLi(x,tag){const g=(x.top/x.close-1)*100,q=inReport(x.code);return `<li
     <div class="ws">${dots(x.group?esc(hn(x.group)):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div></div><div class="wc" data-wc="${x.code}">${wCandle(x.code)}</div></li>`}
 /* Re-birth (참고용, 시험 36 에서 떨어짐): 반토막 났다가 거래가 터지고, 버티다 다시 넘은 것 (screener/rebirth.py) */
 const aliveX=c=>{const x=(R.alive||[]).find(p=>p.code===c);return x&&{...x,sup:x.cut}};
-function aLi(x){const st=flowSt(x.code),bad=x.close<x.cut,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="name">${esc(x.name)}${star(x.pc?{...x,close:x.pc}:x,q?q.st:'')}${x.again===R.date?chip('오늘 다시 넘음','n'):''}${x.noP?chip('종가 기준'):''}${st?chip(st):''}${bad?chip('지금 깨짐','s-cau'):''}</div><div class="wl">
+function aLi(x){const st=flowSt(x.code),bad=x.close<x.cut,q=inReport(x.code);return `<li data-code="${x.code}" data-nm="${esc(x.name)}"><div class="name">${esc(x.name)}${star(x.pc?{...x,close:x.pc}:x,q?q.st:'')}${x.again===R.date?chip('오늘 다시 넘음','n'):''}${x.noP?chip('종가 기준'):''}${st?chip(st):''}${rbOnly(x.code)?chip('Re-birth'):''}${bad?chip('지금 깨짐','s-cau'):''}</div><div class="wl">
     <div class="wp"><b>${f(x.close)}</b> <span class="${updn(x.change_pct)}">${pct(x.change_pct,1)}</span></div>
     <div class="ws">${sd(x.burst)} 터짐 → <b>${sd(x.again)}</b> 다시 넘음</div>
     <div class="ws">저점 ${f(x.low)}에서 <b>${pct((x.close/x.low-1)*100,0)}</b></div>
     <div class="ws">1년 고점 ${f(x.peak)}에서 <b>${pct((x.close/x.peak-1)*100,0)}</b></div>
     <div class="ws">깨지는 자리 <b>${f(x.cut)}</b> (${pct((x.cut/x.close-1)*100,0)})</div>
     <div class="ws">${dots(x.group?esc(hn(x.group)):'',wOrd==='mcap'&&x.mcap_eok!=null?'시총 '+big(x.mcap_eok):big(x.value_eok))}</div>${x.mates?`<div class="ws"><b>같은 업종 ${x.mates}종목도 터짐</b></div>`:''}</div><div class="wc" data-al data-wc="${x.code}">${wCandle(x.code,aliveX(x.code))}</div></li>`}
-let aMate=false;const MATE=3,sd=d=>+d.slice(5,7)+'/'+ +d.slice(8,10);
-function aliveBox(ok){const A=(R.alive||[]).filter(ok),m=A.filter(x=>x.mates>=MATE).length,L=aMate?A.filter(x=>x.mates>=MATE):A,t='Re-birth',n=L.filter(x=>x.again===R.date).length;return !A.length?'':`<details class="wg w-st" id="alive" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${A.length} <span class="ref">참고용</span></b></summary>
+let aMate=false;const sd=d=>+d.slice(5,7)+'/'+ +d.slice(8,10);
+function aliveBox(ok){const A=(R.alive||[]).filter(ok),m=A.filter(x=>x.mates>=MATE).length,L=aMate?A.filter(x=>x.mates>=MATE):A,t='Re-birth',n=A.filter(x=>x.again===R.date).length;return !A.length?'':`<details class="wg w-st" id="alive" data-wst="${t}"${wdOpen[t]?' open':''}><summary><b>${t} ${A.length} <span class="ref">참고용</span></b></summary>
    <p>1년 고점에서 반토막 났다가, 거래가 터지며 오른 뒤 <b>안 무너지고 다시 넘은</b> 종목이에요. 최근 20거래일 것만 보여요.${n?` 오늘 넘은 것은 ${n}종목.`:''}</p>
-   <p><b class="cau">좋은 신호가 아니에요.</b> 과거(2016~2022년)에 재 보니 두 달 반 뒤 평균이 지수보다 4.8%p 낮았고, 100개 중 47개는 그 사이 20% 넘게 빠졌어요. 테마를 보고 직접 고르세요.</p>${m?`<div class="wk"><button type="button" class="sw" role="switch" aria-checked="${aMate}" data-amate><i></i>업종이 함께 터진 ${m}개만</button></div><p>같은 업종에서 5거래일 안에 ${MATE}종목 이상 더 터진 것이에요. 과거에는 이쪽이 덜 나빴지만, 그래도 지수를 이기지는 못했어요.</p>`:''}<ul>${wdOpen[t]?wRows(L.map(x=>({...x,sup:x.cut})),aLi):''}</ul></details>`}
+   <p><b class="cau">좋은 신호가 아니에요.</b> 과거(2016~2022년)에 재 보니 두 달 반 뒤 평균이 지수보다 4.8%p 낮았고, 100개 중 47개는 그 사이 20% 넘게 빠졌어요. 테마를 보고 직접 고르세요.</p>${A.some(x=>rbOnly(x.code))?`<p>이름 옆 ${chip('Re-birth')} 표시 ${A.filter(x=>rbOnly(x.code)).length}종목은 업종이 함께 터졌는데 오늘 픽·관심·흐름 어디에도 없는 것이에요.</p>`:''}${m?`<div class="wk"><button type="button" class="sw" role="switch" aria-checked="${aMate}" data-amate><i></i>업종이 함께 터진 ${m}개만</button></div><p>같은 업종에서 5거래일 안에 ${MATE}종목 이상 더 터진 것이에요. 과거에는 이쪽이 덜 나빴지만, 그래도 지수를 이기지는 못했어요.</p>`:''}<ul>${wdOpen[t]?wRows(L.map(x=>({...x,sup:x.cut})),aLi):''}</ul></details>`}
 /* 누가 사고 있나: mood/날짜.json 의 own {코드: [외국인 연속일, 연기금, 투신, 외국인·연기금 5일 합계가 둘 다 10억 이상이면 1]}. 3일 이상·합계 10억 이상만 들어 있음. 흐름을 뽑는 데는 안 씀 */
 /* 외인 상위: mood/날짜.json 의 fx {코드: [외국인 20일 순매수 ÷ 거래대금 %, 상위면 1]}. 같은 시장 흐름 종목의 위 20% (시험 34) */
 const fxOf=c=>{const M=MD[R&&R.date];return M&&M.fx&&M.fx[c]||null},fxHot=c=>!!(fxOf(c)||[])[1],hasFx=()=>{const M=MD[R&&R.date];return !!(M&&Object.keys(M.fx||{}).length)};
@@ -1069,8 +1069,10 @@ const ownBar=L=>{const M=moodGet(R.date);if(!M||!M.own)return'';return `<p class
 const flowRow=c=>[...(R.wide||[]),...(R.strong||[]),...(R.thin||[])].find(x=>x.code===c);
 const flowLb=c=>flowSt(c)||((R.thin||[]).some(x=>x.code===c)?'거래 적음':'');
 const chip=(t,k)=>`<span class="wn ${k||'s-'+((WS.find(z=>z[0]===t)||[])[1]||'')}">${t}</span>`;
+/* Re-birth 태그: 업종이 함께 터졌고 오늘 픽·관심·흐름·강한 종목·거래 적은 종목 어디에도 없는 것만 (참고용이라 회색) */
+const MATE=3,rbOnly=c=>(R.alive||[]).some(x=>x.code===c&&x.mates>=MATE&&x.close>=x.cut)&&!['picks','watch','wide','strong','thin'].some(k=>(R[k]||[]).some(x=>x.code===c));
 function whereTags(c,st){const p=R.picks.some(y=>y.code===c),l=flowLb(c),h=pastOf(c);
-  return (l?chip(l):p?'':chip(hasFlow()?'흐름 밖':MST[st]||'목록 밖'))+(h&&h.state!=='깨짐'?chip('지난 픽'):'')+(p?chip('오늘 픽','p'):'')}
+  return (l?chip(l):p?'':rbOnly(c)?chip('Re-birth'):chip(hasFlow()?'흐름 밖':MST[st]||'목록 밖'))+(h&&h.state!=='깨짐'?chip('지난 픽'):'')+(p?chip('오늘 픽','p'):'')}
 /* 종목 찾기 (맨 위 돋보기): 이름·코드·업종·첫소리. 흐름 목록에 있으면 그 줄 그대로, 없으면 그날 전 종목 기록(snap/날짜.json)에서 */
 const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=t=>t.replace(/[가-힣]/g,c=>CHO[Math.floor((c.charCodeAt(0)-44032)/588)]),wNorm=t=>t.normalize('NFC').toLowerCase().replace(/\s/g,'');
 /* 0 똑같음 · 1 앞부분 · 2 안에 있음 · 3 첫소리 · 4 업종 · -1 아님 */
@@ -1522,7 +1524,7 @@ function moverView(){const d=CUR,M=MV[d];histLoad();
   const why={up:'10%↑ · 거래대금 10억↑ · 많이 오른 순',val:'20일 평균 3배↑ · 50억↑ · 많이 늘어난 순',high:'52주 기준 · 거래대금 1억↑ · 시총 큰 순',low:'52주 기준 · 거래대금 1억↑ · 시총 큰 순'}[mk];
   return `${mk==='high'||mk==='low'?`<div class="mvn"><b>${MVK[mk]} 총 ${M.n[mk+'_all']}개</b><span>${(x=>x?`전일 대비 ${x>0?'+':'−'}${Math.abs(x)}개`:'전일과 같음')(M.n[mk+'_all']-M.n[mk+'_prev'])}</span></div>
   <p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:` · ${L.length}개`}</p>`:`<p class="lead">${why}${n>L.length?` · ${n}개 중 ${L.length}개`:''}</p>`}
-  ${L.length?`<div class="list rows">${more20(L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
+  ${L.length?`<div class="list rows">${more20(L.map(([c,nm,g,px,ch,v,x,mc],i)=>{const t=flowLb(c)||R.picks.some(p=>p.code===c)||pastOf(c)||rbOnly(c)?whereTags(c,'').replace(chip('흐름 밖'),''):'';
     return `<div class="row frow mv"><div class="rk">${i+1}</div>${av(nm,'',c)}<div><div class="name" data-code="${c}" data-nm="${esc(nm)}"><span class="nt">${esc(nm)}</span>${star({code:c,name:nm,close:px},(inReport(c)||{}).st||'',d)}${t}</div><div class="sub">${dots(g?esc(hn(g)):'',mk==='val'||mc==null?big(v):'시총 '+big(mc))}</div></div>
    <div class="r"><b class="${mk==='val'?'':updn(ch)}">${mk==='val'?f(x,1)+'배':pct(ch,1)}</b><small>${mk==='val'?`<span class="${updn(ch)}">${pct(ch,1)}</span>`:f(px)}</small></div></div>`}))}</div>`:empty(`${md(d)}에는 ${MVK[mk]} 종목이 없어요`,'')}`}
 /* 주체: [칸 이름, 금액 키, 옆에 같이 보일 주체, 그 금액 키] */
@@ -1796,7 +1798,7 @@ function trLine(c){const g=(R.going||[]).find(x=>x.code===c&&x.state!=='끝남')
 const whyTx=w=>esc(w.replace(/^52주 고점 대비 -?([\d.]+)% \(기준 -?([\d.]+)% 안\)$/,'고점 −$1% (기준 −$2% 안)'));
 /* 흐름·MY·검색·업종에서 여는 종목 창: 오늘 픽 창과 같은 카드 모양 (점수는 픽에만 있어 뺌) */
 const k1t=(ok,n)=>`<div class="kc"><h3>추세 조건<span>${n} / 8</span></h3><div class="k1c">${ok.map((x,i)=>`<div>${mark(x==null?null:!!x)}${K1T[i]}</div>`).join('')}</div></div>`;
-function detBody(s,own=''){const st=s.st?STN[s.st]:(R.wide||[]).some(x=>x.code===s.code)?'흐름':'목록 밖',g=k=>s.ma[k]==null?null:[`${k}일선 대비`,pct(s.ma[k],1),s['ma'+k]?f(s['ma'+k]):'',updn(s.ma[k])],y=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
+function detBody(s,own=''){const st=s.st?STN[s.st]:(R.wide||[]).some(x=>x.code===s.code)?'흐름':rbOnly(s.code)?'Re-birth (참고용)':'목록 밖',g=k=>s.ma[k]==null?null:[`${k}일선 대비`,pct(s.ma[k],1),s['ma'+k]?f(s['ma'+k]):'',updn(s.ma[k])],y=(l,v)=>[l,v==null?null:pct(v,1),'',updn(v)];
   const w=s.st==='W'&&(R.watch||[]).find(x=>x.code===s.code),z=w&&w.pullback,k=w&&w.risk,sk=z||(k?{stop:k.stop,entry:k.entry}:null);
   return `<div class="kc k1s"><h3>지금 상태<span>${st}</span></h3>${w?k1n([['점수',f(w.score,1),`${w.grade}등급`],['셋업',esc(w.main_setup)],sk?[z?'눌림 진입':'진입',z?`${f(z.low)}~${f(z.high)}`:f(sk.entry)]:null,sk?['손절',f(sk.stop)]:null]):''}<div class="kvs">${kv([s.st==='B'?['매수 대상','아님']:!s.st&&s.why?['픽이 아닌 이유',whyTx(s.why)]:null])}${trLine(s.code)}</div></div><div class="gchart"></div>
    ${k1t(s.tt_items.map(x=>x[2]),s.tt)}
