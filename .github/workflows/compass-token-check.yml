@@ -1,0 +1,16 @@
+# 임시: GH_DISPATCH_TOKEN 으로 나침반 아침 작업을 한 번 불러 본다. 확인 뒤 브랜치째 지운다. main 에 합치지 않는다
+name: compass-token-check
+on: { push: { branches: ["claude/compass-token-check"] } }
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env: { T: "${{ secrets.GH_DISPATCH_TOKEN }}" }
+    steps:
+      - run: |
+          [ -n "$T" ] || { echo "결과: 시크릿 없음"; exit 1; }
+          go() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" "$@"; }
+          A=https://api.github.com/repos/younggeun
+          echo "결과: 스캔 보기 $(go $A/screener-claude/actions/workflows/scan.yml), 차트 보기 $(go $A/Chart/actions/workflows/data.yml), 나침반 보기 $(go $A/us-compass-claude/actions/workflows/morning.yml)"
+          echo "결과: 나침반 부르기 $(go -X POST $A/us-compass-claude/actions/workflows/morning.yml/dispatches -d '{"ref":"main","inputs":{}}')"
