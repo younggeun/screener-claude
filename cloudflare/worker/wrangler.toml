@@ -18,4 +18,6 @@ GH_SNAP = "close-snap.yml"
 GH_INTRADAY = "intraday.yml"
 GH_CHART_REPO = "younggeun/Chart"
 GH_CHART = "data.yml"
-# 비밀값 GH_DISPATCH_TOKEN (fine-grained, screener-claude 와 Chart 두 저장소, Actions 읽기·쓰기) 은 wrangler secret 으로만
+GH_COMPASS_REPO = "younggeun/us-compass-claude"
+GH_COMPASS = "morning.yml"
+# 비밀값 GH_DISPATCH_TOKEN (fine-grained, screener-claude 와 Chart, us-compass-claude 세 저장소, Actions 읽기·쓰기) 은 wrangler secret 으로만
