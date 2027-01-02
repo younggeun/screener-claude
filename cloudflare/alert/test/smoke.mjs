@@ -15,6 +15,13 @@ must("담기", JSON.stringify((await call("POST", "/v1/stars", { rows: [row] }, 
 must("다른 기기에서 보임", (await call("POST", "/v1/stars", { rows: [] }, b)).body.rows.length === 1);
 await call("POST", "/v1/stars", { rows: [{ ...row, t: 2000, rm: "2026-12-28" }] }, b);
 must("빼면 옛 줄이 와도 안 살아남", (await call("POST", "/v1/stars", { rows: [row] }, a)).body.rows[0].rm === "2026-12-28");
+const chart = "https://younggeun.github.io", notes = (rows, auth = a, from = chart) => call("POST", "/v1/notes", { rows }, auth, from), note = { id: "smoke0000001", code: "fut:xyz:SMSN", m: "예시 메모 🚀", made: 1000, at: 5000, p: 70000.5, rm: 0, t: 1000 };
+must("메모: 차트에서 쓰면 스크리너에서 보임", (await notes([note])).status === 200 && JSON.stringify((await notes([], b, origin)).body.rows) === JSON.stringify([note]));
+must("메모: 지우면 글이 비고 옛 줄이 와도 안 살아남", (await notes([{ ...note, rm: 1, t: 2000 }], b, origin)).status === 200 && JSON.stringify((await notes([note])).body.rows) === JSON.stringify([{ ...note, m: "", at: 0, p: null, rm: 1, t: 2000 }]));
+must("메모: 되돌리기", (await notes([{ ...note, t: 3000 }])).body.rows[0].m === note.m);
+must("메모: 연동 안 된 기기와 다른 사이트는 거절", (await notes([], null)).status === 401 && (await notes([], a, "https://evil.example")).status === 403);
+const many = Array.from({ length: 3000 }, (_, i) => ({ ...note, id: "m" + String(i).padStart(23, "0"), m: "가".repeat(80), made: 2000 + i }));
+must("메모: 한글로 꽉 찬 3000줄", (await notes(many)).body.rows?.length === 3001);
 must("알림 열쇠", /^B[\w-]{86}$/.test((await call("GET", "/v1/push", null, a)).body.key));
 const push = (endpoint) => call("PUT", "/v1/push", { endpoint, keys: { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }, a);
 must("폰 주소 등록", (await push("https://web.push.apple.com/test-only")).status === 200 && (await push("https://evil.example/x")).status === 400);

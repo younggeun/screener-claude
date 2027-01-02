@@ -3,6 +3,7 @@
 //   GET    /v1/devices                              → {devices}
 //   DELETE /v1/devices/:id                                        기기 끊기
 //   POST   /v1/stars        {rows}                  → {rows, skipped}   이 기기 줄을 합치고 전체를 돌려줌
+//   POST   /v1/notes        {rows}                  → {rows, skipped}   종목 메모. 차트 사이트와 같이 씀 (src/notes.js)
 //   GET    /v1/push                                 → {key}       알림 서명 열쇠(공개)
 //   PUT    /v1/push         {endpoint, keys}                      이 기기에 알림 켜기. 409 면 만료된 주소
 //   DELETE /v1/push                                               이 기기에 알림 끄기
@@ -27,6 +28,7 @@ import * as ipo from "./sources/ipo.js";
 import * as my from "./sources/my.js";
 import * as pick from "./sources/pick.js";
 import { collect, dayFlow } from "./market.js";
+import { NOTES_BODY, syncNotes } from "./notes.js";
 import { syncStars } from "./stars.js";
 import { run, today } from "./watcher.js";
 
@@ -53,10 +55,10 @@ async function night(env, now, p) {
 
 const MAX_BODY = 600000;
 
-async function read(req) {
-  if (Number(req.headers.get("content-length")) > MAX_BODY) throw new Refuse(413, "너무 큼");
+async function read(req, max = MAX_BODY) {
+  if (Number(req.headers.get("content-length")) > max) throw new Refuse(413, "너무 큼");
   const text = await req.text();
-  if (text.length > MAX_BODY) throw new Refuse(413, "너무 큼");
+  if (text.length > max) throw new Refuse(413, "너무 큼");
   let v;
   try { v = JSON.parse(text); } catch { /* 아래에서 거절 */ }
   if (!v || typeof v !== "object") throw new Refuse(400, "JSON 이 아님");
@@ -70,6 +72,7 @@ async function route(req, env, ctx) {
   if (!path.startsWith("/v1/")) throw new Refuse(404, "없는 주소");
   const me = await whoIs(env, req.headers.get("authorization"), now);
   if (at === "POST /v1/stars") return [200, await syncStars(env, await read(req), now)];
+  if (at === "POST /v1/notes") return [200, await syncNotes(env, await read(req, NOTES_BODY), now)];
   if (at === "GET /v1/devices") return [200, { devices: await listDevices(env, me) }];
   if (at === "GET /v1/push") return [200, pushKey(env)];
   if (at === "PUT /v1/push") { await putPush(env, me, await read(req)); return [200, { ok: true }]; }

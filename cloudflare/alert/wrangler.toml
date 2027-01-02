@@ -16,8 +16,8 @@ crons = [
 ]
 
 [vars]
-# 이 Worker 를 부를 수 있는 사이트. 쉼표로 더한다
-SITES = "https://screener-claude.pages.dev"
+# 이 Worker 를 부를 수 있는 사이트. 쉼표로 더한다. 둘째는 차트 (종목 메모), 셋째는 차트의 테스트 주소 (차트 쪽이 끝나면 뺀다)
+SITES = "https://screener-claude.pages.dev,https://younggeun.github.io,https://claude-festive-newton-aqhgnb-chart.screener-83c803.workers.dev"
 LEVELS = "https://screener-claude.pages.dev/levels/latest.json"
 MARKET = "https://screener-kis-mcp.onrender.com/market"   # 지금까지의 시장 수급 (kis/marketnow.py)
 # 비밀값 ALERT_KEY (새 기기를 연동할 때만 쓰는 열쇠, 20자 이상) 와
