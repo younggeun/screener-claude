@@ -4,7 +4,7 @@ import { test } from "node:test";
 import worker from "../src/index.js";
 
 const env = { RENDER_HEALTH: "https://render.test/healthz", GH_REPO: "a/screener", GH_WORKFLOW: "scan.yml", GH_SNAP: "close-snap.yml", GH_INTRADAY: "intraday.yml",
-  GH_CHART_REPO: "a/chart", GH_CHART: "data.yml", GH_DISPATCH_TOKEN: "t", SECOND: 0 };
+  GH_CHART_REPO: "a/chart", GH_CHART: "data.yml", GH_COMPASS_REPO: "a/compass", GH_COMPASS: "morning.yml", GH_DISPATCH_TOKEN: "t", SECOND: 0 };
 
 async function run(at, { cron = "*/10 * * * *", reply = () => 204, e = env } = {}) {
   const calls = [], jobs = [], old = globalThis.fetch;
@@ -33,6 +33,18 @@ test("국장 마감 뒤 세 번, 차트 갱신을 auto 로 부른다", async () 
 test("미장 마감 뒤 07:20 은 한국 화~토", async () => {
   const want = { "2026-12-28": 0, "2026-12-29": 1, "2026-12-30": 1, "2026-12-31": 1, "2027-01-01": 1, "2027-01-02": 1, "2027-01-03": 0 };
   for (const [d, n] of Object.entries(want)) assert.equal((await run(`${d}T07:20:00+09:00`)).chart.length, n, d);
+});
+
+test("나침반은 한국 화~토 06:40, 예비 07:10 두 번만", async () => {
+  const got = [];
+  for (let i = 0; i < 7 * 144; i++) {                                     // 2026-12-28 은 월요일
+    const at = new Date(Date.parse("2026-12-28T00:00:00+09:00") + i * 6e5);
+    for (const c of (await run(at.toISOString())).calls.filter((c) => c.url.includes("/a/compass/"))) {
+      assert.deepEqual(c, { url: "https://api.github.com/repos/a/compass/actions/workflows/morning.yml/dispatches", body: { ref: "main", inputs: {} } });
+      got.push(new Date(at.getTime() + 9 * 36e5).toISOString().slice(5, 16));
+    }
+  }
+  assert.deepEqual(got, ["12-29", "12-30", "12-31", "01-01", "01-02"].flatMap((d) => [`${d}T06:40`, `${d}T07:10`]));
 });
 
 test("주말 오후에는 부르지 않는다", async () => {

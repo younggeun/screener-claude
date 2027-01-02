@@ -4,7 +4,8 @@
 // 평일 10:30·13:00·14:50 KST 장중 화면 요청.
 // 장중 화면 '새로 받기' 버튼: 알림 Worker(screener-alert)가 안에서 부르는 POST /look 하나만 받는다 (공개 주소 없음).
 // 차트(Chart 저장소)의 시세 갱신도 같은 식으로 부름: GitHub 예약이 7~11시간씩 늦어서.
-// GitHub 호출은 정해진 워크플로 네 개의 workflow_dispatch(POST) 뿐.
+// 나침반(us-compass-claude 저장소)의 아침 실행도 화~토 06:40·07:10 KST 에 부름.
+// GitHub 호출은 정해진 워크플로 다섯 개의 workflow_dispatch(POST) 뿐.
 
 async function ping(env) {
   const r = await fetch(env.RENDER_HEALTH, { cf: { cacheTtl: 0 } });
@@ -58,6 +59,9 @@ export function at(ms, times) {
 // UTC 로는 모두 월~금이다
 export const CHART = ["7:20", "8:40", "11:30", "22:20"];
 
+// 나침반 아침 실행: 화~토 06:40 KST (미장 마감 뒤), 07:10 예비. UTC 로는 월~금
+export const COMPASS = ["21:40", "22:10"];
+
 export default {
   async fetch(req, env) {
     if (req.method !== "POST" || new URL(req.url).pathname !== "/look") return new Response(null, { status: 404 });
@@ -71,5 +75,6 @@ export default {
     if (at(event.scheduledTime, SNAP)) ctx.waitUntil(insist(env, env.GH_SNAP, {}));
     if (at(event.scheduledTime, INTRADAY)) ctx.waitUntil(insist(env, env.GH_INTRADAY, {}));
     if (at(event.scheduledTime, CHART)) ctx.waitUntil(insist(env, env.GH_CHART, { auto: "true" }, env.GH_CHART_REPO));
+    if (at(event.scheduledTime, COMPASS)) ctx.waitUntil(insist(env, env.GH_COMPASS, {}, env.GH_COMPASS_REPO));
   },
 };
